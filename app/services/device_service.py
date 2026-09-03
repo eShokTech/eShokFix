@@ -250,3 +250,77 @@ def update_device(device: Device) -> bool:
 
     finally:
         connection.close()
+
+def delete_device(device_id: int) -> bool:
+    """
+    Elimina un equipo por su ID.
+
+    Devuelve True si el equipo existía y fue eliminado.
+    Devuelve False si el equipo no existe.
+    """
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            DELETE FROM devices
+            WHERE id = ?
+            """,
+            (device_id,),
+        )
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
+
+
+def get_devices_by_client(client_id: int) -> list[Device]:
+    """
+    Devuelve todos los equipos pertenecientes a un cliente.
+    """
+
+    connection = get_connection()
+
+    try:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                client_id,
+                brand,
+                model,
+                imei,
+                imei2,
+                serial_number,
+                color,
+                password_note,
+                notes
+            FROM devices
+            WHERE client_id = ?
+            ORDER BY brand COLLATE NOCASE, model COLLATE NOCASE
+            """,
+            (client_id,),
+        ).fetchall()
+
+        return [
+            Device(
+                id=row[0],
+                client_id=row[1],
+                brand=row[2],
+                model=row[3],
+                imei=row[4] or "",
+                imei2=row[5] or "",
+                serial_number=row[6] or "",
+                color=row[7] or "",
+                password_note=row[8] or "",
+                notes=row[9] or "",
+            )
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
