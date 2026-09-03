@@ -211,3 +211,29 @@ def update_client(client: Client) -> bool:
 
     finally:
         connection.close()
+
+def delete_client(client_id: int) -> bool:
+    """
+    Elimina un cliente por su ID.
+
+    Devuelve True si el cliente existía y fue eliminado.
+    Devuelve False si el cliente no existe.
+    """
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            DELETE FROM clients
+            WHERE id = ?
+            """,
+            (client_id,),
+        )
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
