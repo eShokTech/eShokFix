@@ -171,3 +171,43 @@ def get_client(client_id: int) -> Client | None:
 
     finally:
         connection.close()
+
+def update_client(client: Client) -> bool:
+    """
+    Actualiza los datos de un cliente.
+
+    Devuelve True si el cliente existía y fue actualizado.
+    Devuelve False si el cliente no existe.
+    """
+
+    connection = get_connection()
+
+    try:
+        cursor = connection.execute(
+            """
+            UPDATE clients
+            SET
+                name = ?,
+                phone = ?,
+                whatsapp = ?,
+                email = ?,
+                notes = ?,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (
+                client.name,
+                client.phone,
+                client.whatsapp,
+                client.email,
+                client.notes,
+                client.id,
+            ),
+        )
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    finally:
+        connection.close()
