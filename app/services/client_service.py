@@ -130,3 +130,44 @@ def search_clients(search_text: str) -> list[Client]:
 
     finally:
         connection.close()
+
+
+def get_client(client_id: int) -> Client | None:
+    """
+    Obtiene un cliente específico por su ID.
+
+    Devuelve None si el cliente no existe.
+    """
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                name,
+                phone,
+                whatsapp,
+                email,
+                notes
+            FROM clients
+            WHERE id = ?
+            """,
+            (client_id,),
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return Client(
+            id=row[0],
+            name=row[1],
+            phone=row[2] or "",
+            whatsapp=row[3] or "",
+            email=row[4] or "",
+            notes=row[5] or "",
+        )
+
+    finally:
+        connection.close()
