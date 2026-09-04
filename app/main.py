@@ -14,6 +14,10 @@ from PySide6.QtWidgets import (
 )
 
 from app.views.clients_view import ClientsView
+from app.database.migrations import run_migrations
+from app.services.setup_service import is_initial_setup_completed
+from app.views.setup_view import SetupDialog
+from app.views.login_view import LoginDialog
 
 
 class PlaceholderView(QWidget):
@@ -397,7 +401,37 @@ class MainWindow(QMainWindow):
 if __name__ == "__main__":
     app = QApplication(sys.argv)
 
+    # ============================================================
+    # INICIO DEL PROGRAMA
+    # ============================================================
+
+    run_migrations()
+
+    # ============================================================
+    # CONFIGURACIÓN INICIAL
+    # ============================================================
+
+    if not is_initial_setup_completed():
+        setup = SetupDialog()
+
+        if setup.exec() != SetupDialog.Accepted:
+            sys.exit(0)
+
+    # ============================================================
+    # INICIO DE SESIÓN
+    # ============================================================
+
+    login = LoginDialog()
+
+    if login.exec() != LoginDialog.Accepted:
+        sys.exit(0)
+
+    # ============================================================
+    # VENTANA PRINCIPAL
+    # ============================================================
+
     window = MainWindow()
+    window.current_user = login.authenticated_user
     window.show()
 
     sys.exit(app.exec())
