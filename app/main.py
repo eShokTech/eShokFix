@@ -8,9 +8,35 @@ from PySide6.QtWidgets import (
     QLabel,
     QMainWindow,
     QPushButton,
+    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
+
+from app.views.clients_view import ClientsView
+
+
+class PlaceholderView(QWidget):
+    """Vista provisional para módulos todavía no implementados."""
+
+    def __init__(self, title, parent=None):
+        super().__init__(parent)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(35, 30, 35, 30)
+
+        title_label = QLabel(title)
+        title_label.setObjectName("pageTitle")
+
+        message = QLabel(
+            "Este módulo estará disponible próximamente."
+        )
+        message.setObjectName("placeholderText")
+
+        layout.addWidget(title_label)
+        layout.addSpacing(10)
+        layout.addWidget(message)
+        layout.addStretch()
 
 
 class MainWindow(QMainWindow):
@@ -20,6 +46,10 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("eShokFix")
         self.resize(1200, 750)
         self.setMinimumSize(1000, 650)
+
+        # ============================================================
+        # VENTANA PRINCIPAL
+        # ============================================================
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
@@ -50,21 +80,57 @@ class MainWindow(QMainWindow):
         sidebar_layout.addWidget(subtitle)
         sidebar_layout.addSpacing(25)
 
+        # ============================================================
+        # CONTENEDOR DE PÁGINAS
+        # ============================================================
+
+        self.pages = QStackedWidget()
+
+        self.home_page = self.create_home_page()
+        self.clients_page = ClientsView()
+
+        self.services_page = PlaceholderView("Servicios")
+        self.inventory_page = PlaceholderView("Inventario")
+        self.cash_page = PlaceholderView("Caja")
+        self.reports_page = PlaceholderView("Reportes")
+        self.settings_page = PlaceholderView("Configuración")
+
+        self.pages.addWidget(self.home_page)
+        self.pages.addWidget(self.clients_page)
+        self.pages.addWidget(self.services_page)
+        self.pages.addWidget(self.inventory_page)
+        self.pages.addWidget(self.cash_page)
+        self.pages.addWidget(self.reports_page)
+        self.pages.addWidget(self.settings_page)
+
+        # ============================================================
+        # MENÚ
+        # ============================================================
+
         menu_items = [
-            "Inicio",
-            "Clientes",
-            "Servicios",
-            "Inventario",
-            "Caja",
-            "Reportes",
-            "Configuración",
+            ("Inicio", 0),
+            ("Clientes", 1),
+            ("Servicios", 2),
+            ("Inventario", 3),
+            ("Caja", 4),
+            ("Reportes", 5),
+            ("Configuración", 6),
         ]
 
-        for item in menu_items:
-            button = QPushButton(item)
+        self.menu_buttons = []
+
+        for text, page_index in menu_items:
+            button = QPushButton(text)
             button.setObjectName("menuButton")
             button.setCursor(Qt.PointingHandCursor)
+
+            button.clicked.connect(
+                lambda checked=False, index=page_index:
+                self.change_page(index)
+            )
+
             sidebar_layout.addWidget(button)
+            self.menu_buttons.append(button)
 
         sidebar_layout.addStretch()
 
@@ -80,8 +146,149 @@ class MainWindow(QMainWindow):
         content.setObjectName("content")
 
         content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setSpacing(0)
+
+        content_layout.addWidget(self.pages)
+
+        # ============================================================
+        # ENSAMBLAR VENTANA
+        # ============================================================
+
+        main_layout.addWidget(sidebar)
+        main_layout.addWidget(content)
+
+        # ============================================================
+        # ESTILO
+        # ============================================================
+
+        self.setStyleSheet(
+            """
+            QMainWindow {
+                background-color: #F7F7FA;
+            }
+
+            #sidebar {
+                background-color: #FFFFFF;
+                border-right: 1px solid #E9E7EF;
+            }
+
+            #logo {
+                color: #6C4AB6;
+                font-size: 25px;
+                font-weight: 700;
+            }
+
+            #subtitle {
+                color: #9994A5;
+                font-size: 11px;
+            }
+
+            #menuButton {
+                background-color: transparent;
+                border: none;
+                border-radius: 10px;
+                color: #5F5A68;
+                font-size: 14px;
+                text-align: left;
+                padding: 11px 14px;
+            }
+
+            #menuButton:hover {
+                background-color: #F3EFFB;
+                color: #6C4AB6;
+            }
+
+            #menuButton:pressed {
+                background-color: #E9DFF8;
+            }
+
+            #version {
+                color: #AAA5B3;
+                font-size: 11px;
+                padding-left: 14px;
+            }
+
+            #content {
+                background-color: #F7F7FA;
+            }
+
+            #pageTitle {
+                color: #292631;
+                font-size: 26px;
+                font-weight: 700;
+            }
+
+            #placeholderText {
+                color: #898391;
+                font-size: 14px;
+            }
+
+            #welcome {
+                color: #292631;
+                font-size: 22px;
+                font-weight: 600;
+            }
+
+            #description {
+                color: #898391;
+                font-size: 13px;
+            }
+
+            #card {
+                background-color: #FFFFFF;
+                border: 1px solid #ECEAF0;
+                border-radius: 14px;
+                min-height: 105px;
+            }
+
+            #cardNumber {
+                color: #6C4AB6;
+                font-size: 27px;
+                font-weight: 700;
+            }
+
+            #cardText {
+                color: #77717F;
+                font-size: 12px;
+            }
+
+            #sectionTitle {
+                color: #292631;
+                font-size: 17px;
+                font-weight: 600;
+                margin-top: 8px;
+            }
+
+            #recent {
+                background-color: #FFFFFF;
+                border: 1px solid #ECEAF0;
+                border-radius: 14px;
+            }
+
+            #repairItem {
+                color: #5F5A68;
+                font-size: 13px;
+                padding: 8px;
+                border-bottom: 1px solid #F0EEF3;
+            }
+            """
+        )
+
+        self.change_page(0)
+
+    def create_home_page(self):
+        """Crea la pantalla de inicio."""
+
+        page = QWidget()
+
+        content_layout = QVBoxLayout(page)
         content_layout.setContentsMargins(35, 30, 35, 30)
         content_layout.setSpacing(20)
+
+        # ============================================================
+        # ENCABEZADO
+        # ============================================================
 
         header = QHBoxLayout()
 
@@ -97,13 +304,18 @@ class MainWindow(QMainWindow):
 
         content_layout.addLayout(header)
 
+        # ============================================================
+        # BIENVENIDA
+        # ============================================================
+
         welcome = QLabel("Bienvenido a eShokFix")
         welcome.setObjectName("welcome")
 
         content_layout.addWidget(welcome)
 
         description = QLabel(
-            "Administra tus reparaciones, clientes y equipos desde un solo lugar."
+            "Administra tus reparaciones, clientes y equipos "
+            "desde un solo lugar."
         )
         description.setObjectName("description")
 
@@ -174,129 +386,12 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(recent)
         content_layout.addStretch()
 
-        main_layout.addWidget(sidebar)
-        main_layout.addWidget(content)
+        return page
 
-        # ============================================================
-        # ESTILO
-        # ============================================================
+    def change_page(self, index):
+        """Cambia la página visible."""
 
-        self.setStyleSheet(
-            """
-            QMainWindow {
-                background-color: #F7F7FA;
-            }
-
-            #sidebar {
-                background-color: #FFFFFF;
-                border-right: 1px solid #E9E7EF;
-            }
-
-            #logo {
-                color: #6C4AB6;
-                font-size: 25px;
-                font-weight: 700;
-            }
-
-            #subtitle {
-                color: #9994A5;
-                font-size: 11px;
-            }
-
-            #menuButton {
-                background-color: transparent;
-                border: none;
-                border-radius: 10px;
-                color: #5F5A68;
-                font-size: 14px;
-                text-align: left;
-                padding: 11px 14px;
-            }
-
-            #menuButton:hover {
-                background-color: #F3EFFB;
-                color: #6C4AB6;
-            }
-
-            #menuButton:pressed {
-                background-color: #E9DFF8;
-            }
-
-            #version {
-                color: #AAA5B3;
-                font-size: 11px;
-                padding-left: 14px;
-            }
-
-            #content {
-                background-color: #F7F7FA;
-            }
-
-            #pageTitle {
-                color: #292631;
-                font-size: 26px;
-                font-weight: 700;
-            }
-
-            #searchBox {
-                background-color: #FFFFFF;
-                border: 1px solid #E7E4ED;
-                border-radius: 10px;
-                color: #AAA5B3;
-                padding: 10px 18px;
-                min-width: 260px;
-            }
-
-            #welcome {
-                color: #292631;
-                font-size: 22px;
-                font-weight: 600;
-            }
-
-            #description {
-                color: #898391;
-                font-size: 13px;
-            }
-
-            #card {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 14px;
-                min-height: 105px;
-            }
-
-            #cardNumber {
-                color: #6C4AB6;
-                font-size: 27px;
-                font-weight: 700;
-            }
-
-            #cardText {
-                color: #77717F;
-                font-size: 12px;
-            }
-
-            #sectionTitle {
-                color: #292631;
-                font-size: 17px;
-                font-weight: 600;
-                margin-top: 8px;
-            }
-
-            #recent {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 14px;
-            }
-
-            #repairItem {
-                color: #5F5A68;
-                font-size: 13px;
-                padding: 8px;
-                border-bottom: 1px solid #F0EEF3;
-            }
-            """
-        )
+        self.pages.setCurrentIndex(index)
 
 
 if __name__ == "__main__":
