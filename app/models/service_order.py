@@ -1,0 +1,40 @@
+from dataclasses import dataclass
+
+
+@dataclass
+class ServiceOrder:
+    """Representa un expediente de servicio de eShokFix."""
+
+    id: int | None = None
+    folio: str = ""
+
+    client_id: int | None = None
+    device_id: int | None = None
+
+    customer_name: str = ""
+    customer_phone: str = ""
+
+    failure_description: str = ""
+    diagnosis: str = ""
+    technician: str = ""
+
+    status: str = "RECIBIDO"
+
+    price: float = 0.0
+    advance: float = 0.0
+    balance: float = 0.0
+
+    payment_method: str = ""
+
+    received_at: str = ""
+    estimated_delivery_at: str = ""
+    completed_at: str = ""
+    delivered_at: str = ""
+
+    notes: str = ""
+
+    public_token: str = ""
+    include_qr: bool = False
+
+    created_at: str = ""
+    updated_at: str = ""

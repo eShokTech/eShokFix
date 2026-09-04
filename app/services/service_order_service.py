@@ -1,0 +1,644 @@
+import secrets
+from datetime import datetime
+
+from app.database.database import get_connection
+from app.models.service_order import ServiceOrder
+
+
+STATUS_RECIBIDO = "RECIBIDO"
+STATUS_DIAGNOSTICO = "DIAGNÓSTICO"
+STATUS_ESPERANDO_AUTORIZACION = "ESPERANDO AUTORIZACIÓN"
+STATUS_EN_REPARACION = "EN REPARACIÓN"
+STATUS_LISTO = "LISTO"
+STATUS_ENTREGADO = "ENTREGADO"
+STATUS_CANCELADO = "CANCELADO"
+
+
+VALID_STATUSES = {
+    STATUS_RECIBIDO,
+    STATUS_DIAGNOSTICO,
+    STATUS_ESPERANDO_AUTORIZACION,
+    STATUS_EN_REPARACION,
+    STATUS_LISTO,
+    STATUS_ENTREGADO,
+    STATUS_CANCELADO,
+}
+
+
+def generate_folio(connection) -> str:
+    """Genera el siguiente folio de expediente."""
+
+    row = connection.execute(
+        """
+        SELECT folio
+        FROM service_orders
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    ).fetchone()
+
+    if row is None:
+        next_number = 1
+    else:
+        last_folio = row[0] or ""
+
+        try:
+            next_number = int(last_folio.split("-")[-1]) + 1
+        except (ValueError, IndexError):
+            next_number = 1
+
+    while True:
+        folio = f"ORD-{next_number:05d}"
+
+        exists = connection.execute(
+            """
+            SELECT 1
+            FROM service_orders
+            WHERE folio = ?
+            """,
+            (folio,),
+        ).fetchone()
+
+        if exists is None:
+            return folio
+
+        next_number += 1
+
+
+def generate_public_token() -> str:
+    """Genera un identificador seguro para el expediente."""
+
+    return secrets.token_urlsafe(24)
+
+
+def calculate_balance(price: float, advance: float) -> float:
+    """Calcula el saldo pendiente."""
+
+    price = max(float(price), 0.0)
+    advance = max(float(advance), 0.0)
+
+    balance = price - advance
+
+    return max(balance, 0.0)
+
+
+def _row_to_service_order(row) -> ServiceOrder:
+    """Convierte una fila SQLite en un objeto ServiceOrder."""
+
+    return ServiceOrder(
+        id=row[0],
+        folio=row[1],
+        client_id=row[2],
+        device_id=row[3],
+        failure_description=row[4] or "",
+        diagnosis=row[5] or "",
+        technician=row[6] or "",
+        status=row[7] or STATUS_RECIBIDO,
+        price=float(row[8] or 0),
+        advance=float(row[9] or 0),
+        balance=float(row[10] or 0),
+        payment_method=row[11] or "",
+        received_at=row[12] or "",
+        estimated_delivery_at=row[13] or "",
+        completed_at=row[14] or "",
+        delivered_at=row[15] or "",
+        notes=row[16] or "",
+        created_at=row[17] or "",
+        updated_at=row[18] or "",
+        customer_name=row[19] or "",
+        customer_phone=row[20] or "",
+        public_token=row[21] or "",
+        include_qr=bool(row[22]),
+    )
+
+
+def create_service_order(order: ServiceOrder) -> ServiceOrder:
+    """Crea un nuevo expediente."""
+
+    if order.device_id is None:
+        raise ValueError("El expediente necesita un equipo.")
+
+    if not order.failure_description.strip():
+        raise ValueError("La falla o servicio solicitado es obligatorio.")
+
+    if order.status not in VALID_STATUSES:
+        raise ValueError("El estado del expediente no es válido.")
+
+    price = max(float(order.price), 0.0)
+    advance = max(float(order.advance), 0.0)
+
+    if advance > price:
+        raise ValueError(
+            "El anticipo no puede ser mayor que el precio."
+        )
+
+    balance = calculate_balance(price, advance)
+
+    connection = get_connection()
+
+    try:
+        folio = order.folio.strip() or generate_folio(connection)
+        public_token = order.public_token.strip() or generate_public_token()
+
+        now = datetime.now().isoformat(timespec="seconds")
+
+        cursor = connection.execute(
+            """
+            INSERT INTO service_orders (
+                folio,
+                client_id,
+                device_id,
+                failure_description,
+                diagnosis,
+                technician,
+                status,
+                price,
+                advance,
+                balance,
+                payment_method,
+                estimated_delivery_at,
+                notes,
+                customer_name,
+                customer_phone,
+                public_token,
+                include_qr,
+                created_at,
+                updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                folio,
+                order.client_id,
+                order.device_id,
+                order.failure_description.strip(),
+                order.diagnosis.strip(),
+                order.technician.strip(),
+                order.status,
+                price,
+                advance,
+                balance,
+                order.payment_method.strip(),
+                order.estimated_delivery_at.strip(),
+                order.notes.strip(),
+                order.customer_name.strip(),
+                order.customer_phone.strip(),
+                public_token,
+                1 if order.include_qr else 0,
+                now,
+                now,
+            ),
+        )
+
+        order_id = cursor.lastrowid
+
+        connection.execute(
+            """
+            INSERT INTO service_order_status_history (
+                service_order_id,
+                status,
+                changed_by,
+                notes
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                order_id,
+                order.status,
+                None,
+                "Expediente creado.",
+            ),
+        )
+
+        connection.commit()
+
+        created_order = get_service_order(order_id, connection)
+
+        if created_order is None:
+            raise RuntimeError(
+                "El expediente fue creado pero no pudo recuperarse."
+            )
+
+        return created_order
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def get_service_order(order_id: int, connection=None) -> ServiceOrder | None:
+    """Obtiene un expediente por ID."""
+
+    owns_connection = connection is None
+
+    if owns_connection:
+        connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                folio,
+                client_id,
+                device_id,
+                failure_description,
+                diagnosis,
+                technician,
+                status,
+                price,
+                advance,
+                balance,
+                payment_method,
+                received_at,
+                estimated_delivery_at,
+                completed_at,
+                delivered_at,
+                notes,
+                created_at,
+                updated_at,
+                customer_name,
+                customer_phone,
+                public_token,
+                include_qr
+            FROM service_orders
+            WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return _row_to_service_order(row)
+
+    finally:
+        if owns_connection:
+            connection.close()
+
+
+def get_service_order_by_folio(folio: str) -> ServiceOrder | None:
+    """Obtiene un expediente por folio."""
+
+    folio = folio.strip()
+
+    if not folio:
+        return None
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                folio,
+                client_id,
+                device_id,
+                failure_description,
+                diagnosis,
+                technician,
+                status,
+                price,
+                advance,
+                balance,
+                payment_method,
+                received_at,
+                estimated_delivery_at,
+                completed_at,
+                delivered_at,
+                notes,
+                created_at,
+                updated_at,
+                customer_name,
+                customer_phone,
+                public_token,
+                include_qr
+            FROM service_orders
+            WHERE folio = ?
+            """,
+            (folio,),
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return _row_to_service_order(row)
+
+    finally:
+        connection.close()
+
+
+def get_service_order_by_token(
+    public_token: str,
+) -> ServiceOrder | None:
+    """Obtiene un expediente mediante su identificador público."""
+
+    public_token = public_token.strip()
+
+    if not public_token:
+        return None
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                folio,
+                client_id,
+                device_id,
+                failure_description,
+                diagnosis,
+                technician,
+                status,
+                price,
+                advance,
+                balance,
+                payment_method,
+                received_at,
+                estimated_delivery_at,
+                completed_at,
+                delivered_at,
+                notes,
+                created_at,
+                updated_at,
+                customer_name,
+                customer_phone,
+                public_token,
+                include_qr
+            FROM service_orders
+            WHERE public_token = ?
+            """,
+            (public_token,),
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return _row_to_service_order(row)
+
+    finally:
+        connection.close()
+
+
+def get_service_orders() -> list[ServiceOrder]:
+    """Obtiene todos los expedientes."""
+
+    connection = get_connection()
+
+    try:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                folio,
+                client_id,
+                device_id,
+                failure_description,
+                diagnosis,
+                technician,
+                status,
+                price,
+                advance,
+                balance,
+                payment_method,
+                received_at,
+                estimated_delivery_at,
+                completed_at,
+                delivered_at,
+                notes,
+                created_at,
+                updated_at,
+                customer_name,
+                customer_phone,
+                public_token,
+                include_qr
+            FROM service_orders
+            ORDER BY id DESC
+            """
+        ).fetchall()
+
+        return [
+            _row_to_service_order(row)
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
+
+
+def search_service_orders(search_text: str) -> list[ServiceOrder]:
+    """Busca expedientes por folio, cliente, teléfono o descripción."""
+
+    search_text = search_text.strip()
+
+    if not search_text:
+        return get_service_orders()
+
+    pattern = f"%{search_text}%"
+
+    connection = get_connection()
+
+    try:
+        rows = connection.execute(
+            """
+            SELECT
+                so.id,
+                so.folio,
+                so.client_id,
+                so.device_id,
+                so.failure_description,
+                so.diagnosis,
+                so.technician,
+                so.status,
+                so.price,
+                so.advance,
+                so.balance,
+                so.payment_method,
+                so.received_at,
+                so.estimated_delivery_at,
+                so.completed_at,
+                so.delivered_at,
+                so.notes,
+                so.created_at,
+                so.updated_at,
+                so.customer_name,
+                so.customer_phone,
+                so.public_token,
+                so.include_qr
+            FROM service_orders AS so
+            LEFT JOIN clients AS c
+                ON c.id = so.client_id
+            LEFT JOIN devices AS d
+                ON d.id = so.device_id
+            WHERE
+                so.folio LIKE ?
+                OR so.customer_name LIKE ?
+                OR so.customer_phone LIKE ?
+                OR c.name LIKE ?
+                OR c.phone LIKE ?
+                OR d.imei LIKE ?
+                OR d.imei2 LIKE ?
+                OR d.serial_number LIKE ?
+                OR so.failure_description LIKE ?
+                OR so.diagnosis LIKE ?
+            ORDER BY so.id DESC
+            """,
+            (
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+                pattern,
+            ),
+        ).fetchall()
+
+        return [
+            _row_to_service_order(row)
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
+
+
+def update_service_order(order: ServiceOrder) -> ServiceOrder:
+    """Actualiza un expediente existente."""
+
+    if order.id is None:
+        raise ValueError(
+            "No se puede actualizar un expediente sin ID."
+        )
+
+    if order.device_id is None:
+        raise ValueError("El expediente necesita un equipo.")
+
+    if not order.failure_description.strip():
+        raise ValueError("La falla o servicio solicitado es obligatorio.")
+
+    if order.status not in VALID_STATUSES:
+        raise ValueError("El estado del expediente no es válido.")
+
+    price = max(float(order.price), 0.0)
+    advance = max(float(order.advance), 0.0)
+
+    if advance > price:
+        raise ValueError(
+            "El anticipo no puede ser mayor que el precio."
+        )
+
+    balance = calculate_balance(price, advance)
+
+    connection = get_connection()
+
+    try:
+        existing_row = connection.execute(
+            """
+            SELECT status
+            FROM service_orders
+            WHERE id = ?
+            """,
+            (order.id,),
+        ).fetchone()
+
+        if existing_row is None:
+            raise ValueError(
+                "El expediente no existe."
+            )
+
+        previous_status = existing_row[0]
+
+        now = datetime.now().isoformat(timespec="seconds")
+
+        connection.execute(
+            """
+            UPDATE service_orders
+            SET
+                client_id = ?,
+                device_id = ?,
+                failure_description = ?,
+                diagnosis = ?,
+                technician = ?,
+                status = ?,
+                price = ?,
+                advance = ?,
+                balance = ?,
+                payment_method = ?,
+                estimated_delivery_at = ?,
+                notes = ?,
+                customer_name = ?,
+                customer_phone = ?,
+                include_qr = ?,
+                updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                order.client_id,
+                order.device_id,
+                order.failure_description.strip(),
+                order.diagnosis.strip(),
+                order.technician.strip(),
+                order.status,
+                price,
+                advance,
+                balance,
+                order.payment_method.strip(),
+                order.estimated_delivery_at.strip(),
+                order.notes.strip(),
+                order.customer_name.strip(),
+                order.customer_phone.strip(),
+                1 if order.include_qr else 0,
+                now,
+                order.id,
+            ),
+        )
+
+        if previous_status != order.status:
+            connection.execute(
+                """
+                INSERT INTO service_order_status_history (
+                    service_order_id,
+                    status,
+                    changed_by,
+                    notes
+                )
+                VALUES (?, ?, ?, ?)
+                """,
+                (
+                    order.id,
+                    order.status,
+                    None,
+                    "Estado actualizado.",
+                ),
+            )
+
+        connection.commit()
+
+        updated_order = get_service_order(
+            order.id,
+            connection,
+        )
+
+        if updated_order is None:
+            raise RuntimeError(
+                "El expediente fue actualizado pero no pudo recuperarse."
+            )
+
+        return updated_order
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()

@@ -13,11 +13,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from app.views.clients_view import ClientsView
 from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
-from app.views.setup_view import SetupDialog
+from app.views.clients_view import ClientsView
 from app.views.login_view import LoginDialog
+from app.views.services_view import ServicesView
+from app.views.setup_view import SetupDialog
 
 
 class PlaceholderView(QWidget):
@@ -92,8 +93,8 @@ class MainWindow(QMainWindow):
 
         self.home_page = self.create_home_page()
         self.clients_page = ClientsView()
+        self.services_page = ServicesView()
 
-        self.services_page = PlaceholderView("Servicios")
         self.inventory_page = PlaceholderView("Inventario")
         self.cash_page = PlaceholderView("Caja")
         self.reports_page = PlaceholderView("Reportes")
@@ -396,6 +397,9 @@ class MainWindow(QMainWindow):
         """Cambia la página visible."""
 
         self.pages.setCurrentIndex(index)
+
+        if index == 2:
+            self.services_page.load_orders()
 
 
 if __name__ == "__main__":
