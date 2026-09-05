@@ -406,32 +406,38 @@ def get_service_orders() -> list[ServiceOrder]:
         rows = connection.execute(
             """
             SELECT
-                id,
-                folio,
-                client_id,
-                device_id,
-                failure_description,
-                diagnosis,
-                technician,
-                status,
-                price,
-                advance,
-                balance,
-                currency_code,
-                payment_method,
-                received_at,
-                estimated_delivery_at,
-                completed_at,
-                delivered_at,
-                notes,
-                created_at,
-                updated_at,
-                customer_name,
-                customer_phone,
-                public_token,
-                include_qr
+                service_orders.id,
+                service_orders.folio,
+                service_orders.client_id,
+                service_orders.device_id,
+                service_orders.failure_description,
+                service_orders.diagnosis,
+                service_orders.technician,
+                service_orders.status,
+                service_orders.price,
+                service_orders.advance,
+                service_orders.balance,
+                service_orders.currency_code,
+                service_orders.payment_method,
+                service_orders.received_at,
+                service_orders.estimated_delivery_at,
+                service_orders.completed_at,
+                service_orders.delivered_at,
+                service_orders.notes,
+                service_orders.created_at,
+                service_orders.updated_at,
+                COALESCE(
+                    NULLIF(service_orders.customer_name, ''),
+                    clients.name,
+                    ''
+                ) AS customer_name,
+                service_orders.customer_phone,
+                service_orders.public_token,
+                service_orders.include_qr
             FROM service_orders
-            ORDER BY id DESC
+            LEFT JOIN clients
+                ON clients.id = service_orders.client_id
+            ORDER BY service_orders.id DESC
             """
         ).fetchall()
 

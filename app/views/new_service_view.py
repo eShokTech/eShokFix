@@ -735,6 +735,16 @@ class NewServiceView(QWidget):
 
         exist_layout.addWidget(self.client_search)
 
+        self.client_results_combo = QComboBox()
+        self.client_results_combo.hide()
+        self.client_results_combo.currentIndexChanged.connect(
+            self.on_client_result_selected
+        )
+
+        exist_layout.addWidget(
+            self.client_results_combo
+        )
+
         self.client_info_label = QLabel("")
         self.client_info_label.setObjectName("Hint")
         self.client_info_label.hide()
@@ -1594,32 +1604,212 @@ class NewServiceView(QWidget):
             self.occasional_widget.show()
             self.existing_widget.hide()
             self.prev_equipment_row.hide()
+
             self.selected_client_id = None
+            self.selected_device_id = None
+
+            self.client_search.clear()
+            self.client_results_combo.clear()
+            self.client_results_combo.hide()
+
+            self.client_info_label.clear()
             self.client_info_label.hide()
+
+            self.clear_equipment_fields()
+            self.failure_input.clear()
+
         else:
             self.occasional_widget.hide()
             self.existing_widget.show()
 
     def search_client(self):
+        from app.services.client_service import search_clients
+
         text = self.client_search.text().strip()
 
+        # Cada nueva búsqueda inicia un nuevo contexto de cliente.
+        self.selected_client_id = None
+        self.selected_device_id = None
+
+        self.client_results_combo.blockSignals(True)
+        self.client_results_combo.clear()
+        self.client_results_combo.blockSignals(False)
+
+        self.client_info_label.clear()
+        self.client_info_label.hide()
+
+        self.prev_equipment_combo.blockSignals(True)
+        self.prev_equipment_combo.clear()
+        self.prev_equipment_combo.blockSignals(False)
+
+        self.prev_equipment_row.hide()
+        self.more_button.hide()
+
+        self.clear_equipment_fields()
+        self.failure_input.clear()
+
         if not text:
+            self.client_results_combo.clear()
+            self.client_results_combo.hide()
+            self.client_info_label.clear()
+            self.client_info_label.hide()
             return
 
+        results = search_clients(text)
+
+        self.client_results_combo.blockSignals(True)
+        self.client_results_combo.clear()
+
+        for client in results:
+            name = client.name or f"Cliente #{client.id}"
+
+            if client.phone:
+                name += f" · {client.phone}"
+
+            self.client_results_combo.addItem(
+                name,
+                client.id,
+            )
+
+        self.client_results_combo.blockSignals(False)
+
+        if not results:
+            self.selected_client_id = None
+            self.selected_device_id = None
+            self.prev_equipment_row.hide()
+
+            self.client_info_label.setText(
+                "No se encontró ningún cliente."
+            )
+            self.client_info_label.show()
+            return
+
+        self.client_results_combo.show()
+
+        if len(results) == 1:
+            self.client_results_combo.setCurrentIndex(0)
+            self.on_client_result_selected(0)
+        else:
+            self.client_info_label.setText(
+                f"{len(results)} clientes encontrados. Selecciona uno."
+            )
+            self.client_info_label.show()
+
+    def on_client_result_selected(self, index):
+        if index < 0:
+            return
+
+        client_id = self.client_results_combo.currentData()
+
+        if not client_id:
+            return
+
+        from app.services.client_service import get_client
+
+        client = get_client(client_id)
+
+        if not client:
+            return
+
+        self.selected_client_id = client.id
+        self.selected_device_id = None
+
+        self.failure_input.clear()
+
+        info = client.name or f"Cliente #{client.id}"
+
+        if client.phone:
+            info += f" · {client.phone}"
+
         self.client_info_label.setText(
-            f"Cliente encontrado: {text} (simulación)"
+            f"Cliente seleccionado: {info}"
         )
         self.client_info_label.show()
 
-        self.selected_client_id = 1
+        self.load_client_devices()
 
+    def load_client_devices(self):
+        from app.services.device_service import get_devices_by_client
+
+        if not self.selected_client_id:
+            self.prev_equipment_row.hide()
+            return
+
+        devices = get_devices_by_client(
+            self.selected_client_id
+        )
+
+        self.prev_equipment_combo.blockSignals(True)
         self.prev_equipment_combo.clear()
+
         self.prev_equipment_combo.addItem(
-            "— Equipo nuevo —",
+            "＋ Equipo nuevo",
             None,
         )
 
+        for device in devices:
+            parts = []
+
+            if device.brand:
+                parts.append(device.brand)
+
+            if device.model:
+                parts.append(device.model)
+
+            label = " ".join(parts)
+
+            if not label:
+                label = f"Equipo #{device.id}"
+
+            self.prev_equipment_combo.addItem(
+                label,
+                device.id,
+            )
+
+        self.prev_equipment_combo.blockSignals(False)
+
         self.prev_equipment_row.show()
+
+        self.selected_device_id = None
+
+        self.prev_equipment_combo.setCurrentIndex(0)
+
+        self.clear_equipment_fields()
+
+        self.more_button.hide()
+
+    def clear_equipment_fields(self):
+        self.brand_input.clear()
+        self.model_input.clear()
+        self.imei_input.clear()
+        self.imei2_input.clear()
+        self.serial_input.clear()
+        self.color_input.clear()
+
+    def populate_equipment_fields(self, device):
+        self.brand_input.setText(
+            device.brand or ""
+        )
+
+        self.model_input.setText(
+            device.model or ""
+        )
+
+        self.imei_input.setText(
+            device.imei or ""
+        )
+
+        self.imei2_input.setText(
+            device.imei2 or ""
+        )
+
+        self.serial_input.setText(
+            device.serial_number or ""
+        )
+
+        self.color_input.setText(
+            device.color or ""
+        )
 
     def toggle_equipment(self):
         visible = self.extra_equipment_widget.isVisible()
@@ -1763,6 +1953,20 @@ class NewServiceView(QWidget):
             device_id is not None
         )
 
+        if device_id is None:
+            self.clear_equipment_fields()
+            return
+
+        from app.services.device_service import get_device
+
+        device = get_device(device_id)
+
+        if not device:
+            self.clear_equipment_fields()
+            return
+
+        self.populate_equipment_fields(device)
+
     def open_equipment_history(self):
         if not self.selected_device_id:
             return
@@ -1900,14 +2104,14 @@ class NewServiceView(QWidget):
             return
 
         try:
+            from app.models.client import Client
             from app.models.device import Device
             from app.models.service_order import ServiceOrder
+            from app.services.client_service import create_client
             from app.services.device_service import create_device
             from app.services.service_order_service import (
                 create_service_order,
             )
-
-            client_id = self.selected_client_id
 
             client_name = (
                 self.client_name.text().strip()
@@ -1921,27 +2125,22 @@ class NewServiceView(QWidget):
                 else ""
             )
 
+            if self.radio_occasional.isChecked():
+                client = Client(
+                    name=client_name,
+                    phone=client_phone,
+                )
+                client_id = create_client(client)
+
+            else:
+                client_id = self.selected_client_id
+
+            if not client_id:
+                raise ValueError(
+                    "No se pudo identificar al cliente."
+                )
+
             device_notes = []
-
-            if self.imei_input.text().strip():
-                device_notes.append(
-                    f"IMEI: {self.imei_input.text().strip()}"
-                )
-
-            if self.imei2_input.text().strip():
-                device_notes.append(
-                    f"IMEI 2: {self.imei2_input.text().strip()}"
-                )
-
-            if self.serial_input.text().strip():
-                device_notes.append(
-                    f"Serie: {self.serial_input.text().strip()}"
-                )
-
-            if self.color_input.text().strip():
-                device_notes.append(
-                    f"Color: {self.color_input.text().strip()}"
-                )
 
             if self.selected_device_id:
                 device_id = self.selected_device_id
@@ -1951,6 +2150,10 @@ class NewServiceView(QWidget):
                     client_id=client_id,
                     brand=self.brand_input.text().strip(),
                     model=self.model_input.text().strip(),
+                    imei=self.imei_input.text().strip(),
+                    imei2=self.imei2_input.text().strip(),
+                    serial_number=self.serial_input.text().strip(),
+                    color=self.color_input.text().strip(),
                     notes="\n".join(device_notes),
                 )
 
@@ -2034,7 +2237,7 @@ class NewServiceView(QWidget):
                 failure_description=full_failure,
                 diagnosis="",
                 technician="",
-                status="Recibido",
+                status="RECIBIDO",
                 price=self.price_input.value(),
                 advance=self.advance_input.value(),
                 balance=max(
