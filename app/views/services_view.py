@@ -14,12 +14,21 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.device_service import get_device
 from app.services.service_order_service import (
     get_service_orders,
     search_service_orders,
+    STATUS_RECIBIDO,
+    STATUS_DIAGNOSTICO,
+    STATUS_ESPERANDO_AUTORIZACION,
+    STATUS_EN_REPARACION,
+    STATUS_LISTO,
+    STATUS_ENTREGADO,
+    STATUS_CANCELADO,
 )
 
 from app.views.new_service_view import NewServiceView
+from app.views.expediente_view import ExpedienteView
 
 
 class ServicesView(QWidget):
@@ -29,6 +38,7 @@ class ServicesView(QWidget):
 
         self.selected_order_id = None
         self._service_form = None
+        self._expediente_view = None
 
         self.build_ui()
         self.load_orders()
@@ -91,7 +101,7 @@ class ServicesView(QWidget):
         search_layout.setContentsMargins(14, 8, 14, 8)
         search_layout.setSpacing(10)
 
-        search_icon = QLabel("⌕")
+        search_icon = QLabel("🔎")
         search_icon.setObjectName("searchIcon")
 
         self.search_input = QLineEdit()
@@ -118,11 +128,16 @@ class ServicesView(QWidget):
 
         filters = [
             ("Todos", ""),
-            ("Recibidos", "RECIBIDO"),
-            ("Diagnóstico", "DIAGNÓSTICO"),
-            ("En reparación", "EN REPARACIÓN"),
-            ("Listos", "LISTO"),
-            ("Entregados", "ENTREGADO"),
+            ("Recibidos", STATUS_RECIBIDO),
+            ("Diagnóstico", STATUS_DIAGNOSTICO),
+            (
+                "Esperando autorización",
+                STATUS_ESPERANDO_AUTORIZACION,
+            ),
+            ("En reparación", STATUS_EN_REPARACION),
+            ("Listos", STATUS_LISTO),
+            ("Entregados", STATUS_ENTREGADO),
+            ("Cancelados", STATUS_CANCELADO),
         ]
 
         for text, status in filters:
@@ -160,7 +175,7 @@ class ServicesView(QWidget):
         self.table = QTableWidget()
         self.table.setObjectName("servicesTable")
 
-        self.table.setColumnCount(7)
+        self.table.setColumnCount(8)
 
         self.table.setHorizontalHeaderLabels(
             [
@@ -169,7 +184,8 @@ class ServicesView(QWidget):
                 "Equipo",
                 "Servicio solicitado",
                 "Estado",
-                "Precio",
+                "Cotización",
+                "Anticipo",
                 "Saldo",
             ]
         )
@@ -234,6 +250,11 @@ class ServicesView(QWidget):
             QHeaderView.ResizeMode.ResizeToContents,
         )
 
+        header_view.setSectionResizeMode(
+            7,
+            QHeaderView.ResizeMode.ResizeToContents,
+        )
+
         self.table.itemSelectionChanged.connect(
             self.on_order_selected
         )
@@ -291,6 +312,26 @@ class ServicesView(QWidget):
         detail_actions = QHBoxLayout()
         detail_actions.addStretch()
 
+        self.open_expediente_button = QPushButton(
+            "Abrir expediente"
+        )
+
+        self.open_expediente_button.setObjectName(
+            "primaryDetailButton"
+        )
+
+        self.open_expediente_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        self.open_expediente_button.clicked.connect(
+            self.open_expediente
+        )
+
+        detail_actions.addWidget(
+            self.open_expediente_button
+        )
+
         self.detail_close_button = QPushButton(
             "Cerrar detalle"
         )
@@ -318,7 +359,7 @@ class ServicesView(QWidget):
         )
 
         # ============================================================
-        # PÁGINA DE NUEVO EXPEDIENTE
+        # PAGINA DE NUEVO EXPEDIENTE
         # ============================================================
 
         self.new_service_page = QWidget()
@@ -336,12 +377,35 @@ class ServicesView(QWidget):
 
         self.new_service_layout.setSpacing(0)
 
+        # ============================================================
+        # PAGINA DE EXPEDIENTE
+        # ============================================================
+
+        self.expediente_page = QWidget()
+
+        self.expediente_layout = QVBoxLayout(
+            self.expediente_page
+        )
+
+        self.expediente_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        self.expediente_layout.setSpacing(0)
+
         self.pages.addWidget(
             self.services_page
         )
 
         self.pages.addWidget(
             self.new_service_page
+        )
+
+        self.pages.addWidget(
+            self.expediente_page
         )
 
         self.pages.setCurrentWidget(
@@ -353,6 +417,30 @@ class ServicesView(QWidget):
     # ================================================================
     # DATOS
     # ================================================================
+
+    def get_device_label(self, device_id):
+
+        if device_id is None:
+            return "Equipo no especificado"
+
+        device = get_device(device_id)
+
+        if device is None:
+            return f"Equipo #{device_id}"
+
+        brand = device.brand.strip()
+        model = device.model.strip()
+
+        if brand and model:
+            return f"{brand} {model}"
+
+        if model:
+            return model
+
+        if brand:
+            return brand
+
+        return f"Equipo #{device_id}"
 
     def load_orders(self):
 
@@ -381,7 +469,9 @@ class ServicesView(QWidget):
                 )
             )
 
-            device = f"Equipo #{order.device_id}"
+            device = self.get_device_label(
+                order.device_id
+            )
 
             values = [
                 order.folio,
@@ -390,6 +480,7 @@ class ServicesView(QWidget):
                 order.failure_description,
                 order.status,
                 f"${order.price:,.2f}",
+                f"${order.advance:,.2f}",
                 f"${order.balance:,.2f}",
             ]
 
@@ -403,6 +494,24 @@ class ServicesView(QWidget):
                     item.flags()
                     & ~Qt.ItemFlag.ItemIsEditable
                 )
+
+                if column == 0:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignLeft
+                        | Qt.AlignmentFlag.AlignVCenter
+                    )
+
+                elif column == 7:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight
+                        | Qt.AlignmentFlag.AlignVCenter
+                    )
+
+                else:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignCenter
+                        | Qt.AlignmentFlag.AlignVCenter
+                    )
 
                 self.table.setItem(
                     row,
@@ -535,8 +644,12 @@ class ServicesView(QWidget):
             f"Cliente: {customer}"
         )
 
+        device = self.get_device_label(
+            selected_order.device_id
+        )
+
         self.detail_device.setText(
-            f"Equipo: #{selected_order.device_id}"
+            f"Equipo: {device}"
         )
 
         self.detail_service.setText(
@@ -545,7 +658,7 @@ class ServicesView(QWidget):
         )
 
         self.detail_financial.setText(
-            f"Precio: ${selected_order.price:,.2f}    "
+            f"Cotización: ${selected_order.price:,.2f}    "
             f"Anticipo: ${selected_order.advance:,.2f}    "
             f"Saldo: ${selected_order.balance:,.2f}"
         )
@@ -559,6 +672,59 @@ class ServicesView(QWidget):
         self.detail_frame.setVisible(False)
 
         self.table.clearSelection()
+
+    # ================================================================
+    # EXPEDIENTE
+    # ================================================================
+
+    def open_expediente(self):
+
+        if self.selected_order_id is None:
+            return
+
+        if self._expediente_view is not None:
+            self.expediente_layout.removeWidget(
+                self._expediente_view
+            )
+
+            self._expediente_view.deleteLater()
+
+            self._expediente_view = None
+
+        self._expediente_view = ExpedienteView(
+            self.selected_order_id,
+            self.expediente_page,
+        )
+
+        self.expediente_layout.addWidget(
+            self._expediente_view
+        )
+
+        self._expediente_view.back_requested.connect(
+            self.close_expediente
+        )
+
+        self.pages.setCurrentWidget(
+            self.expediente_page
+        )
+
+    def close_expediente(self):
+
+        if self._expediente_view is not None:
+
+            self.expediente_layout.removeWidget(
+                self._expediente_view
+            )
+
+            self._expediente_view.deleteLater()
+
+            self._expediente_view = None
+
+        self.pages.setCurrentWidget(
+            self.services_page
+        )
+
+        self.load_orders()
 
     # ================================================================
     # NUEVO EXPEDIENTE
@@ -670,7 +836,7 @@ class ServicesView(QWidget):
 
             #searchIcon {
                 color: #8D8797;
-                font-size: 21px;
+                font-size: 18px;
                 min-width: 22px;
             }
 
@@ -774,6 +940,24 @@ class ServicesView(QWidget):
                 color: #6C4AB6;
                 font-size: 13px;
                 font-weight: 600;
+            }
+
+            #primaryDetailButton {
+                background-color: #6C4AB6;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 9px;
+                padding: 8px 16px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #primaryDetailButton:hover {
+                background-color: #5F3FA6;
+            }
+
+            #primaryDetailButton:pressed {
+                background-color: #51368F;
             }
 
             #secondaryButton {
