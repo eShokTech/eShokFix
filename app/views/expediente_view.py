@@ -1,5 +1,4 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -56,27 +55,10 @@ class ExpedienteView(QWidget):
                 border-radius: 12px;
             }
 
-            QLabel#backLabel {
-                color: #666675;
-                font-size: 14px;
-                font-weight: 600;
-            }
-
-            QLabel#pageTitle {
-                color: #20202a;
-                font-size: 21px;
-                font-weight: 700;
-            }
-
-            QLabel#pageSubtitle {
-                color: #777783;
-                font-size: 12px;
-            }
-
             QPushButton#backButton {
                 background: transparent;
                 border: none;
-                color: #5f3dc4;
+                color: #6b46c1;
                 font-size: 14px;
                 font-weight: 600;
                 padding: 8px 10px;
@@ -89,7 +71,7 @@ class ExpedienteView(QWidget):
 
             QPushButton#editButton {
                 background: #eeeafc;
-                color: #6b4bc5;
+                color: #6b46c1;
                 border: none;
                 border-radius: 8px;
                 padding: 9px 18px;
@@ -102,32 +84,58 @@ class ExpedienteView(QWidget):
                 color: #aaaab3;
             }
 
+            QLabel#pageTitle {
+                color: #292934;
+                font-size: 27px;
+                font-weight: 800;
+            }
+
+            QLabel#pageSubtitle {
+                color: #888894;
+                font-size: 14px;
+                font-weight: 500;
+            }
+
+            /* --------------------------------------------------------
+               HERO
+               -------------------------------------------------------- */
+
+            QLabel#heroCaption {
+                color: #292934;
+                font-size: 11px;
+                font-weight: 800;
+            }
+
             QLabel#heroFolio {
-                color: #22222d;
+                color: #6b46c1;
                 font-size: 22px;
                 font-weight: 800;
             }
 
             QLabel#heroDevice {
-                color: #22222d;
+                color: #6b46c1;
                 font-size: 20px;
-                font-weight: 700;
+                font-weight: 800;
             }
 
             QLabel#heroService {
-                color: #666675;
-                font-size: 14px;
-                font-weight: 500;
+                color: #8b72d6;
+                font-size: 16px;
+                font-weight: 700;
             }
 
             QLabel#statusBadge {
                 background: #eeeafd;
-                color: #6946c7;
+                color: #6b46c1;
                 border-radius: 8px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 700;
+                padding: 8px 14px;
+                font-size: 13px;
+                font-weight: 800;
             }
+
+            /* --------------------------------------------------------
+               TITULOS Y CAMPOS
+               -------------------------------------------------------- */
 
             QLabel#sectionTitle {
                 color: #292934;
@@ -136,22 +144,32 @@ class ExpedienteView(QWidget):
             }
 
             QLabel#fieldLabel {
-                color: #888894;
+                color: #858591;
                 font-size: 11px;
                 font-weight: 600;
             }
 
             QLabel#fieldValue {
-                color: #30303a;
-                font-size: 14px;
-                font-weight: 600;
+                color: #292934;
+                font-size: 15px;
+                font-weight: 750;
             }
 
             QLabel#fieldValueNormal {
-                color: #40404b;
-                font-size: 13px;
-                font-weight: 500;
+                color: #292934;
+                font-size: 15px;
+                font-weight: 700;
             }
+
+            QLabel#fieldValueHighlight {
+                color: #8b72d6;
+                font-size: 16px;
+                font-weight: 750;
+            }
+
+            /* --------------------------------------------------------
+               FINANZAS
+               -------------------------------------------------------- */
 
             QLabel#moneyLabel {
                 color: #858591;
@@ -171,10 +189,15 @@ class ExpedienteView(QWidget):
                 font-weight: 800;
             }
 
+            /* --------------------------------------------------------
+               NOTAS / OBSERVACIONES
+               -------------------------------------------------------- */
+
             QLabel#notesText {
-                color: #44444f;
-                font-size: 13px;
-                line-height: 1.4;
+                color: #292934;
+                font-size: 15px;
+                font-weight: 750;
+                line-height: 1.35;
             }
             """
         )
@@ -189,39 +212,57 @@ class ExpedienteView(QWidget):
 
         header = QFrame()
         header.setObjectName("headerFrame")
-        header.setFixedHeight(56)
+        header.setFixedHeight(76)
 
-        header_layout = QHBoxLayout(header)
+        header_layout = QGridLayout(header)
         header_layout.setContentsMargins(0, 0, 0, 0)
-        header_layout.setSpacing(14)
 
         self.back_button = QPushButton("←  Servicios")
         self.back_button.setObjectName("backButton")
         self.back_button.setCursor(Qt.PointingHandCursor)
         self.back_button.clicked.connect(self.back_requested.emit)
 
-        header_layout.addWidget(self.back_button)
+        header_layout.addWidget(
+            self.back_button,
+            0,
+            0,
+            Qt.AlignLeft | Qt.AlignVCenter,
+        )
 
         title_layout = QVBoxLayout()
-        title_layout.setSpacing(1)
+        title_layout.setSpacing(0)
 
         self.page_title = QLabel("Expediente")
         self.page_title.setObjectName("pageTitle")
+        self.page_title.setAlignment(Qt.AlignCenter)
 
         self.page_subtitle = QLabel("Detalle del servicio")
         self.page_subtitle.setObjectName("pageSubtitle")
+        self.page_subtitle.setAlignment(Qt.AlignCenter)
 
         title_layout.addWidget(self.page_title)
         title_layout.addWidget(self.page_subtitle)
 
-        header_layout.addLayout(title_layout)
-        header_layout.addStretch()
+        header_layout.addLayout(
+            title_layout,
+            0,
+            1,
+        )
 
         self.edit_button = QPushButton("Editar")
         self.edit_button.setObjectName("editButton")
         self.edit_button.setEnabled(False)
 
-        header_layout.addWidget(self.edit_button)
+        header_layout.addWidget(
+            self.edit_button,
+            0,
+            2,
+            Qt.AlignRight | Qt.AlignVCenter,
+        )
+
+        header_layout.setColumnStretch(0, 1)
+        header_layout.setColumnStretch(1, 2)
+        header_layout.setColumnStretch(2, 1)
 
         root.addWidget(header)
 
@@ -241,11 +282,12 @@ class ExpedienteView(QWidget):
         hero_layout.setContentsMargins(20, 16, 20, 16)
         hero_layout.setSpacing(24)
 
+        # Folio
         folio_layout = QVBoxLayout()
         folio_layout.setSpacing(2)
 
-        folio_caption = QLabel("FOLIO")
-        folio_caption.setObjectName("fieldLabel")
+        folio_caption = QLabel("ORDEN")
+        folio_caption.setObjectName("heroCaption")
 
         self.folio_label = QLabel("-")
         self.folio_label.setObjectName("heroFolio")
@@ -264,35 +306,40 @@ class ExpedienteView(QWidget):
 
         hero_layout.addWidget(separator)
 
+        # Equipo
         device_layout = QVBoxLayout()
         device_layout.setSpacing(2)
 
         device_caption = QLabel("EQUIPO")
-        device_caption.setObjectName("fieldLabel")
+        device_caption.setObjectName("heroCaption")
 
         self.device_label = QLabel("-")
         self.device_label.setObjectName("heroDevice")
+        self.device_label.setWordWrap(True)
 
         device_layout.addWidget(device_caption)
         device_layout.addWidget(self.device_label)
 
         hero_layout.addLayout(device_layout, 1)
 
+        # Servicio
         service_layout = QVBoxLayout()
         service_layout.setSpacing(2)
 
         service_caption = QLabel("SERVICIO SOLICITADO")
-        service_caption.setObjectName("fieldLabel")
+        service_caption.setObjectName("heroCaption")
 
         self.service_label = QLabel("-")
         self.service_label.setObjectName("heroService")
-        self.service_label.setWordWrap(True)
+        self.service_label.setWordWrap(False)
+        self.service_label.setMaximumHeight(42)
 
         service_layout.addWidget(service_caption)
         service_layout.addWidget(self.service_label)
 
         hero_layout.addLayout(service_layout, 2)
 
+        # Estado
         self.status_label = QLabel("-")
         self.status_label.setObjectName("statusBadge")
         self.status_label.setAlignment(Qt.AlignCenter)
@@ -311,12 +358,14 @@ class ExpedienteView(QWidget):
         info_grid.setHorizontalSpacing(14)
         info_grid.setVerticalSpacing(0)
 
+        # Cliente
         client_card = self.create_card("CLIENTE")
         client_layout = client_card.layout()
 
         self.client_name = self.create_field(
             client_layout,
             "Nombre",
+            highlight=True,
         )
 
         self.client_phone = self.create_field(
@@ -336,17 +385,22 @@ class ExpedienteView(QWidget):
         client_row.addLayout(self.client_phone[0], 1)
         client_row.addLayout(self.client_email[0], 2)
 
-        # Remove individual field layouts from card and use compact row.
         self.clear_layout(client_layout)
-        client_layout.addWidget(self.section_label("CLIENTE"))
+
+        client_layout.addWidget(
+            self.section_label("CLIENTE")
+        )
+
         client_layout.addLayout(client_row)
 
+        # Equipo
         equipment_card = self.create_card("EQUIPO")
         equipment_layout = equipment_card.layout()
 
         self.brand_model = self.create_field(
             equipment_layout,
             "Marca / Modelo",
+            highlight=True,
         )
 
         self.imei = self.create_field(
@@ -367,7 +421,11 @@ class ExpedienteView(QWidget):
         equipment_row.addLayout(self.serial[0], 1)
 
         self.clear_layout(equipment_layout)
-        equipment_layout.addWidget(self.section_label("EQUIPO"))
+
+        equipment_layout.addWidget(
+            self.section_label("EQUIPO")
+        )
+
         equipment_layout.addLayout(equipment_row)
 
         info_grid.addWidget(client_card, 0, 0)
@@ -387,6 +445,7 @@ class ExpedienteView(QWidget):
         lower_grid.setHorizontalSpacing(14)
         lower_grid.setVerticalSpacing(0)
 
+        # Servicio
         service_card = self.create_card("SERVICIO")
         service_layout = service_card.layout()
 
@@ -398,14 +457,15 @@ class ExpedienteView(QWidget):
             service_details,
             0,
             0,
-            "Técnico",
+            "Técnico asignado",
+            highlight=True,
         )
 
         self.received = self.create_grid_field(
             service_details,
             0,
             1,
-            "Recibido",
+            "Registrado",
         )
 
         self.estimated = self.create_grid_field(
@@ -438,6 +498,7 @@ class ExpedienteView(QWidget):
 
         service_layout.addLayout(service_details)
 
+        # Finanzas
         finance_card = self.create_card("FINANZAS")
         finance_layout = finance_card.layout()
 
@@ -489,7 +550,9 @@ class ExpedienteView(QWidget):
         # NOTAS
         # ==============================================================
 
-        self.notes_card = self.create_card("NOTAS / OBSERVACIONES")
+        self.notes_card = self.create_card(
+            "NOTAS / OBSERVACIONES"
+        )
 
         notes_layout = self.notes_card.layout()
 
@@ -497,10 +560,18 @@ class ExpedienteView(QWidget):
         self.notes_text.setObjectName("notesText")
         self.notes_text.setWordWrap(True)
         self.notes_text.setMinimumHeight(48)
+        self.notes_text.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Preferred,
+        )
 
         notes_layout.addWidget(self.notes_text)
 
         root.addWidget(self.notes_card)
+
+        # ==============================================================
+        # ESPACIO RESERVADO PARA ACCIONES
+        # ==============================================================
 
         root.addStretch()
 
@@ -516,7 +587,9 @@ class ExpedienteView(QWidget):
         layout.setContentsMargins(18, 14, 18, 15)
         layout.setSpacing(10)
 
-        layout.addWidget(self.section_label(title))
+        layout.addWidget(
+            self.section_label(title)
+        )
 
         return card
 
@@ -525,7 +598,12 @@ class ExpedienteView(QWidget):
         label.setObjectName("sectionTitle")
         return label
 
-    def create_field(self, parent_layout, label_text: str):
+    def create_field(
+        self,
+        parent_layout,
+        label_text: str,
+        highlight: bool = False,
+    ):
         layout = QVBoxLayout()
         layout.setSpacing(2)
 
@@ -533,7 +611,12 @@ class ExpedienteView(QWidget):
         label.setObjectName("fieldLabel")
 
         value = QLabel("-")
-        value.setObjectName("fieldValue")
+
+        if highlight:
+            value.setObjectName("fieldValueHighlight")
+        else:
+            value.setObjectName("fieldValue")
+
         value.setWordWrap(True)
 
         layout.addWidget(label)
@@ -547,8 +630,10 @@ class ExpedienteView(QWidget):
         row: int,
         column: int,
         label_text: str,
+        highlight: bool = False,
     ):
         container = QWidget()
+
         layout = QVBoxLayout(container)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(2)
@@ -557,13 +642,22 @@ class ExpedienteView(QWidget):
         label.setObjectName("fieldLabel")
 
         value = QLabel("-")
-        value.setObjectName("fieldValue")
+
+        if highlight:
+            value.setObjectName("fieldValueHighlight")
+        else:
+            value.setObjectName("fieldValue")
+
         value.setWordWrap(True)
 
         layout.addWidget(label)
         layout.addWidget(value)
 
-        grid.addWidget(container, row, column)
+        grid.addWidget(
+            container,
+            row,
+            column,
+        )
 
         return value
 
@@ -614,7 +708,9 @@ class ExpedienteView(QWidget):
         order = get_service_order(self.order_id)
 
         if order is None:
-            self.page_subtitle.setText("No se encontró el expediente")
+            self.page_subtitle.setText(
+                "No se encontró el expediente"
+            )
             return
 
         client = None
@@ -630,9 +726,15 @@ class ExpedienteView(QWidget):
         # Hero
         # --------------------------------------------------------------
 
-        self.folio_label.setText(order.folio or f"#{order.id}")
+        self.folio_label.setText(
+            order.folio or f"#{order.id}"
+        )
 
-        status = order.status or "RECIBIDO"
+        status = order.status or "REGISTRADO"
+
+        if status == "RECIBIDO":
+            status = "REGISTRADO"
+
         self.status_label.setText(status)
 
         if device:
@@ -640,17 +742,26 @@ class ExpedienteView(QWidget):
             model = (device.model or "").strip()
 
             device_name = " ".join(
-                part for part in [brand, model] if part
+                part
+                for part in [brand, model]
+                if part
             )
 
             self.device_label.setText(
                 device_name or "Equipo sin identificar"
             )
         else:
-            self.device_label.setText("Equipo sin identificar")
+            self.device_label.setText(
+                "Equipo sin identificar"
+            )
 
+        # IMPORTANTE:
+        # Aquí mostramos únicamente el nombre del servicio.
+        # La descripción extensa queda fuera del HERO.
         self.service_label.setText(
-            order.failure_description or "Sin servicio especificado"
+            self.extract_service_name(
+                order.failure_description
+            )
         )
 
         # --------------------------------------------------------------
@@ -667,10 +778,14 @@ class ExpedienteView(QWidget):
             )
 
             self.client_email[1].setText(
-                getattr(client, "email", "") or "Sin correo"
+                getattr(client, "email", "")
+                or "Sin correo"
             )
         else:
-            self.client_name[1].setText("Sin cliente")
+            self.client_name[1].setText(
+                "Sin cliente"
+            )
+
             self.client_phone[1].setText("-")
             self.client_email[1].setText("-")
 
@@ -683,11 +798,14 @@ class ExpedienteView(QWidget):
             model = device.model or ""
 
             brand_model = " ".join(
-                part for part in [brand, model] if part
+                part
+                for part in [brand, model]
+                if part
             )
 
             self.brand_model[1].setText(
-                brand_model or "Sin marca / modelo"
+                brand_model
+                or "Sin marca / modelo"
             )
 
             self.imei[1].setText(
@@ -695,9 +813,9 @@ class ExpedienteView(QWidget):
             )
 
             self.serial[1].setText(
-                device.serial_number or "Sin número de serie"
+                device.serial_number
+                or "Sin número de serie"
             )
-
         else:
             self.brand_model[1].setText("-")
             self.imei[1].setText("-")
@@ -751,17 +869,22 @@ class ExpedienteView(QWidget):
         )
 
         self.payment_value.setText(
-            order.payment_method or "No especificado"
+            order.payment_method
+            or "No especificado"
         )
 
         # --------------------------------------------------------------
-        # Notas
+        # Notas / Observaciones
         # --------------------------------------------------------------
 
-        notes = (order.notes or "").strip()
+        notes = self.clean_notes(
+            order.notes
+        )
 
         self.notes_text.setText(
-            notes if notes else "Sin notas u observaciones."
+            notes
+            if notes
+            else "Sin notas u observaciones."
         )
 
     # ------------------------------------------------------------------
@@ -776,7 +899,98 @@ class ExpedienteView(QWidget):
             return "$0.00"
 
     @staticmethod
-    def extract_note_value(notes: str, key: str) -> str:
+    def extract_service_name(
+        service_text: str,
+    ) -> str:
+        """
+        Obtiene solamente el nombre del servicio solicitado.
+
+        Soporta información guardada con formatos como:
+            Servicio: Cambio de pantalla
+            Cambio de pantalla
+        """
+
+        if not service_text:
+            return "Sin servicio especificado"
+
+        text = service_text.strip()
+
+        for line in text.splitlines():
+            clean_line = line.strip()
+
+            if clean_line.lower().startswith(
+                "servicio:"
+            ):
+                value = clean_line[
+                    len("servicio:"):
+                ].strip()
+
+                if value:
+                    return value
+
+        # Si no existe una etiqueta explícita, tomamos
+        # la primera línea como nombre del servicio.
+        first_line = text.splitlines()[0].strip()
+
+        if first_line:
+            return first_line
+
+        return "Sin servicio especificado"
+
+    @staticmethod
+    def clean_notes(
+        notes: str,
+    ) -> str:
+        """
+        Limpia información que no pertenece a
+        NOTAS / OBSERVACIONES.
+
+        La moneda no debe mostrarse aquí porque
+        pertenece exclusivamente a FINANZAS.
+        """
+
+        if not notes:
+            return ""
+
+        clean_lines = []
+
+        for line in notes.splitlines():
+            clean_line = line.strip()
+
+            if not clean_line:
+                continue
+
+            lowered = clean_line.lower()
+
+            # Quitar cualquier línea de moneda.
+            if (
+                lowered.startswith("moneda:")
+                or lowered.startswith("currency:")
+            ):
+                continue
+
+            # Quitar también variantes de texto que
+            # puedan haberse guardado accidentalmente.
+            if lowered in (
+                "pesos mexicanos",
+                "peso mexicano",
+                "mxn",
+            ):
+                continue
+
+            clean_lines.append(
+                clean_line
+            )
+
+        return "\n".join(
+            clean_lines
+        ).strip()
+
+    @staticmethod
+    def extract_note_value(
+        notes: str,
+        key: str,
+    ) -> str:
         if not notes:
             return "-"
 
@@ -788,7 +1002,9 @@ class ExpedienteView(QWidget):
             if clean_line.lower().startswith(
                 prefix.lower()
             ):
-                value = clean_line[len(prefix):].strip()
+                value = clean_line[
+                    len(prefix):
+                ].strip()
 
                 if value:
                     return value

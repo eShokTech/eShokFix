@@ -97,18 +97,19 @@ def _row_to_service_order(row) -> ServiceOrder:
         price=float(row[8] or 0),
         advance=float(row[9] or 0),
         balance=float(row[10] or 0),
-        payment_method=row[11] or "",
-        received_at=row[12] or "",
-        estimated_delivery_at=row[13] or "",
-        completed_at=row[14] or "",
-        delivered_at=row[15] or "",
-        notes=row[16] or "",
-        created_at=row[17] or "",
-        updated_at=row[18] or "",
-        customer_name=row[19] or "",
-        customer_phone=row[20] or "",
-        public_token=row[21] or "",
-        include_qr=bool(row[22]),
+        currency_code=row[11] or "MXN",
+        payment_method=row[12] or "",
+        received_at=row[13] or "",
+        estimated_delivery_at=row[14] or "",
+        completed_at=row[15] or "",
+        delivered_at=row[16] or "",
+        notes=row[17] or "",
+        created_at=row[18] or "",
+        updated_at=row[19] or "",
+        customer_name=row[20] or "",
+        customer_phone=row[21] or "",
+        public_token=row[22] or "",
+        include_qr=bool(row[23]),
     )
 
 
@@ -134,6 +135,11 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
 
     balance = calculate_balance(price, advance)
 
+    currency_code = (order.currency_code or "MXN").strip().upper()
+
+    if currency_code not in {"MXN", "USD"}:
+        raise ValueError("La moneda del expediente no es válida.")
+
     connection = get_connection()
 
     try:
@@ -155,6 +161,7 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 price,
                 advance,
                 balance,
+                currency_code,
                 payment_method,
                 estimated_delivery_at,
                 notes,
@@ -165,7 +172,7 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 folio,
@@ -178,6 +185,7 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 price,
                 advance,
                 balance,
+                currency_code,
                 order.payment_method.strip(),
                 order.estimated_delivery_at.strip(),
                 order.notes.strip(),
@@ -252,6 +260,7 @@ def get_service_order(order_id: int, connection=None) -> ServiceOrder | None:
                 price,
                 advance,
                 balance,
+                currency_code,
                 payment_method,
                 received_at,
                 estimated_delivery_at,
@@ -305,6 +314,7 @@ def get_service_order_by_folio(folio: str) -> ServiceOrder | None:
                 price,
                 advance,
                 balance,
+                currency_code,
                 payment_method,
                 received_at,
                 estimated_delivery_at,
@@ -359,6 +369,7 @@ def get_service_order_by_token(
                 price,
                 advance,
                 balance,
+                currency_code,
                 payment_method,
                 received_at,
                 estimated_delivery_at,
@@ -406,6 +417,7 @@ def get_service_orders() -> list[ServiceOrder]:
                 price,
                 advance,
                 balance,
+                currency_code,
                 payment_method,
                 received_at,
                 estimated_delivery_at,
@@ -459,6 +471,7 @@ def search_service_orders(search_text: str) -> list[ServiceOrder]:
                 so.price,
                 so.advance,
                 so.balance,
+                so.currency_code,
                 so.payment_method,
                 so.received_at,
                 so.estimated_delivery_at,
@@ -539,6 +552,11 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
 
     balance = calculate_balance(price, advance)
 
+    currency_code = (order.currency_code or "MXN").strip().upper()
+
+    if currency_code not in {"MXN", "USD"}:
+        raise ValueError("La moneda del expediente no es válida.")
+
     connection = get_connection()
 
     try:
@@ -573,6 +591,7 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
                 price = ?,
                 advance = ?,
                 balance = ?,
+                currency_code = ?,
                 payment_method = ?,
                 estimated_delivery_at = ?,
                 notes = ?,
@@ -592,6 +611,7 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
                 price,
                 advance,
                 balance,
+                currency_code,
                 order.payment_method.strip(),
                 order.estimated_delivery_at.strip(),
                 order.notes.strip(),

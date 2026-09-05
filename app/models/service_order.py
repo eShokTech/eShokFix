@@ -23,6 +23,7 @@ class ServiceOrder:
     price: float = 0.0
     advance: float = 0.0
     balance: float = 0.0
+    currency_code: str = "MXN"
 
     payment_method: str = ""
 
