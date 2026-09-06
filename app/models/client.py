@@ -13,3 +13,6 @@ class Client:
     whatsapp: str = ""
     email: str = ""
     notes: str = ""
+
+    client_number: int | None = None
+    is_active: bool = True

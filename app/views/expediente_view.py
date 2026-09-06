@@ -13,6 +13,11 @@ from PySide6.QtWidgets import (
 from app.services.service_order_service import get_service_order
 from app.services.client_service import get_client
 from app.services.device_service import get_device
+from app.utils.identifiers import (
+    format_client_code,
+    format_device_code,
+    format_order_code,
+)
 
 
 class ExpedienteView(QWidget):
@@ -141,6 +146,13 @@ class ExpedienteView(QWidget):
                 color: #292934;
                 font-size: 15px;
                 font-weight: 700;
+            }
+
+            QLabel#sectionId {
+                color: #292934;
+                font-size: 15px;
+                font-weight: 700;
+                font-style: italic;
             }
 
             QLabel#fieldLabel {
@@ -322,6 +334,21 @@ class ExpedienteView(QWidget):
 
         hero_layout.addLayout(device_layout, 1)
 
+        # ID del equipo
+        device_id_layout = QVBoxLayout()
+        device_id_layout.setSpacing(2)
+
+        device_id_caption = QLabel("ID EQUIPO")
+        device_id_caption.setObjectName("heroCaption")
+
+        self.device_id_label = QLabel("-")
+        self.device_id_label.setObjectName("heroDevice")
+
+        device_id_layout.addWidget(device_id_caption)
+        device_id_layout.addWidget(self.device_id_label)
+
+        hero_layout.addLayout(device_id_layout)
+
         # Servicio
         service_layout = QVBoxLayout()
         service_layout.setSpacing(2)
@@ -362,6 +389,22 @@ class ExpedienteView(QWidget):
         client_card = self.create_card("CLIENTE")
         client_layout = client_card.layout()
 
+        client_title_layout = QHBoxLayout()
+        client_title_layout.setSpacing(8)
+
+        client_title_layout.addWidget(
+            self.section_label("CLIENTE")
+        )
+
+        self.client_id_label = QLabel("-")
+        self.client_id_label.setObjectName("sectionId")
+
+        client_title_layout.addWidget(
+            self.client_id_label
+        )
+
+        client_title_layout.addStretch()
+
         self.client_name = self.create_field(
             client_layout,
             "Nombre",
@@ -387,8 +430,8 @@ class ExpedienteView(QWidget):
 
         self.clear_layout(client_layout)
 
-        client_layout.addWidget(
-            self.section_label("CLIENTE")
+        client_layout.addLayout(
+            client_title_layout
         )
 
         client_layout.addLayout(client_row)
@@ -727,7 +770,7 @@ class ExpedienteView(QWidget):
         # --------------------------------------------------------------
 
         self.folio_label.setText(
-            order.folio or f"#{order.id}"
+            format_order_code(order.folio)
         )
 
         status = order.status or "REGISTRADO"
@@ -738,6 +781,10 @@ class ExpedienteView(QWidget):
         self.status_label.setText(status)
 
         if device:
+            code = format_device_code(
+                device.client_device_number
+            )
+
             brand = (device.brand or "").strip()
             model = (device.model or "").strip()
 
@@ -747,10 +794,21 @@ class ExpedienteView(QWidget):
                 if part
             )
 
-            self.device_label.setText(
-                device_name or "Equipo sin identificar"
+            self.device_id_label.setText(
+                code
             )
+
+            if device_name:
+                self.device_label.setText(
+                    device_name
+                )
+            else:
+                self.device_label.setText(
+                    "Equipo sin identificar"
+                )
         else:
+            self.device_id_label.setText("-")
+
             self.device_label.setText(
                 "Equipo sin identificar"
             )
@@ -769,8 +827,21 @@ class ExpedienteView(QWidget):
         # --------------------------------------------------------------
 
         if client:
+            client_code = format_client_code(
+                client.client_number
+            )
+
+            client_name = (
+                client.name.strip()
+                or "Sin nombre"
+            )
+
+            self.client_id_label.setText(
+                client_code
+            )
+
             self.client_name[1].setText(
-                client.name or "Sin nombre"
+                client_name
             )
 
             self.client_phone[1].setText(
@@ -782,6 +853,8 @@ class ExpedienteView(QWidget):
                 or "Sin correo"
             )
         else:
+            self.client_id_label.setText("-")
+
             self.client_name[1].setText(
                 "Sin cliente"
             )
@@ -794,6 +867,10 @@ class ExpedienteView(QWidget):
         # --------------------------------------------------------------
 
         if device:
+            code = format_device_code(
+                device.client_device_number
+            )
+
             brand = device.brand or ""
             model = device.model or ""
 
@@ -803,10 +880,14 @@ class ExpedienteView(QWidget):
                 if part
             )
 
-            self.brand_model[1].setText(
-                brand_model
-                or "Sin marca / modelo"
-            )
+            if brand_model:
+                self.brand_model[1].setText(
+                    brand_model
+                )
+            else:
+                self.brand_model[1].setText(
+                    "Sin marca / modelo"
+                )
 
             self.imei[1].setText(
                 device.imei or "Sin IMEI"
@@ -931,6 +1012,12 @@ class ExpedienteView(QWidget):
         # Si no existe una etiqueta explícita, tomamos
         # la primera línea como nombre del servicio.
         first_line = text.splitlines()[0].strip()
+
+        if ":" in first_line:
+            service_name = first_line.split(":", 1)[0].strip()
+
+            if service_name:
+                return service_name
 
         if first_line:
             return first_line

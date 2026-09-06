@@ -4,12 +4,22 @@ from app.models.client import Client
 
 def create_client(client: Client) -> int:
     """
-    Crea un nuevo cliente y devuelve su ID.
+    Crea un nuevo cliente y devuelve su ID interno.
+    El número visible del cliente se asigna de forma permanente.
     """
 
     connection = get_connection()
 
     try:
+        row = connection.execute(
+            """
+            SELECT COALESCE(MAX(client_number), 0) + 1
+            FROM clients
+            """
+        ).fetchone()
+
+        client_number = row[0]
+
         cursor = connection.execute(
             """
             INSERT INTO clients (
@@ -17,9 +27,11 @@ def create_client(client: Client) -> int:
                 phone,
                 whatsapp,
                 email,
-                notes
+                notes,
+                client_number,
+                is_active
             )
-            VALUES (?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, 1)
             """,
             (
                 client.name,
@@ -27,6 +39,7 @@ def create_client(client: Client) -> int:
                 client.whatsapp,
                 client.email,
                 client.notes,
+                client_number,
             ),
         )
 
@@ -40,7 +53,7 @@ def create_client(client: Client) -> int:
 
 def get_clients() -> list[Client]:
     """
-    Devuelve todos los clientes registrados.
+    Devuelve todos los clientes activos.
     """
 
     connection = get_connection()
@@ -54,8 +67,11 @@ def get_clients() -> list[Client]:
                 phone,
                 whatsapp,
                 email,
-                notes
+                notes,
+                client_number,
+                is_active
             FROM clients
+            WHERE is_active = 1
             ORDER BY name COLLATE NOCASE
             """
         ).fetchall()
@@ -68,6 +84,8 @@ def get_clients() -> list[Client]:
                 whatsapp=row[3] or "",
                 email=row[4] or "",
                 notes=row[5] or "",
+                client_number=row[6],
+                is_active=bool(row[7]),
             )
             for row in rows
         ]
@@ -78,7 +96,7 @@ def get_clients() -> list[Client]:
 
 def search_clients(search_text: str) -> list[Client]:
     """
-    Busca clientes por nombre, teléfono, WhatsApp o email.
+    Busca clientes activos por nombre, teléfono, WhatsApp o email.
     """
 
     search_text = search_text.strip()
@@ -99,13 +117,18 @@ def search_clients(search_text: str) -> list[Client]:
                 phone,
                 whatsapp,
                 email,
-                notes
+                notes,
+                client_number,
+                is_active
             FROM clients
             WHERE
-                name LIKE ?
-                OR phone LIKE ?
-                OR whatsapp LIKE ?
-                OR email LIKE ?
+                is_active = 1
+                AND (
+                    name LIKE ?
+                    OR phone LIKE ?
+                    OR whatsapp LIKE ?
+                    OR email LIKE ?
+                )
             ORDER BY name COLLATE NOCASE
             """,
             (
@@ -124,6 +147,8 @@ def search_clients(search_text: str) -> list[Client]:
                 whatsapp=row[3] or "",
                 email=row[4] or "",
                 notes=row[5] or "",
+                client_number=row[6],
+                is_active=bool(row[7]),
             )
             for row in rows
         ]
@@ -136,7 +161,8 @@ def get_client(client_id: int) -> Client | None:
     """
     Obtiene un cliente específico por su ID.
 
-    Devuelve None si el cliente no existe.
+    Puede devolver también clientes archivados para conservar
+    acceso al historial.
     """
 
     connection = get_connection()
@@ -150,7 +176,9 @@ def get_client(client_id: int) -> Client | None:
                 phone,
                 whatsapp,
                 email,
-                notes
+                notes,
+                client_number,
+                is_active
             FROM clients
             WHERE id = ?
             """,
@@ -167,10 +195,13 @@ def get_client(client_id: int) -> Client | None:
             whatsapp=row[3] or "",
             email=row[4] or "",
             notes=row[5] or "",
+            client_number=row[6],
+            is_active=bool(row[7]),
         )
 
     finally:
         connection.close()
+
 
 def update_client(client: Client) -> bool:
     """
@@ -212,12 +243,16 @@ def update_client(client: Client) -> bool:
     finally:
         connection.close()
 
+
 def delete_client(client_id: int) -> bool:
     """
-    Elimina un cliente por su ID.
+    Archiva un cliente por su ID.
 
-    Devuelve True si el cliente existía y fue eliminado.
-    Devuelve False si el cliente no existe.
+    No elimina físicamente el registro para conservar su historial,
+    su número visible y sus relaciones con expedientes y equipos.
+
+    Devuelve True si el cliente estaba activo y fue archivado.
+    Devuelve False si no existe o ya estaba archivado.
     """
 
     connection = get_connection()
@@ -225,8 +260,13 @@ def delete_client(client_id: int) -> bool:
     try:
         cursor = connection.execute(
             """
-            DELETE FROM clients
-            WHERE id = ?
+            UPDATE clients
+            SET
+                is_active = 0,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE
+                id = ?
+                AND is_active = 1
             """,
             (client_id,),
         )

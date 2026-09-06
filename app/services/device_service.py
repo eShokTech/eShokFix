@@ -4,12 +4,26 @@ from app.models.device import Device
 
 def create_device(device: Device) -> int:
     """
-    Crea un nuevo equipo y devuelve su ID.
+    Crea un nuevo equipo y devuelve su ID interno.
+
+    El número visible del equipo se asigna de forma permanente
+    dentro del cliente al que pertenece.
     """
 
     connection = get_connection()
 
     try:
+        row = connection.execute(
+            """
+            SELECT COALESCE(MAX(client_device_number), 0) + 1
+            FROM devices
+            WHERE client_id = ?
+            """,
+            (device.client_id,),
+        ).fetchone()
+
+        client_device_number = row[0]
+
         cursor = connection.execute(
             """
             INSERT INTO devices (
@@ -21,9 +35,11 @@ def create_device(device: Device) -> int:
                 serial_number,
                 color,
                 password_note,
-                notes
+                notes,
+                client_device_number,
+                is_active
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
             """,
             (
                 device.client_id,
@@ -35,6 +51,7 @@ def create_device(device: Device) -> int:
                 device.color,
                 device.password_note,
                 device.notes,
+                client_device_number,
             ),
         )
 
@@ -45,9 +62,10 @@ def create_device(device: Device) -> int:
     finally:
         connection.close()
 
+
 def get_devices() -> list[Device]:
     """
-    Devuelve todos los equipos registrados.
+    Devuelve todos los equipos activos.
     """
 
     connection = get_connection()
@@ -65,8 +83,11 @@ def get_devices() -> list[Device]:
                 serial_number,
                 color,
                 password_note,
-                notes
+                notes,
+                client_device_number,
+                is_active
             FROM devices
+            WHERE is_active = 1
             ORDER BY brand COLLATE NOCASE, model COLLATE NOCASE
             """
         ).fetchall()
@@ -83,6 +104,8 @@ def get_devices() -> list[Device]:
                 color=row[7] or "",
                 password_note=row[8] or "",
                 notes=row[9] or "",
+                client_device_number=row[10],
+                is_active=bool(row[11]),
             )
             for row in rows
         ]
@@ -90,11 +113,13 @@ def get_devices() -> list[Device]:
     finally:
         connection.close()
 
+
 def get_device(device_id: int) -> Device | None:
     """
     Obtiene un equipo específico por su ID.
 
-    Devuelve None si el equipo no existe.
+    Puede devolver también equipos archivados para conservar
+    acceso al historial.
     """
 
     connection = get_connection()
@@ -112,7 +137,9 @@ def get_device(device_id: int) -> Device | None:
                 serial_number,
                 color,
                 password_note,
-                notes
+                notes,
+                client_device_number,
+                is_active
             FROM devices
             WHERE id = ?
             """,
@@ -133,14 +160,18 @@ def get_device(device_id: int) -> Device | None:
             color=row[7] or "",
             password_note=row[8] or "",
             notes=row[9] or "",
+            client_device_number=row[10],
+            is_active=bool(row[11]),
         )
 
     finally:
         connection.close()
 
+
 def search_devices(search_text: str) -> list[Device]:
     """
-    Busca equipos por marca, modelo, IMEI, IMEI2 o número de serie.
+    Busca equipos activos por marca, modelo, IMEI, IMEI2
+    o número de serie.
     """
 
     search_text = search_text.strip()
@@ -165,14 +196,19 @@ def search_devices(search_text: str) -> list[Device]:
                 serial_number,
                 color,
                 password_note,
-                notes
+                notes,
+                client_device_number,
+                is_active
             FROM devices
             WHERE
-                brand LIKE ?
-                OR model LIKE ?
-                OR imei LIKE ?
-                OR imei2 LIKE ?
-                OR serial_number LIKE ?
+                is_active = 1
+                AND (
+                    brand LIKE ?
+                    OR model LIKE ?
+                    OR imei LIKE ?
+                    OR imei2 LIKE ?
+                    OR serial_number LIKE ?
+                )
             ORDER BY brand COLLATE NOCASE, model COLLATE NOCASE
             """,
             (
@@ -196,12 +232,15 @@ def search_devices(search_text: str) -> list[Device]:
                 color=row[7] or "",
                 password_note=row[8] or "",
                 notes=row[9] or "",
+                client_device_number=row[10],
+                is_active=bool(row[11]),
             )
             for row in rows
         ]
 
     finally:
         connection.close()
+
 
 def update_device(device: Device) -> bool:
     """
@@ -251,12 +290,17 @@ def update_device(device: Device) -> bool:
     finally:
         connection.close()
 
+
 def delete_device(device_id: int) -> bool:
     """
-    Elimina un equipo por su ID.
+    Archiva un equipo por su ID.
 
-    Devuelve True si el equipo existía y fue eliminado.
-    Devuelve False si el equipo no existe.
+    No elimina físicamente el registro para conservar
+    su historial, su número visible y sus relaciones
+    con expedientes.
+
+    Devuelve True si el equipo estaba activo y fue archivado.
+    Devuelve False si no existe o ya estaba archivado.
     """
 
     connection = get_connection()
@@ -264,8 +308,13 @@ def delete_device(device_id: int) -> bool:
     try:
         cursor = connection.execute(
             """
-            DELETE FROM devices
-            WHERE id = ?
+            UPDATE devices
+            SET
+                is_active = 0,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE
+                id = ?
+                AND is_active = 1
             """,
             (device_id,),
         )
@@ -280,7 +329,7 @@ def delete_device(device_id: int) -> bool:
 
 def get_devices_by_client(client_id: int) -> list[Device]:
     """
-    Devuelve todos los equipos pertenecientes a un cliente.
+    Devuelve todos los equipos activos pertenecientes a un cliente.
     """
 
     connection = get_connection()
@@ -298,10 +347,14 @@ def get_devices_by_client(client_id: int) -> list[Device]:
                 serial_number,
                 color,
                 password_note,
-                notes
+                notes,
+                client_device_number,
+                is_active
             FROM devices
-            WHERE client_id = ?
-            ORDER BY brand COLLATE NOCASE, model COLLATE NOCASE
+            WHERE
+                client_id = ?
+                AND is_active = 1
+            ORDER BY client_device_number
             """,
             (client_id,),
         ).fetchall()
@@ -318,6 +371,8 @@ def get_devices_by_client(client_id: int) -> list[Device]:
                 color=row[7] or "",
                 password_note=row[8] or "",
                 notes=row[9] or "",
+                client_device_number=row[10],
+                is_active=bool(row[11]),
             )
             for row in rows
         ]

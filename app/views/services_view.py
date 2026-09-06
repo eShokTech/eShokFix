@@ -15,6 +15,12 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.device_service import get_device
+from app.services.client_service import get_client
+from app.utils.identifiers import (
+    format_client_code,
+    format_device_code,
+    format_order_code,
+)
 from app.services.service_order_service import (
     get_service_orders,
     search_service_orders,
@@ -426,21 +432,52 @@ class ServicesView(QWidget):
         device = get_device(device_id)
 
         if device is None:
-            return f"Equipo #{device_id}"
+            return "Equipo no disponible"
+
+        code = format_device_code(
+            device.client_device_number
+        )
 
         brand = device.brand.strip()
         model = device.model.strip()
 
         if brand and model:
-            return f"{brand} {model}"
+            description = f"{brand} {model}"
 
-        if model:
-            return model
+        elif model:
+            description = model
 
-        if brand:
-            return brand
+        elif brand:
+            description = brand
 
-        return f"Equipo #{device_id}"
+        else:
+            description = "Equipo sin descripción"
+
+        return f"{code} · {description}"
+
+    def get_client_label(self, client_id, customer_name=""):
+
+        customer_name = customer_name.strip()
+
+        if client_id is None:
+            return customer_name or "Cliente ocasional"
+
+        client = get_client(client_id)
+
+        if client is None:
+            return customer_name or "Cliente no disponible"
+
+        code = format_client_code(
+            client.client_number
+        )
+
+        name = (
+            client.name.strip()
+            or customer_name
+            or "Cliente sin nombre"
+        )
+
+        return f"{code} · {name}"
 
     def load_orders(self):
 
@@ -460,13 +497,9 @@ class ServicesView(QWidget):
 
             self.table.insertRow(row)
 
-            customer = (
-                order.customer_name.strip()
-                or (
-                    f"Cliente #{order.client_id}"
-                    if order.client_id is not None
-                    else "Cliente ocasional"
-                )
+            customer = self.get_client_label(
+                order.client_id,
+                order.customer_name,
             )
 
             device = self.get_device_label(
@@ -474,7 +507,7 @@ class ServicesView(QWidget):
             )
 
             values = [
-                order.folio,
+                format_order_code(order.folio),
                 customer,
                 device,
                 order.failure_description,
@@ -624,20 +657,16 @@ class ServicesView(QWidget):
         self.selected_order_id = selected_order.id
 
         self.detail_title.setText(
-            selected_order.folio
+            format_order_code(selected_order.folio)
         )
 
         self.detail_status.setText(
             selected_order.status
         )
 
-        customer = (
-            selected_order.customer_name.strip()
-            or (
-                f"Cliente #{selected_order.client_id}"
-                if selected_order.client_id is not None
-                else "Cliente ocasional"
-            )
+        customer = self.get_client_label(
+            selected_order.client_id,
+            selected_order.customer_name,
         )
 
         self.detail_client.setText(

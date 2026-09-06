@@ -17,3 +17,6 @@ class Device:
     color: str = ""
     password_note: str = ""
     notes: str = ""
+
+    client_device_number: int | None = None
+    is_active: bool = True
