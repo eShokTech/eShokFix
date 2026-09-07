@@ -23,7 +23,6 @@ from app.utils.identifiers import (
 )
 from app.services.service_order_service import (
     get_service_orders,
-    search_service_orders,
     STATUS_RECIBIDO,
     STATUS_DIAGNOSTICO,
     STATUS_ESPERANDO_AUTORIZACION,
@@ -32,6 +31,7 @@ from app.services.service_order_service import (
     STATUS_ENTREGADO,
     STATUS_CANCELADO,
 )
+from app.services.search_service import search
 
 from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
@@ -485,6 +485,44 @@ class ServicesView(QWidget):
 
         self.populate_table(orders)
 
+    def get_search_orders(self, text):
+
+        text = text.strip()
+
+        if not text:
+            return get_service_orders()
+
+        results = search(
+            text,
+            include_clients=False,
+            include_devices=False,
+            include_service_orders=True,
+        )
+
+        if not results:
+            return []
+
+        orders_by_id = {
+            order.id: order
+            for order in get_service_orders()
+        }
+
+        orders = []
+
+        for result in results:
+
+            if result.result_type != "service_order":
+                continue
+
+            order = orders_by_id.get(
+                result.record_id
+            )
+
+            if order is not None:
+                orders.append(order)
+
+        return orders
+
     def populate_table(self, orders):
 
         self.table.blockSignals(True)
@@ -574,9 +612,25 @@ class ServicesView(QWidget):
 
         else:
 
-            orders = search_service_orders(
+            orders = self.get_search_orders(
                 text
             )
+
+        active_filter = ""
+
+        for button, status in self.filter_buttons:
+
+            if button.isChecked():
+                active_filter = status
+                break
+
+        if active_filter:
+
+            orders = [
+                order
+                for order in orders
+                if order.status == active_filter
+            ]
 
         self.populate_table(orders)
 
@@ -594,7 +648,7 @@ class ServicesView(QWidget):
 
         if search_text:
 
-            orders = search_service_orders(
+            orders = self.get_search_orders(
                 search_text
             )
 
