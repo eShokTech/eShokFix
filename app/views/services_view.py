@@ -387,8 +387,9 @@ class ServicesView(QWidget):
         self.detail_status.setText(visual["label"])
         self.detail_status.setToolTip(f"Estado: {visual['label']}")
         self.detail_status.setStyleSheet(f"""
-            background-color: {visual["color"]}22;
+            background-color: #FFFFFF;
             color: {visual["color"]};
+            border: 1px solid #6b46c1;
             border-radius: 8px;
             padding: 6px 10px;
             font-size: 11px;
@@ -578,7 +579,7 @@ class ServicesView(QWidget):
             #servicesTable QTableWidget::item:selected { background-color: #F0EAF8; color: #292631; }
             #detailFrame { background-color: #FFFFFF; border: 1px solid #E5DDF0; border-radius: 14px; }
             #detailTitle { color: #292631; font-size: 17px; font-weight: 700; }
-            #detailStatus { background-color: #EEE7FA; color: #6C4AB6; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600; }
+            #detailStatus { background-color: #FFFFFF; color: #6C4AB6; border: 1px solid #6b46c1; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600; }
             #detailText { color: #66606D; font-size: 12px; }
             #detailFinancial { color: #6C4AB6; font-size: 13px; font-weight: 600; }
             #statusActionsFrame { background-color: #FAF9FC; border: 1px solid #ECE7F2; border-radius: 10px; }
