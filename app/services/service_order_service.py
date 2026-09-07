@@ -5,7 +5,8 @@ from app.database.database import get_connection
 from app.models.service_order import ServiceOrder
 
 
-STATUS_RECIBIDO = "RECIBIDO"
+# Estados canónicos del servicio.
+STATUS_REGISTRADO = "REGISTRADO"
 STATUS_DIAGNOSTICO = "DIAGNÓSTICO"
 STATUS_ESPERANDO_AUTORIZACION = "ESPERANDO AUTORIZACIÓN"
 STATUS_EN_REPARACION = "EN REPARACIÓN"
@@ -15,13 +16,76 @@ STATUS_CANCELADO = "CANCELADO"
 
 
 VALID_STATUSES = {
-    STATUS_RECIBIDO,
+    STATUS_REGISTRADO,
     STATUS_DIAGNOSTICO,
     STATUS_ESPERANDO_AUTORIZACION,
     STATUS_EN_REPARACION,
     STATUS_LISTO,
     STATUS_ENTREGADO,
     STATUS_CANCELADO,
+}
+
+
+# Acciones de negocio. La interfaz de escritorio, la futura app móvil
+# y posteriormente cualquier API/asistente deben trabajar con estas acciones,
+# no con cambios de estado directos sobre la base de datos.
+ACTION_START_DIAGNOSIS = "INICIAR DIAGNÓSTICO"
+ACTION_REQUEST_AUTHORIZATION = "SOLICITAR AUTORIZACIÓN"
+ACTION_START_REPAIR = "INICIAR REPARACIÓN"
+ACTION_MARK_READY = "MARCAR LISTO"
+ACTION_DELIVER = "ENTREGAR"
+ACTION_CANCEL = "CANCELAR"
+
+
+VALID_ACTIONS = {
+    ACTION_START_DIAGNOSIS,
+    ACTION_REQUEST_AUTHORIZATION,
+    ACTION_START_REPAIR,
+    ACTION_MARK_READY,
+    ACTION_DELIVER,
+    ACTION_CANCEL,
+}
+
+
+# Flujo normal del servicio.
+# DIAGNÓSTICO puede pasar directamente a EN REPARACIÓN cuando no se requiere
+# autorización. LISTO puede regresar a EN REPARACIÓN para permitir retrabajo
+# antes de la entrega.
+ALLOWED_TRANSITIONS = {
+    STATUS_REGISTRADO: {
+        STATUS_DIAGNOSTICO,
+        STATUS_CANCELADO,
+    },
+    STATUS_DIAGNOSTICO: {
+        STATUS_ESPERANDO_AUTORIZACION,
+        STATUS_EN_REPARACION,
+        STATUS_CANCELADO,
+    },
+    STATUS_ESPERANDO_AUTORIZACION: {
+        STATUS_EN_REPARACION,
+        STATUS_CANCELADO,
+    },
+    STATUS_EN_REPARACION: {
+        STATUS_LISTO,
+        STATUS_CANCELADO,
+    },
+    STATUS_LISTO: {
+        STATUS_EN_REPARACION,
+        STATUS_ENTREGADO,
+        STATUS_CANCELADO,
+    },
+    STATUS_ENTREGADO: set(),
+    STATUS_CANCELADO: set(),
+}
+
+
+ACTION_TARGET_STATUS = {
+    ACTION_START_DIAGNOSIS: STATUS_DIAGNOSTICO,
+    ACTION_REQUEST_AUTHORIZATION: STATUS_ESPERANDO_AUTORIZACION,
+    ACTION_START_REPAIR: STATUS_EN_REPARACION,
+    ACTION_MARK_READY: STATUS_LISTO,
+    ACTION_DELIVER: STATUS_ENTREGADO,
+    ACTION_CANCEL: STATUS_CANCELADO,
 }
 
 
@@ -82,6 +146,193 @@ def calculate_balance(price: float, advance: float) -> float:
     return max(balance, 0.0)
 
 
+def _normalize_status(status: str | None) -> str:
+    """Normaliza el nombre histórico RECIBIDO al estado canónico REGISTRADO."""
+
+    status = (status or "").strip()
+
+    if status == "RECIBIDO":
+        return STATUS_REGISTRADO
+
+    return status
+
+
+def _validate_transition(previous_status: str, new_status: str) -> None:
+    """Valida que un cambio de estado sea permitido por el flujo de negocio."""
+
+    previous_status = _normalize_status(previous_status)
+    new_status = _normalize_status(new_status)
+
+    if new_status not in VALID_STATUSES:
+        raise ValueError("El estado del expediente no es válido.")
+
+    if previous_status == new_status:
+        return
+
+    allowed = ALLOWED_TRANSITIONS.get(previous_status, set())
+
+    if new_status not in allowed:
+        raise ValueError(
+            f"No se puede cambiar el expediente de "
+            f"{previous_status} a {new_status}."
+        )
+
+
+def get_available_actions(status: str) -> list[str]:
+    """Devuelve las acciones de negocio disponibles para un estado."""
+
+    status = _normalize_status(status)
+
+    available_actions = []
+
+    for action, target_status in ACTION_TARGET_STATUS.items():
+        if target_status in ALLOWED_TRANSITIONS.get(status, set()):
+            available_actions.append(action)
+
+    return available_actions
+
+
+def apply_service_order_action(
+    order_id: int,
+    action: str,
+    notes: str = "",
+    changed_by: int | None = None,
+) -> ServiceOrder:
+    """Aplica una acción de negocio y registra el cambio de estado.
+
+    Esta es la entrada central para cambiar estados desde cualquier interfaz.
+    """
+
+    action = (action or "").strip().upper()
+
+    if action not in VALID_ACTIONS:
+        raise ValueError("La acción del expediente no es válida.")
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT status
+            FROM service_orders
+            WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+
+        if row is None:
+            raise ValueError("El expediente no existe.")
+
+        previous_status = _normalize_status(row[0])
+        new_status = ACTION_TARGET_STATUS[action]
+
+        _validate_transition(previous_status, new_status)
+
+        now = datetime.now().isoformat(timespec="seconds")
+
+        connection.execute(
+            """
+            UPDATE service_orders
+            SET
+                status = ?,
+                updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                new_status,
+                now,
+                order_id,
+            ),
+        )
+
+        history_notes = notes.strip()
+
+        if not history_notes:
+            history_notes = f"Acción aplicada: {action}."
+
+        connection.execute(
+            """
+            INSERT INTO service_order_status_history (
+                service_order_id,
+                status,
+                changed_by,
+                notes
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                order_id,
+                new_status,
+                changed_by,
+                history_notes,
+            ),
+        )
+
+        connection.commit()
+
+        updated_order = get_service_order(order_id, connection)
+
+        if updated_order is None:
+            raise RuntimeError(
+                "El estado fue actualizado pero el expediente no pudo recuperarse."
+            )
+
+        return updated_order
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def generate_folio(connection) -> str:
+    """Genera el siguiente folio de expediente."""
+
+    row = connection.execute(
+        """
+        SELECT folio
+        FROM service_orders
+        ORDER BY id DESC
+        LIMIT 1
+        """
+    ).fetchone()
+
+    if row is None:
+        next_number = 1
+    else:
+        last_folio = row[0] or ""
+
+        try:
+            next_number = int(last_folio.split("-")[-1]) + 1
+        except (ValueError, IndexError):
+            next_number = 1
+
+    while True:
+        folio = f"ORD-{next_number:05d}"
+
+        exists = connection.execute(
+            """
+            SELECT 1
+            FROM service_orders
+            WHERE folio = ?
+            """,
+            (folio,),
+        ).fetchone()
+
+        if exists is None:
+            return folio
+
+        next_number += 1
+
+
+def generate_public_token() -> str:
+    """Genera un identificador seguro para el expediente."""
+
+    return secrets.token_urlsafe(24)
+
+
 def _row_to_service_order(row) -> ServiceOrder:
     """Convierte una fila SQLite en un objeto ServiceOrder."""
 
@@ -93,7 +344,7 @@ def _row_to_service_order(row) -> ServiceOrder:
         failure_description=row[4] or "",
         diagnosis=row[5] or "",
         technician=row[6] or "",
-        status=row[7] or STATUS_RECIBIDO,
+        status=_normalize_status(row[7]) or STATUS_REGISTRADO,
         price=float(row[8] or 0),
         advance=float(row[9] or 0),
         balance=float(row[10] or 0),
@@ -122,8 +373,15 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
     if not order.failure_description.strip():
         raise ValueError("La falla o servicio solicitado es obligatorio.")
 
+    order.status = _normalize_status(order.status) or STATUS_REGISTRADO
+
     if order.status not in VALID_STATUSES:
         raise ValueError("El estado del expediente no es válido.")
+
+    if order.status != STATUS_REGISTRADO:
+        raise ValueError(
+            "Un expediente nuevo debe comenzar en REGISTRADO."
+        )
 
     price = max(float(order.price), 0.0)
     advance = max(float(order.advance), 0.0)
@@ -532,7 +790,7 @@ def search_service_orders(search_text: str) -> list[ServiceOrder]:
 
 
 def update_service_order(order: ServiceOrder) -> ServiceOrder:
-    """Actualiza un expediente existente."""
+    """Actualiza los datos de un expediente existente."""
 
     if order.id is None:
         raise ValueError(
@@ -544,6 +802,8 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
 
     if not order.failure_description.strip():
         raise ValueError("La falla o servicio solicitado es obligatorio.")
+
+    order.status = _normalize_status(order.status)
 
     if order.status not in VALID_STATUSES:
         raise ValueError("El estado del expediente no es válido.")
@@ -580,7 +840,10 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
                 "El expediente no existe."
             )
 
-        previous_status = existing_row[0]
+        previous_status = _normalize_status(existing_row[0])
+
+        if previous_status != order.status:
+            _validate_transition(previous_status, order.status)
 
         now = datetime.now().isoformat(timespec="seconds")
 
