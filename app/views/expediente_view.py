@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.service_order_service import get_service_order
+from app.services.service_order_status_visual import get_status_visual
 from app.services.client_service import get_client
 from app.services.device_service import get_device
 from app.utils.identifiers import (
@@ -778,7 +779,22 @@ class ExpedienteView(QWidget):
         if status == "RECIBIDO":
             status = "REGISTRADO"
 
-        self.status_label.setText(status)
+        visual = get_status_visual(status)
+
+        self.status_label.setText(
+            visual["label"]
+        )
+
+        self.status_label.setStyleSheet(
+            f"""
+            background-color: {visual["color"]}22;
+            color: {visual["color"]};
+            border-radius: 8px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 800;
+            """
+        )
 
         if device:
             code = format_device_code(
