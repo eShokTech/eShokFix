@@ -287,52 +287,6 @@ def apply_service_order_action(
         connection.close()
 
 
-def generate_folio(connection) -> str:
-    """Genera el siguiente folio de expediente."""
-
-    row = connection.execute(
-        """
-        SELECT folio
-        FROM service_orders
-        ORDER BY id DESC
-        LIMIT 1
-        """
-    ).fetchone()
-
-    if row is None:
-        next_number = 1
-    else:
-        last_folio = row[0] or ""
-
-        try:
-            next_number = int(last_folio.split("-")[-1]) + 1
-        except (ValueError, IndexError):
-            next_number = 1
-
-    while True:
-        folio = f"ORD-{next_number:05d}"
-
-        exists = connection.execute(
-            """
-            SELECT 1
-            FROM service_orders
-            WHERE folio = ?
-            """,
-            (folio,),
-        ).fetchone()
-
-        if exists is None:
-            return folio
-
-        next_number += 1
-
-
-def generate_public_token() -> str:
-    """Genera un identificador seguro para el expediente."""
-
-    return secrets.token_urlsafe(24)
-
-
 def _row_to_service_order(row) -> ServiceOrder:
     """Convierte una fila SQLite en un objeto ServiceOrder."""
 
