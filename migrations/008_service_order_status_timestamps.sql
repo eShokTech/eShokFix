@@ -7,7 +7,7 @@ AFTER UPDATE OF status ON service_orders
 WHEN NEW.status = 'LISTO' AND OLD.status <> 'LISTO'
 BEGIN
     UPDATE service_orders
-    SET completed_at = datetime('now')
+    SET completed_at = datetime('now', 'localtime')
     WHERE id = NEW.id;
 END;
 
@@ -16,6 +16,6 @@ AFTER UPDATE OF status ON service_orders
 WHEN NEW.status = 'ENTREGADO' AND OLD.status <> 'ENTREGADO'
 BEGIN
     UPDATE service_orders
-    SET delivered_at = datetime('now')
+    SET delivered_at = datetime('now', 'localtime')
     WHERE id = NEW.id;
 END;
