@@ -18,7 +18,7 @@ class ServiceOrder:
     diagnosis: str = ""
     technician: str = ""
 
-    status: str = "RECIBIDO"
+    status: str = "REGISTRADO"
 
     price: float = 0.0
     advance: float = 0.0
