@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
 QFrame,
 QHeaderView,
@@ -60,27 +61,15 @@ class ServicesView(QWidget):
         self.main_layout.setContentsMargins(35, 30, 35, 30)
         self.main_layout.setSpacing(0)
 
-        # ============================================================
-        # CONTENEDOR PRINCIPAL
-        # ============================================================
-
         self.pages = QStackedWidget()
         self.pages.setObjectName("servicesPages")
 
         self.main_layout.addWidget(self.pages)
 
-        # ============================================================
-        # PAGINA DE SERVICIOS
-        # ============================================================
-
         self.services_page = QWidget()
         self.services_layout = QVBoxLayout(self.services_page)
         self.services_layout.setContentsMargins(0, 0, 0, 0)
         self.services_layout.setSpacing(18)
-
-        # ------------------------------------------------------------
-        # ENCABEZADO
-        # ------------------------------------------------------------
 
         header = QHBoxLayout()
         header.setSpacing(12)
@@ -98,12 +87,7 @@ class ServicesView(QWidget):
         self.new_button.clicked.connect(self.open_new_service)
 
         header.addWidget(self.new_button)
-
         self.services_layout.addLayout(header)
-
-        # ------------------------------------------------------------
-        # BÚSQUEDA
-        # ------------------------------------------------------------
 
         search_frame = QFrame()
         search_frame.setObjectName("searchFrame")
@@ -125,12 +109,7 @@ class ServicesView(QWidget):
 
         search_layout.addWidget(search_icon)
         search_layout.addWidget(self.search_input)
-
         self.services_layout.addWidget(search_frame)
-
-        # ------------------------------------------------------------
-        # FILTROS
-        # ------------------------------------------------------------
 
         filters_layout = QHBoxLayout()
         filters_layout.setSpacing(8)
@@ -141,10 +120,7 @@ class ServicesView(QWidget):
             ("Todos", ""),
             ("Registrados", STATUS_REGISTRADO),
             ("Diagnóstico", STATUS_DIAGNOSTICO),
-            (
-                "Esperando autorización",
-                STATUS_ESPERANDO_AUTORIZACION,
-            ),
+            ("Esperando autorización", STATUS_ESPERANDO_AUTORIZACION),
             ("En reparación", STATUS_EN_REPARACION),
             ("Listos", STATUS_LISTO),
             ("Entregados", STATUS_ENTREGADO),
@@ -152,7 +128,6 @@ class ServicesView(QWidget):
         ]
 
         for text, status in filters:
-
             button = QPushButton(text)
             button.setObjectName("filterButton")
             button.setCursor(Qt.PointingHandCursor)
@@ -170,12 +145,7 @@ class ServicesView(QWidget):
             self.filter_buttons.append((button, status))
 
         filters_layout.addStretch()
-
         self.services_layout.addLayout(filters_layout)
-
-        # ------------------------------------------------------------
-        # TABLA
-        # ------------------------------------------------------------
 
         table_frame = QFrame()
         table_frame.setObjectName("tableFrame")
@@ -185,101 +155,33 @@ class ServicesView(QWidget):
 
         self.table = QTableWidget()
         self.table.setObjectName("servicesTable")
-
         self.table.setColumnCount(8)
-
-        self.table.setHorizontalHeaderLabels(
-            [
-                "Folio",
-                "Cliente",
-                "Equipo",
-                "Servicio solicitado",
-                "Estado",
-                "Cotización",
-                "Anticipo",
-                "Saldo",
-            ]
-        )
-
-        self.table.setSelectionBehavior(
-            QTableWidget.SelectionBehavior.SelectRows
-        )
-
-        self.table.setSelectionMode(
-            QTableWidget.SelectionMode.SingleSelection
-        )
-
-        self.table.setEditTriggers(
-            QTableWidget.EditTrigger.NoEditTriggers
-        )
-
+        self.table.setHorizontalHeaderLabels([
+            "Folio", "Cliente", "Equipo", "Servicio solicitado",
+            "Estado", "Cotización", "Anticipo", "Saldo",
+        ])
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setAlternatingRowColors(False)
         self.table.setShowGrid(False)
         self.table.verticalHeader().setVisible(False)
-
-        self.table.setSizePolicy(
-            QSizePolicy.Policy.Expanding,
-            QSizePolicy.Policy.Expanding,
-        )
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
         header_view = self.table.horizontalHeader()
-
         header_view.setStretchLastSection(True)
-
-        header_view.setSectionResizeMode(
-            0,
-            QHeaderView.ResizeMode.ResizeToContents,
-        )
-
-        header_view.setSectionResizeMode(
-            1,
-            QHeaderView.ResizeMode.Stretch,
-        )
-
-        header_view.setSectionResizeMode(
-            2,
-            QHeaderView.ResizeMode.Stretch,
-        )
-
-        header_view.setSectionResizeMode(
-            3,
-            QHeaderView.ResizeMode.Stretch,
-        )
-
-        header_view.setSectionResizeMode(
-            4,
-            QHeaderView.ResizeMode.ResizeToContents,
-        )
-
-        header_view.setSectionResizeMode(
-            5,
-            QHeaderView.ResizeMode.ResizeToContents,
-        )
-
-        header_view.setSectionResizeMode(
-            6,
-            QHeaderView.ResizeMode.ResizeToContents,
-        )
-
-        header_view.setSectionResizeMode(
-            7,
-            QHeaderView.ResizeMode.ResizeToContents,
-        )
-
-        self.table.itemSelectionChanged.connect(
-            self.on_order_selected
-        )
+        header_view.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        header_view.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        header_view.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        header_view.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        header_view.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
+        header_view.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        header_view.setSectionResizeMode(6, QHeaderView.ResizeMode.ResizeToContents)
+        header_view.setSectionResizeMode(7, QHeaderView.ResizeMode.ResizeToContents)
+        self.table.itemSelectionChanged.connect(self.on_order_selected)
 
         table_layout.addWidget(self.table)
-
-        self.services_layout.addWidget(
-            table_frame,
-            1,
-        )
-
-        # ------------------------------------------------------------
-        # DETALLE
-        # ------------------------------------------------------------
+        self.services_layout.addWidget(table_frame, 1)
 
         self.detail_frame = QFrame()
         self.detail_frame.setObjectName("detailFrame")
@@ -290,28 +192,21 @@ class ServicesView(QWidget):
         detail_layout.setSpacing(8)
 
         detail_header = QHBoxLayout()
-
         self.detail_title = QLabel()
         self.detail_title.setObjectName("detailTitle")
-
         self.detail_status = QLabel()
         self.detail_status.setObjectName("detailStatus")
-
         detail_header.addWidget(self.detail_title)
         detail_header.addStretch()
         detail_header.addWidget(self.detail_status)
-
         detail_layout.addLayout(detail_header)
 
         self.detail_client = QLabel()
         self.detail_client.setObjectName("detailText")
-
         self.detail_device = QLabel()
         self.detail_device.setObjectName("detailText")
-
         self.detail_service = QLabel()
         self.detail_service.setObjectName("detailText")
-
         self.detail_financial = QLabel()
         self.detail_financial.setObjectName("detailFinancial")
 
@@ -320,1130 +215,391 @@ class ServicesView(QWidget):
         detail_layout.addWidget(self.detail_service)
         detail_layout.addWidget(self.detail_financial)
 
-        # ------------------------------------------------------------
-        # ACCIONES DE ESTADO
-        # ------------------------------------------------------------
-
         self.detail_status_actions_frame = QFrame()
-        self.detail_status_actions_frame.setObjectName(
-            "statusActionsFrame"
-        )
-
-        self.detail_status_actions_layout = QHBoxLayout(
-            self.detail_status_actions_frame
-        )
-
-        self.detail_status_actions_layout.setContentsMargins(
-            0,
-            4,
-            0,
-            2,
-        )
-
+        self.detail_status_actions_frame.setObjectName("statusActionsFrame")
+        self.detail_status_actions_layout = QHBoxLayout(self.detail_status_actions_frame)
+        self.detail_status_actions_layout.setContentsMargins(0, 4, 0, 2)
         self.detail_status_actions_layout.setSpacing(8)
-
-        detail_layout.addWidget(
-            self.detail_status_actions_frame
-        )
-
-        # ------------------------------------------------------------
-        # ACCIONES GENERALES
-        # ------------------------------------------------------------
+        detail_layout.addWidget(self.detail_status_actions_frame)
 
         detail_actions = QHBoxLayout()
         detail_actions.addStretch()
 
-        self.open_expediente_button = QPushButton(
-            "Abrir expediente"
-        )
+        self.open_expediente_button = QPushButton("Abrir expediente")
+        self.open_expediente_button.setObjectName("primaryDetailButton")
+        self.open_expediente_button.setCursor(Qt.PointingHandCursor)
+        self.open_expediente_button.clicked.connect(self.open_expediente)
+        detail_actions.addWidget(self.open_expediente_button)
 
-        self.open_expediente_button.setObjectName(
-            "primaryDetailButton"
-        )
-
-        self.open_expediente_button.setCursor(
-            Qt.PointingHandCursor
-        )
-
-        self.open_expediente_button.clicked.connect(
-            self.open_expediente
-        )
-
-        detail_actions.addWidget(
-            self.open_expediente_button
-        )
-
-        self.detail_close_button = QPushButton(
-            "Cerrar detalle"
-        )
-
-        self.detail_close_button.setObjectName(
-            "secondaryButton"
-        )
-
-        self.detail_close_button.setCursor(
-            Qt.PointingHandCursor
-        )
-
-        self.detail_close_button.clicked.connect(
-            self.close_detail
-        )
-
-        detail_actions.addWidget(
-            self.detail_close_button
-        )
-
+        self.detail_close_button = QPushButton("Cerrar detalle")
+        self.detail_close_button.setObjectName("secondaryButton")
+        self.detail_close_button.setCursor(Qt.PointingHandCursor)
+        self.detail_close_button.clicked.connect(self.close_detail)
+        detail_actions.addWidget(self.detail_close_button)
         detail_layout.addLayout(detail_actions)
 
-        self.services_layout.addWidget(
-            self.detail_frame
-        )
-
-        # ============================================================
-        # PAGINA DE NUEVO EXPEDIENTE
-        # ============================================================
+        self.services_layout.addWidget(self.detail_frame)
 
         self.new_service_page = QWidget()
-
-        self.new_service_layout = QVBoxLayout(
-            self.new_service_page
-        )
-
-        self.new_service_layout.setContentsMargins(
-            0,
-            0,
-            0,
-            0,
-        )
-
+        self.new_service_layout = QVBoxLayout(self.new_service_page)
+        self.new_service_layout.setContentsMargins(0, 0, 0, 0)
         self.new_service_layout.setSpacing(0)
 
-        # ============================================================
-        # PAGINA DE EXPEDIENTE
-        # ============================================================
-
         self.expediente_page = QWidget()
-
-        self.expediente_layout = QVBoxLayout(
-            self.expediente_page
-        )
-
-        self.expediente_layout.setContentsMargins(
-            0,
-            0,
-            0,
-            0,
-        )
-
+        self.expediente_layout = QVBoxLayout(self.expediente_page)
+        self.expediente_layout.setContentsMargins(0, 0, 0, 0)
         self.expediente_layout.setSpacing(0)
 
-        self.pages.addWidget(
-            self.services_page
-        )
-
-        self.pages.addWidget(
-            self.new_service_page
-        )
-
-        self.pages.addWidget(
-            self.expediente_page
-        )
-
-        self.pages.setCurrentWidget(
-            self.services_page
-        )
+        self.pages.addWidget(self.services_page)
+        self.pages.addWidget(self.new_service_page)
+        self.pages.addWidget(self.expediente_page)
+        self.pages.setCurrentWidget(self.services_page)
 
         self.apply_style()
 
-    # ================================================================
-    # DATOS
-    # ================================================================
-
     def get_device_label(self, device_id):
-
         if device_id is None:
             return "Equipo no especificado"
-
         device = get_device(device_id)
-
         if device is None:
             return "Equipo no disponible"
-
-        code = format_device_code(
-            device.client_device_number
-        )
-
+        code = format_device_code(device.client_device_number)
         brand = device.brand.strip()
         model = device.model.strip()
-
         if brand and model:
             description = f"{brand} {model}"
-
         elif model:
             description = model
-
         elif brand:
             description = brand
-
         else:
             description = "Equipo sin descripción"
-
         return f"{code} · {description}"
 
     def get_client_label(self, client_id, customer_name=""):
-
         customer_name = customer_name.strip()
-
         if client_id is None:
             return customer_name or "Cliente ocasional"
-
         client = get_client(client_id)
-
         if client is None:
             return customer_name or "Cliente no disponible"
-
-        code = format_client_code(
-            client.client_number
-        )
-
-        name = (
-            client.name.strip()
-            or customer_name
-            or "Cliente sin nombre"
-        )
-
+        code = format_client_code(client.client_number)
+        name = client.name.strip() or customer_name or "Cliente sin nombre"
         return f"{code} · {name}"
 
     def load_orders(self):
-
-        orders = get_service_orders()
-
-        self.populate_table(orders)
+        self.populate_table(get_service_orders())
 
     def get_search_orders(self, text):
-
         text = text.strip()
-
         if not text:
             return get_service_orders()
-
-        results = search(
-            text,
-            include_clients=False,
-            include_devices=False,
-            include_service_orders=True,
-        )
-
+        results = search(text, include_clients=False, include_devices=False, include_service_orders=True)
         if not results:
             return []
-
-        orders_by_id = {
-            order.id: order
-            for order in get_service_orders()
-        }
-
+        orders_by_id = {order.id: order for order in get_service_orders()}
         orders = []
-
         for result in results:
-
             if result.result_type != "service_order":
                 continue
-
-            order = orders_by_id.get(
-                result.record_id
-            )
-
+            order = orders_by_id.get(result.record_id)
             if order is not None:
                 orders.append(order)
-
         return orders
 
     def populate_table(self, orders):
-
         self.table.blockSignals(True)
-
         self.table.setRowCount(0)
-
         for order in orders:
-
             row = self.table.rowCount()
-
             self.table.insertRow(row)
-
-            customer = self.get_client_label(
-                order.client_id,
-                order.customer_name,
-            )
-
-            device = self.get_device_label(
-                order.device_id
-            )
-
-            visual = get_status_visual(
-                order.status
-            )
-
+            customer = self.get_client_label(order.client_id, order.customer_name)
+            device = self.get_device_label(order.device_id)
+            visual = get_status_visual(order.status)
             values = [
-                format_order_code(order.folio),
-                customer,
-                device,
-                order.failure_description,
-                visual["label"],
-                f"${order.price:,.2f}",
-                f"${order.advance:,.2f}",
+                format_order_code(order.folio), customer, device,
+                order.failure_description, visual["label"],
+                f"${order.price:,.2f}", f"${order.advance:,.2f}",
                 f"${order.balance:,.2f}",
             ]
-
             for column, value in enumerate(values):
-
-                item = QTableWidgetItem(
-                    str(value)
-                )
-
-                item.setFlags(
-                    item.flags()
-                    & ~Qt.ItemFlag.ItemIsEditable
-                )
-
+                item = QTableWidgetItem(str(value))
+                item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                 if column == 0:
-                    item.setTextAlignment(
-                        Qt.AlignmentFlag.AlignLeft
-                        | Qt.AlignmentFlag.AlignVCenter
-                    )
-
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
                 elif column == 7:
-                    item.setTextAlignment(
-                        Qt.AlignmentFlag.AlignRight
-                        | Qt.AlignmentFlag.AlignVCenter
-                    )
-
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 else:
-                    item.setTextAlignment(
-                        Qt.AlignmentFlag.AlignCenter
-                        | Qt.AlignmentFlag.AlignVCenter
-                    )
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter | Qt.AlignmentFlag.AlignVCenter)
+                self.table.setItem(row, column, item)
 
-                self.table.setItem(
-                    row,
-                    column,
-                    item,
-                )
-
-            status_item = self.table.item(
-                row,
-                4,
-            )
-
+            status_item = self.table.item(row, 4)
             if status_item is not None:
+                status_item.setData(Qt.ItemDataRole.UserRole, visual)
+                status_item.setText(f"● {visual['label']}")
+                status_item.setToolTip(f"Estado: {visual['label']}")
+                status_item.setForeground(QColor(visual["color"]))
 
-                status_item.setData(
-                    Qt.ItemDataRole.UserRole,
-                    visual,
-                )
-
-                status_item.setText(
-                    f"● {visual['label']}"
-                )
-
-                status_item.setToolTip(
-                    f"Estado: {visual['label']}"
-                )
-
-            self.table.item(
-                row,
-                0,
-            ).setData(
-                Qt.ItemDataRole.UserRole,
-                order.id,
-            )
+            self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, order.id)
 
         self.table.blockSignals(False)
-
         self.close_detail()
 
     def on_search_changed(self, text):
-
         text = text.strip()
-
-        if not text:
-
-            orders = get_service_orders()
-
-        else:
-
-            orders = self.get_search_orders(
-                text
-            )
-
+        orders = get_service_orders() if not text else self.get_search_orders(text)
         active_filter = ""
-
         for button, status in self.filter_buttons:
-
             if button.isChecked():
                 active_filter = status
                 break
-
         if active_filter:
-
-            orders = [
-                order
-                for order in orders
-                if order.status == active_filter
-            ]
-
+            orders = [order for order in orders if order.status == active_filter]
         self.populate_table(orders)
 
     def set_status_filter(self, status):
-
         for button, button_status in self.filter_buttons:
-
-            button.setChecked(
-                button_status == status
-            )
-
-        search_text = (
-            self.search_input.text().strip()
-        )
-
-        if search_text:
-
-            orders = self.get_search_orders(
-                search_text
-            )
-
-        else:
-
-            orders = get_service_orders()
-
+            button.setChecked(button_status == status)
+        search_text = self.search_input.text().strip()
+        orders = self.get_search_orders(search_text) if search_text else get_service_orders()
         if status:
-
-            orders = [
-                order
-                for order in orders
-                if order.status == status
-            ]
-
+            orders = [order for order in orders if order.status == status]
         self.populate_table(orders)
 
-    # ================================================================
-    # DETALLE
-    # ================================================================
-
     def on_order_selected(self):
-
         selected_items = self.table.selectedItems()
-
         if not selected_items:
             return
-
         row = selected_items[0].row()
-
-        folio_item = self.table.item(
-            row,
-            0,
-        )
-
+        folio_item = self.table.item(row, 0)
         if folio_item is None:
             return
-
-        order_id = folio_item.data(
-            Qt.ItemDataRole.UserRole
-        )
-
+        order_id = folio_item.data(Qt.ItemDataRole.UserRole)
         if order_id is None:
             return
-
         orders = get_service_orders()
-
-        selected_order = next(
-            (
-                order
-                for order in orders
-                if order.id == order_id
-            ),
-            None,
-        )
-
+        selected_order = next((order for order in orders if order.id == order_id), None)
         if selected_order is None:
             return
-
         self.selected_order_id = selected_order.id
-
-        self.detail_title.setText(
-            format_order_code(selected_order.folio)
-        )
-
-        visual = get_status_visual(
-            selected_order.status
-        )
-
-        self.detail_status.setText(
-            visual["label"]
-        )
-
-        self.detail_status.setToolTip(
-            f"Estado: {visual['label']}"
-        )
-
-        customer = self.get_client_label(
-            selected_order.client_id,
-            selected_order.customer_name,
-        )
-
-        self.detail_client.setText(
-            f"Cliente: {customer}"
-        )
-
-        device = self.get_device_label(
-            selected_order.device_id
-        )
-
-        self.detail_device.setText(
-            f"Equipo: {device}"
-        )
-
-        self.detail_service.setText(
-            "Servicio solicitado: "
-            f"{selected_order.failure_description}"
-        )
-
+        self.detail_title.setText(format_order_code(selected_order.folio))
+        visual = get_status_visual(selected_order.status)
+        self.detail_status.setText(visual["label"])
+        self.detail_status.setToolTip(f"Estado: {visual['label']}")
+        self.detail_status.setStyleSheet(f"""
+            background-color: {visual["color"]}22;
+            color: {visual["color"]};
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 11px;
+            font-weight: 600;
+        """)
+        customer = self.get_client_label(selected_order.client_id, selected_order.customer_name)
+        self.detail_client.setText(f"Cliente: {customer}")
+        device = self.get_device_label(selected_order.device_id)
+        self.detail_device.setText(f"Equipo: {device}")
+        self.detail_service.setText("Servicio solicitado: " + f"{selected_order.failure_description}")
         self.detail_financial.setText(
             f"Cotización: ${selected_order.price:,.2f}    "
             f"Anticipo: ${selected_order.advance:,.2f}    "
             f"Saldo: ${selected_order.balance:,.2f}"
         )
-
-        self.build_status_actions(
-            selected_order.status
-        )
-
+        self.build_status_actions(selected_order.status)
         self.detail_frame.setVisible(True)
 
     def build_status_actions(self, status):
-
-        while (
-            self.detail_status_actions_layout.count()
-        ):
+        while self.detail_status_actions_layout.count():
             item = self.detail_status_actions_layout.takeAt(0)
-
             widget = item.widget()
-
             if widget is not None:
                 widget.deleteLater()
-
         actions = get_available_actions(status)
-
         for action in actions:
-
-            button = QPushButton(
-                self.get_action_button_text(action)
-            )
-
-            button.setObjectName(
-                self.get_action_button_object_name(action)
-            )
-
-            button.setCursor(
-                Qt.PointingHandCursor
-            )
-
+            button = QPushButton(self.get_action_button_text(action))
+            button.setObjectName(self.get_action_button_object_name(action))
+            button.setCursor(Qt.PointingHandCursor)
             button.setMinimumHeight(36)
-
-            button.clicked.connect(
-                lambda checked=False, value=action:
-                self.execute_status_action(value)
-            )
-
-            self.detail_status_actions_layout.addWidget(
-                button
-            )
-
+            button.clicked.connect(lambda checked=False, value=action: self.execute_status_action(value))
+            self.detail_status_actions_layout.addWidget(button)
         self.detail_status_actions_layout.addStretch()
 
     def get_action_button_text(self, action):
-
         action_labels = {
-            "INICIAR DIAGNÓSTICO":
-                "🔎 Iniciar diagnóstico",
-
-            "SOLICITAR AUTORIZACIÓN":
-                "⏳ Solicitar autorización",
-
-            "INICIAR REPARACIÓN":
-                "🔧 Iniciar reparación",
-
-            "MARCAR LISTO":
-                "✓ Marcar listo",
-
-            "ENTREGAR":
-                "✓ Entregar",
-
-            "CANCELAR":
-                "✕ Cancelar",
+            "INICIAR DIAGNÓSTICO": "🔎 Iniciar diagnóstico",
+            "SOLICITAR AUTORIZACIÓN": "⏳ Solicitar autorización",
+            "INICIAR REPARACIÓN": "🔧 Iniciar reparación",
+            "MARCAR LISTO": "✓ Marcar listo",
+            "ENTREGAR": "✓ Entregar",
+            "CANCELAR": "✕ Cancelar",
         }
-
-        return action_labels.get(
-            action,
-            action,
-        )
+        return action_labels.get(action, action)
 
     def get_action_button_object_name(self, action):
-
         if action == "CANCELAR":
             return "dangerActionButton"
-
         if action == "ENTREGAR":
             return "deliverActionButton"
-
         if action == "MARCAR LISTO":
             return "successActionButton"
-
         if action == "INICIAR REPARACIÓN":
             return "repairActionButton"
-
         return "statusActionButton"
 
     def execute_status_action(self, action):
-
         if self.selected_order_id is None:
             return
-
         orders = get_service_orders()
-
-        selected_order = next(
-            (
-                order
-                for order in orders
-                if order.id == self.selected_order_id
-            ),
-            None,
-        )
-
+        selected_order = next((order for order in orders if order.id == self.selected_order_id), None)
         if selected_order is None:
             return
-
-        visual = get_status_visual(
-            selected_order.status
-        )
-
-        target_visual = self.get_action_target_label(
-            action
-        )
-
+        visual = get_status_visual(selected_order.status)
+        target_visual = self.get_action_target_label(action)
         confirmation = QMessageBox.question(
             self,
             "Confirmar cambio de estado",
             (
-                f"¿Deseas cambiar el estado de "
-                f"{format_order_code(selected_order.folio)} "
+                f"¿Deseas cambiar el estado de {format_order_code(selected_order.folio)} "
                 f"de {visual['label']} a {target_visual}?"
             ),
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.Yes,
         )
-
         if confirmation != QMessageBox.StandardButton.Yes:
             return
-
         try:
-
-            updated_order = apply_service_order_action(
-                selected_order.id,
-                action,
-            )
-
+            updated_order = apply_service_order_action(selected_order.id, action)
         except Exception as error:
-
             QMessageBox.critical(
                 self,
                 "No se pudo actualizar",
-                (
-                    "No fue posible cambiar el estado "
-                    "del servicio.\n\n"
-                    f"{error}"
-                ),
+                "No fue posible cambiar el estado del servicio.\n\n" f"{error}",
             )
-
             return
-
         if updated_order is None:
-
-            QMessageBox.warning(
-                self,
-                "No se pudo actualizar",
-                "El servicio no pudo ser actualizado.",
-            )
-
+            QMessageBox.warning(self, "No se pudo actualizar", "El servicio no pudo ser actualizado.")
             return
-
         self.load_orders()
-
-        self.select_order_by_id(
-            updated_order.id
-        )
+        self.select_order_by_id(updated_order.id)
 
     def get_action_target_label(self, action):
-
         target_labels = {
-            "INICIAR DIAGNÓSTICO":
-                STATUS_DIAGNOSTICO,
-
-            "SOLICITAR AUTORIZACIÓN":
-                STATUS_ESPERANDO_AUTORIZACION,
-
-            "INICIAR REPARACIÓN":
-                STATUS_EN_REPARACION,
-
-            "MARCAR LISTO":
-                STATUS_LISTO,
-
-            "ENTREGAR":
-                STATUS_ENTREGADO,
-
-            "CANCELAR":
-                STATUS_CANCELADO,
+            "INICIAR DIAGNÓSTICO": STATUS_DIAGNOSTICO,
+            "SOLICITAR AUTORIZACIÓN": STATUS_ESPERANDO_AUTORIZACION,
+            "INICIAR REPARACIÓN": STATUS_EN_REPARACION,
+            "MARCAR LISTO": STATUS_LISTO,
+            "ENTREGAR": STATUS_ENTREGADO,
+            "CANCELAR": STATUS_CANCELADO,
         }
-
-        return target_labels.get(
-            action,
-            action,
-        )
+        return target_labels.get(action, action)
 
     def select_order_by_id(self, order_id):
-
         for row in range(self.table.rowCount()):
-
-            item = self.table.item(
-                row,
-                0,
-            )
-
+            item = self.table.item(row, 0)
             if item is None:
                 continue
-
-            current_id = item.data(
-                Qt.ItemDataRole.UserRole
-            )
-
+            current_id = item.data(Qt.ItemDataRole.UserRole)
             if current_id == order_id:
-
                 self.table.selectRow(row)
-
                 return
 
     def close_detail(self):
-
         self.selected_order_id = None
-
         self.detail_frame.setVisible(False)
-
-        while (
-            self.detail_status_actions_layout.count()
-        ):
+        while self.detail_status_actions_layout.count():
             item = self.detail_status_actions_layout.takeAt(0)
-
             widget = item.widget()
-
             if widget is not None:
                 widget.deleteLater()
-
         self.table.clearSelection()
 
-    # ================================================================
-    # EXPEDIENTE
-    # ================================================================
-
     def open_expediente(self):
-
         if self.selected_order_id is None:
             return
-
         if self._expediente_view is not None:
-            self.expediente_layout.removeWidget(
-                self._expediente_view
-            )
-
+            self.expediente_layout.removeWidget(self._expediente_view)
             self._expediente_view.deleteLater()
-
             self._expediente_view = None
-
-        self._expediente_view = ExpedienteView(
-            self.selected_order_id,
-            self.expediente_page,
-        )
-
-        self.expediente_layout.addWidget(
-            self._expediente_view
-        )
-
-        self._expediente_view.back_requested.connect(
-            self.close_expediente
-        )
-
-        self.pages.setCurrentWidget(
-            self.expediente_page
-        )
+        self._expediente_view = ExpedienteView(self.selected_order_id, self.expediente_page)
+        self.expediente_layout.addWidget(self._expediente_view)
+        self._expediente_view.back_requested.connect(self.close_expediente)
+        self.pages.setCurrentWidget(self.expediente_page)
 
     def close_expediente(self):
-
         if self._expediente_view is not None:
-
-            self.expediente_layout.removeWidget(
-                self._expediente_view
-            )
-
+            self.expediente_layout.removeWidget(self._expediente_view)
             self._expediente_view.deleteLater()
-
             self._expediente_view = None
-
-        self.pages.setCurrentWidget(
-            self.services_page
-        )
-
+        self.pages.setCurrentWidget(self.services_page)
         self.load_orders()
 
-    # ================================================================
-    # NUEVO EXPEDIENTE
-    # ================================================================
-
     def open_new_service(self):
-
         if self._service_form is not None:
             return
-
         self.close_detail()
-
-        self._service_form = NewServiceView(
-            self.new_service_page
-        )
-
-        self.new_service_layout.addWidget(
-            self._service_form
-        )
-
-        self.pages.setCurrentWidget(
-            self.new_service_page
-        )
-
-        self._service_form.finished.connect(
-            self.close_new_service
-        )
-
-        self._service_form.cancelled.connect(
-            self.cancel_new_service
-        )
+        self._service_form = NewServiceView(self.new_service_page)
+        self.new_service_layout.addWidget(self._service_form)
+        self.pages.setCurrentWidget(self.new_service_page)
+        self._service_form.finished.connect(self.close_new_service)
+        self._service_form.cancelled.connect(self.cancel_new_service)
 
     def close_new_service(self):
-
-        self.restore_services_view(
-            reload_orders=True
-        )
+        self.restore_services_view(reload_orders=True)
 
     def cancel_new_service(self):
+        self.restore_services_view(reload_orders=False)
 
-        self.restore_services_view(
-            reload_orders=False
-        )
-
-    def restore_services_view(
-        self,
-        reload_orders=False,
-    ):
-
+    def restore_services_view(self, reload_orders=False):
         if self._service_form is not None:
-
-            self.new_service_layout.removeWidget(
-                self._service_form
-            )
-
+            self.new_service_layout.removeWidget(self._service_form)
             self._service_form.deleteLater()
-
             self._service_form = None
-
-        self.pages.setCurrentWidget(
-            self.services_page
-        )
-
+        self.pages.setCurrentWidget(self.services_page)
         if reload_orders:
             self.load_orders()
 
-    # ================================================================
-    # ESTILO
-    # ================================================================
-
     def apply_style(self):
-
         self.setStyleSheet("""
-            #servicesPages {
-                background: transparent;
-                border: none;
-            }
-
-            #pageTitle {
-                color: #292631;
-                font-size: 26px;
-                font-weight: 700;
-            }
-
-            #primaryButton {
-                background-color: #6C4AB6;
-                color: white;
-                border: none;
-                border-radius: 10px;
-                padding: 0 20px;
-                font-size: 13px;
-                font-weight: 600;
-            }
-
-            #primaryButton:hover {
-                background-color: #5F3FA6;
-            }
-
-            #primaryButton:pressed {
-                background-color: #51368F;
-            }
-
-            #searchFrame {
-                background-color: #FFFFFF;
-                border: 1px solid #E7E4EC;
-                border-radius: 12px;
-            }
-
-            #searchIcon {
-                color: #8D8797;
-                font-size: 18px;
-                min-width: 22px;
-            }
-
-            #serviceSearch {
-                background-color: transparent;
-                border: none;
-                color: #39343F;
-                font-size: 13px;
-                padding: 7px 4px;
-            }
-
-            #serviceSearch:focus {
-                border: none;
-            }
-
-            #filterButton {
-                background-color: #FFFFFF;
-                color: #6B6572;
-                border: 1px solid #E4E0E9;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-            }
-
-            #filterButton:hover {
-                background-color: #F7F3FC;
-                color: #6C4AB6;
-                border-color: #D8CDED;
-            }
-
-            #filterButton:checked {
-                background-color: #EEE7FA;
-                color: #6C4AB6;
-                border-color: #CDBDE8;
-                font-weight: 600;
-            }
-
-            #tableFrame {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 14px;
-            }
-
-            #servicesTable {
-                background-color: #FFFFFF;
-                border: none;
-                border-radius: 14px;
-                color: #4F4A56;
-                font-size: 13px;
-                selection-background-color: #F0EAF8;
-                selection-color: #292631;
-            }
-
-            #servicesTable QHeaderView::section {
-                background-color: #FAF9FC;
-                color: #77717F;
-                border: none;
-                border-bottom: 1px solid #ECEAF0;
-                padding: 11px 10px;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            #servicesTable QTableWidget::item {
-                border-bottom: 1px solid #F1EFF4;
-                padding: 9px 8px;
-            }
-
-            #servicesTable QTableWidget::item:selected {
-                background-color: #F0EAF8;
-                color: #292631;
-            }
-
-            #detailFrame {
-                background-color: #FFFFFF;
-                border: 1px solid #E5DDF0;
-                border-radius: 14px;
-            }
-
-            #detailTitle {
-                color: #292631;
-                font-size: 17px;
-                font-weight: 700;
-            }
-
-            #detailStatus {
-                background-color: #EEE7FA;
-                color: #6C4AB6;
-                border-radius: 8px;
-                padding: 6px 10px;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            #detailText {
-                color: #66606D;
-                font-size: 12px;
-            }
-
-            #detailFinancial {
-                color: #6C4AB6;
-                font-size: 13px;
-                font-weight: 600;
-            }
-
-            #statusActionsFrame {
-                background-color: #FAF9FC;
-                border: 1px solid #ECE7F2;
-                border-radius: 10px;
-            }
-
-            #statusActionButton {
-                background-color: #FFFFFF;
-                color: #6C4AB6;
-                border: 1px solid #D8CDED;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #statusActionButton:hover {
-                background-color: #F7F3FC;
-                border-color: #BFA9DF;
-            }
-
-            #statusActionButton:pressed {
-                background-color: #EEE7FA;
-            }
-
-            #repairActionButton {
-                background-color: #6C4AB6;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #repairActionButton:hover {
-                background-color: #5F3FA6;
-            }
-
-            #repairActionButton:pressed {
-                background-color: #51368F;
-            }
-
-            #successActionButton {
-                background-color: #2E9B5B;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #successActionButton:hover {
-                background-color: #27864E;
-            }
-
-            #successActionButton:pressed {
-                background-color: #216F41;
-            }
-
-            #deliverActionButton {
-                background-color: #8E6CCF;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #deliverActionButton:hover {
-                background-color: #7D5EBA;
-            }
-
-            #deliverActionButton:pressed {
-                background-color: #6B50A0;
-            }
-
-            #dangerActionButton {
-                background-color: #FFFFFF;
-                color: #C94A4A;
-                border: 1px solid #E4BABA;
-                border-radius: 9px;
-                padding: 7px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #dangerActionButton:hover {
-                background-color: #FDF1F1;
-                border-color: #D99191;
-            }
-
-            #dangerActionButton:pressed {
-                background-color: #F8E4E4;
-            }
-
-            #primaryDetailButton {
-                background-color: #6C4AB6;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 9px;
-                padding: 8px 16px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            #primaryDetailButton:hover {
-                background-color: #5F3FA6;
-            }
-
-            #primaryDetailButton:pressed {
-                background-color: #51368F;
-            }
-
-            #secondaryButton {
-                background-color: #FFFFFF;
-                color: #6C4AB6;
-                border: 1px solid #D8CDED;
-                border-radius: 9px;
-                padding: 8px 14px;
-                font-size: 12px;
-            }
-
-            #secondaryButton:hover {
-                background-color: #F7F3FC;
-            }
+            #servicesPages { background: transparent; border: none; }
+            #pageTitle { color: #292631; font-size: 26px; font-weight: 700; }
+            #primaryButton { background-color: #6C4AB6; color: white; border: none; border-radius: 10px; padding: 0 20px; font-size: 13px; font-weight: 600; }
+            #primaryButton:hover { background-color: #5F3FA6; }
+            #primaryButton:pressed { background-color: #51368F; }
+            #searchFrame { background-color: #FFFFFF; border: 1px solid #E7E4EC; border-radius: 12px; }
+            #searchIcon { color: #8D8797; font-size: 18px; min-width: 22px; }
+            #serviceSearch { background-color: transparent; border: none; color: #39343F; font-size: 13px; padding: 7px 4px; }
+            #serviceSearch:focus { border: none; }
+            #filterButton { background-color: #FFFFFF; color: #6B6572; border: 1px solid #E4E0E9; border-radius: 9px; padding: 7px 13px; font-size: 12px; }
+            #filterButton:hover { background-color: #F7F3FC; color: #6C4AB6; border-color: #D8CDED; }
+            #filterButton:checked { background-color: #EEE7FA; color: #6C4AB6; border-color: #CDBDE8; font-weight: 600; }
+            #tableFrame { background-color: #FFFFFF; border: 1px solid #ECEAF0; border-radius: 14px; }
+            #servicesTable { background-color: #FFFFFF; border: none; border-radius: 14px; color: #4F4A56; font-size: 13px; selection-background-color: #F0EAF8; selection-color: #292631; }
+            #servicesTable QHeaderView::section { background-color: #FAF9FC; color: #77717F; border: none; border-bottom: 1px solid #ECEAF0; padding: 11px 10px; font-size: 11px; font-weight: 600; }
+            #servicesTable QTableWidget::item { border-bottom: 1px solid #F1EFF4; padding: 9px 8px; }
+            #servicesTable QTableWidget::item:selected { background-color: #F0EAF8; color: #292631; }
+            #detailFrame { background-color: #FFFFFF; border: 1px solid #E5DDF0; border-radius: 14px; }
+            #detailTitle { color: #292631; font-size: 17px; font-weight: 700; }
+            #detailStatus { background-color: #EEE7FA; color: #6C4AB6; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 600; }
+            #detailText { color: #66606D; font-size: 12px; }
+            #detailFinancial { color: #6C4AB6; font-size: 13px; font-weight: 600; }
+            #statusActionsFrame { background-color: #FAF9FC; border: 1px solid #ECE7F2; border-radius: 10px; }
+            #statusActionButton { background-color: #FFFFFF; color: #6C4AB6; border: 1px solid #D8CDED; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 600; }
+            #statusActionButton:hover { background-color: #F7F3FC; border-color: #BFA9DF; }
+            #statusActionButton:pressed { background-color: #EEE7FA; }
+            #repairActionButton { background-color: #6C4AB6; color: #FFFFFF; border: none; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 600; }
+            #repairActionButton:hover { background-color: #5F3FA6; }
+            #repairActionButton:pressed { background-color: #51368F; }
+            #successActionButton { background-color: #2E9B5B; color: #FFFFFF; border: none; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 600; }
+            #successActionButton:hover { background-color: #27864E; }
+            #successActionButton:pressed { background-color: #216F41; }
+            #deliverActionButton { background-color: #8E6CCF; color: #FFFFFF; border: none; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 600; }
+            #deliverActionButton:hover { background-color: #7D5EBA; }
+            #deliverActionButton:pressed { background-color: #6B50A0; }
+            #dangerActionButton { background-color: #FFFFFF; color: #C94A4A; border: 1px solid #E4BABA; border-radius: 9px; padding: 7px 13px; font-size: 12px; font-weight: 600; }
+            #dangerActionButton:hover { background-color: #FDF1F1; border-color: #D99191; }
+            #dangerActionButton:pressed { background-color: #F8E4E4; }
+            #primaryDetailButton { background-color: #6C4AB6; color: #FFFFFF; border: none; border-radius: 9px; padding: 8px 16px; font-size: 12px; font-weight: 600; }
+            #primaryDetailButton:hover { background-color: #5F3FA6; }
+            #primaryDetailButton:pressed { background-color: #51368F; }
+            #secondaryButton { background-color: #FFFFFF; color: #6C4AB6; border: 1px solid #D8CDED; border-radius: 9px; padding: 8px 14px; font-size: 12px; }
+            #secondaryButton:hover { background-color: #F7F3FC; }
         """)
