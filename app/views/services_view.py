@@ -1,41 +1,46 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QFrame,
-    QHeaderView,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QPushButton,
-    QSizePolicy,
-    QStackedWidget,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
+QFrame,
+QHeaderView,
+QHBoxLayout,
+QLabel,
+QLineEdit,
+QMessageBox,
+QPushButton,
+QSizePolicy,
+QStackedWidget,
+QTableWidget,
+QTableWidgetItem,
+QVBoxLayout,
+QWidget,
 )
 
 from app.services.device_service import get_device
 from app.services.client_service import get_client
 from app.utils.identifiers import (
-    format_client_code,
-    format_device_code,
-    format_order_code,
+format_client_code,
+format_device_code,
+format_order_code,
 )
 from app.services.service_order_service import (
-    get_service_orders,
-    STATUS_RECIBIDO,
-    STATUS_DIAGNOSTICO,
-    STATUS_ESPERANDO_AUTORIZACION,
-    STATUS_EN_REPARACION,
-    STATUS_LISTO,
-    STATUS_ENTREGADO,
-    STATUS_CANCELADO,
+get_service_orders,
+get_available_actions,
+apply_service_order_action,
+STATUS_REGISTRADO,
+STATUS_DIAGNOSTICO,
+STATUS_ESPERANDO_AUTORIZACION,
+STATUS_EN_REPARACION,
+STATUS_LISTO,
+STATUS_ENTREGADO,
+STATUS_CANCELADO,
+)
+from app.services.service_order_status_visual import (
+get_status_visual,
 )
 from app.services.search_service import search
 
 from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
-
 
 class ServicesView(QWidget):
 
@@ -134,7 +139,7 @@ class ServicesView(QWidget):
 
         filters = [
             ("Todos", ""),
-            ("Recibidos", STATUS_RECIBIDO),
+            ("Registrados", STATUS_REGISTRADO),
             ("Diagnóstico", STATUS_DIAGNOSTICO),
             (
                 "Esperando autorización",
@@ -314,6 +319,36 @@ class ServicesView(QWidget):
         detail_layout.addWidget(self.detail_device)
         detail_layout.addWidget(self.detail_service)
         detail_layout.addWidget(self.detail_financial)
+
+        # ------------------------------------------------------------
+        # ACCIONES DE ESTADO
+        # ------------------------------------------------------------
+
+        self.detail_status_actions_frame = QFrame()
+        self.detail_status_actions_frame.setObjectName(
+            "statusActionsFrame"
+        )
+
+        self.detail_status_actions_layout = QHBoxLayout(
+            self.detail_status_actions_frame
+        )
+
+        self.detail_status_actions_layout.setContentsMargins(
+            0,
+            4,
+            0,
+            2,
+        )
+
+        self.detail_status_actions_layout.setSpacing(8)
+
+        detail_layout.addWidget(
+            self.detail_status_actions_frame
+        )
+
+        # ------------------------------------------------------------
+        # ACCIONES GENERALES
+        # ------------------------------------------------------------
 
         detail_actions = QHBoxLayout()
         detail_actions.addStretch()
@@ -544,12 +579,16 @@ class ServicesView(QWidget):
                 order.device_id
             )
 
+            visual = get_status_visual(
+                order.status
+            )
+
             values = [
                 format_order_code(order.folio),
                 customer,
                 device,
                 order.failure_description,
-                order.status,
+                visual["label"],
                 f"${order.price:,.2f}",
                 f"${order.advance:,.2f}",
                 f"${order.balance:,.2f}",
@@ -588,6 +627,26 @@ class ServicesView(QWidget):
                     row,
                     column,
                     item,
+                )
+
+            status_item = self.table.item(
+                row,
+                4,
+            )
+
+            if status_item is not None:
+
+                status_item.setData(
+                    Qt.ItemDataRole.UserRole,
+                    visual,
+                )
+
+                status_item.setText(
+                    f"● {visual['label']}"
+                )
+
+                status_item.setToolTip(
+                    f"Estado: {visual['label']}"
                 )
 
             self.table.item(
@@ -714,8 +773,16 @@ class ServicesView(QWidget):
             format_order_code(selected_order.folio)
         )
 
-        self.detail_status.setText(
+        visual = get_status_visual(
             selected_order.status
+        )
+
+        self.detail_status.setText(
+            visual["label"]
+        )
+
+        self.detail_status.setToolTip(
+            f"Estado: {visual['label']}"
         )
 
         customer = self.get_client_label(
@@ -746,13 +813,240 @@ class ServicesView(QWidget):
             f"Saldo: ${selected_order.balance:,.2f}"
         )
 
+        self.build_status_actions(
+            selected_order.status
+        )
+
         self.detail_frame.setVisible(True)
+
+    def build_status_actions(self, status):
+
+        while (
+            self.detail_status_actions_layout.count()
+        ):
+            item = self.detail_status_actions_layout.takeAt(0)
+
+            widget = item.widget()
+
+            if widget is not None:
+                widget.deleteLater()
+
+        actions = get_available_actions(status)
+
+        for action in actions:
+
+            button = QPushButton(
+                self.get_action_button_text(action)
+            )
+
+            button.setObjectName(
+                self.get_action_button_object_name(action)
+            )
+
+            button.setCursor(
+                Qt.PointingHandCursor
+            )
+
+            button.setMinimumHeight(36)
+
+            button.clicked.connect(
+                lambda checked=False, value=action:
+                self.execute_status_action(value)
+            )
+
+            self.detail_status_actions_layout.addWidget(
+                button
+            )
+
+        self.detail_status_actions_layout.addStretch()
+
+    def get_action_button_text(self, action):
+
+        action_labels = {
+            "INICIAR DIAGNÓSTICO":
+                "🔎 Iniciar diagnóstico",
+
+            "SOLICITAR AUTORIZACIÓN":
+                "⏳ Solicitar autorización",
+
+            "INICIAR REPARACIÓN":
+                "🔧 Iniciar reparación",
+
+            "MARCAR LISTO":
+                "✓ Marcar listo",
+
+            "ENTREGAR":
+                "✓ Entregar",
+
+            "CANCELAR":
+                "✕ Cancelar",
+        }
+
+        return action_labels.get(
+            action,
+            action,
+        )
+
+    def get_action_button_object_name(self, action):
+
+        if action == "CANCELAR":
+            return "dangerActionButton"
+
+        if action == "ENTREGAR":
+            return "deliverActionButton"
+
+        if action == "MARCAR LISTO":
+            return "successActionButton"
+
+        if action == "INICIAR REPARACIÓN":
+            return "repairActionButton"
+
+        return "statusActionButton"
+
+    def execute_status_action(self, action):
+
+        if self.selected_order_id is None:
+            return
+
+        orders = get_service_orders()
+
+        selected_order = next(
+            (
+                order
+                for order in orders
+                if order.id == self.selected_order_id
+            ),
+            None,
+        )
+
+        if selected_order is None:
+            return
+
+        visual = get_status_visual(
+            selected_order.status
+        )
+
+        target_visual = self.get_action_target_label(
+            action
+        )
+
+        confirmation = QMessageBox.question(
+            self,
+            "Confirmar cambio de estado",
+            (
+                f"¿Deseas cambiar el estado de "
+                f"{format_order_code(selected_order.folio)} "
+                f"de {visual['label']} a {target_visual}?"
+            ),
+            QMessageBox.StandardButton.Yes
+            | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes,
+        )
+
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+
+            updated_order = apply_service_order_action(
+                selected_order.id,
+                action,
+            )
+
+        except Exception as error:
+
+            QMessageBox.critical(
+                self,
+                "No se pudo actualizar",
+                (
+                    "No fue posible cambiar el estado "
+                    "del servicio.\n\n"
+                    f"{error}"
+                ),
+            )
+
+            return
+
+        if updated_order is None:
+
+            QMessageBox.warning(
+                self,
+                "No se pudo actualizar",
+                "El servicio no pudo ser actualizado.",
+            )
+
+            return
+
+        self.load_orders()
+
+        self.select_order_by_id(
+            updated_order.id
+        )
+
+    def get_action_target_label(self, action):
+
+        target_labels = {
+            "INICIAR DIAGNÓSTICO":
+                STATUS_DIAGNOSTICO,
+
+            "SOLICITAR AUTORIZACIÓN":
+                STATUS_ESPERANDO_AUTORIZACION,
+
+            "INICIAR REPARACIÓN":
+                STATUS_EN_REPARACION,
+
+            "MARCAR LISTO":
+                STATUS_LISTO,
+
+            "ENTREGAR":
+                STATUS_ENTREGADO,
+
+            "CANCELAR":
+                STATUS_CANCELADO,
+        }
+
+        return target_labels.get(
+            action,
+            action,
+        )
+
+    def select_order_by_id(self, order_id):
+
+        for row in range(self.table.rowCount()):
+
+            item = self.table.item(
+                row,
+                0,
+            )
+
+            if item is None:
+                continue
+
+            current_id = item.data(
+                Qt.ItemDataRole.UserRole
+            )
+
+            if current_id == order_id:
+
+                self.table.selectRow(row)
+
+                return
 
     def close_detail(self):
 
         self.selected_order_id = None
 
         self.detail_frame.setVisible(False)
+
+        while (
+            self.detail_status_actions_layout.count()
+        ):
+            item = self.detail_status_actions_layout.takeAt(0)
+
+            widget = item.widget()
+
+            if widget is not None:
+                widget.deleteLater()
 
         self.table.clearSelection()
 
@@ -880,8 +1174,7 @@ class ServicesView(QWidget):
 
     def apply_style(self):
 
-        self.setStyleSheet(
-            """
+        self.setStyleSheet("""
             #servicesPages {
                 background: transparent;
                 border: none;
@@ -1025,6 +1318,104 @@ class ServicesView(QWidget):
                 font-weight: 600;
             }
 
+            #statusActionsFrame {
+                background-color: #FAF9FC;
+                border: 1px solid #ECE7F2;
+                border-radius: 10px;
+            }
+
+            #statusActionButton {
+                background-color: #FFFFFF;
+                color: #6C4AB6;
+                border: 1px solid #D8CDED;
+                border-radius: 9px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #statusActionButton:hover {
+                background-color: #F7F3FC;
+                border-color: #BFA9DF;
+            }
+
+            #statusActionButton:pressed {
+                background-color: #EEE7FA;
+            }
+
+            #repairActionButton {
+                background-color: #6C4AB6;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 9px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #repairActionButton:hover {
+                background-color: #5F3FA6;
+            }
+
+            #repairActionButton:pressed {
+                background-color: #51368F;
+            }
+
+            #successActionButton {
+                background-color: #2E9B5B;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 9px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #successActionButton:hover {
+                background-color: #27864E;
+            }
+
+            #successActionButton:pressed {
+                background-color: #216F41;
+            }
+
+            #deliverActionButton {
+                background-color: #8E6CCF;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 9px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #deliverActionButton:hover {
+                background-color: #7D5EBA;
+            }
+
+            #deliverActionButton:pressed {
+                background-color: #6B50A0;
+            }
+
+            #dangerActionButton {
+                background-color: #FFFFFF;
+                color: #C94A4A;
+                border: 1px solid #E4BABA;
+                border-radius: 9px;
+                padding: 7px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            #dangerActionButton:hover {
+                background-color: #FDF1F1;
+                border-color: #D99191;
+            }
+
+            #dangerActionButton:pressed {
+                background-color: #F8E4E4;
+            }
+
             #primaryDetailButton {
                 background-color: #6C4AB6;
                 color: #FFFFFF;
@@ -1055,5 +1446,4 @@ class ServicesView(QWidget):
             #secondaryButton:hover {
                 background-color: #F7F3FC;
             }
-            """
-        )
+        """)
