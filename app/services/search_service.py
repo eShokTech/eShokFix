@@ -208,14 +208,6 @@ def _phone_matches(query: str, values: list[str | None]) -> bool:
     return False
 
 
-def _identifier_score(query: str, identifier: str, exact: float) -> float:
-    """Score alto para una coincidencia directa de identificador."""
-
-    if normalize_compact(query) == normalize_compact(identifier):
-        return exact
-    return 0.0
-
-
 def _load_clients(connection):
     return connection.execute(
         """
@@ -481,8 +473,6 @@ def _search_by_device_identifier(
 
     if include_service_orders:
         for row in orders:
-            if row[5] if False else False:
-                pass
             if row[3] in matching_device_ids:
                 results.append(_service_order_result(row, 800.0))
 
@@ -535,7 +525,7 @@ def _search_generic(
 
     if include_clients:
         for row in clients:
-            client_id, name, phone, whatsapp, email, client_number, _ = row
+            _, name, phone, whatsapp, email, client_number, _ = row
             fields = [
                 (name, 100.0),
                 (phone, 85.0),
@@ -565,15 +555,15 @@ def _search_generic(
     if include_devices:
         for row in devices:
             (
-                device_id,
-                client_id,
+                _,
+                _,
                 brand,
                 model,
                 imei,
                 imei2,
                 serial_number,
                 device_number,
-                is_active,
+                _,
                 client_name,
                 client_number,
             ) = row
@@ -617,10 +607,10 @@ def _search_generic(
     if include_service_orders:
         for row in orders:
             (
-                order_id,
+                _,
                 folio,
-                client_id,
-                device_id,
+                _,
+                _,
                 failure_description,
                 diagnosis,
                 status,
