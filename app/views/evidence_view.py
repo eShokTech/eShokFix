@@ -1,0 +1,1087 @@
+from pathlib import Path
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QPixmap
+from PySide6.QtWidgets import (
+    QFrame,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.services.evidence_service import (
+    get_service_order_evidence,
+)
+from app.services.service_order_service import (
+    get_service_order,
+)
+from app.services.evidence_storage_service import (
+    get_service_order_directory,
+)
+
+
+class EvidenceView(QWidget):
+    """
+    Vista interna de fotografías y evidencias de un expediente.
+
+    Esta vista forma parte del QStackedWidget de ServicesView.
+    No utiliza ventanas flotantes ni QDialog.
+    """
+
+    back_requested = Signal()
+
+    def __init__(
+        self,
+        order_id: int,
+        parent=None,
+    ):
+        super().__init__(parent)
+
+        self.order_id = order_id
+        self.selected_evidence = None
+
+        self.setObjectName("evidenceView")
+
+        self.setup_ui()
+        self.load_data()
+
+    def setup_ui(self):
+        self.setStyleSheet(
+            """
+            QWidget#evidenceView {
+                background: #f7f7fb;
+            }
+
+            QFrame#headerFrame {
+                background: white;
+                border-bottom: 1px solid #e5e5eb;
+            }
+
+            QPushButton#backButton {
+                background: transparent;
+                border: none;
+                color: #6b46c1;
+                font-size: 14px;
+                font-weight: 600;
+                padding: 8px 10px;
+                border-radius: 8px;
+            }
+
+            QPushButton#backButton:hover {
+                background: #f1edff;
+            }
+
+            QLabel#pageTitle {
+                color: #292934;
+                font-size: 27px;
+                font-weight: 800;
+            }
+
+            QLabel#pageSubtitle {
+                color: #888894;
+                font-size: 14px;
+                font-weight: 500;
+            }
+
+            QLabel#folioLabel {
+                color: #6b46c1;
+                font-size: 16px;
+                font-weight: 800;
+            }
+
+            QFrame#toolbarFrame {
+                background: white;
+                border: 1px solid #e4e4eb;
+                border-radius: 12px;
+            }
+
+            QPushButton#primaryButton {
+                background: #6b46c1;
+                color: white;
+                border: none;
+                border-radius: 9px;
+                padding: 9px 16px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+            QPushButton#primaryButton:hover {
+                background: #5f3fa6;
+            }
+
+            QPushButton#secondaryButton {
+                background: #eeeafc;
+                color: #6b46c1;
+                border: 1px solid #d8cef4;
+                border-radius: 9px;
+                padding: 9px 14px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+            QPushButton#secondaryButton:hover {
+                background: #e4dcf9;
+            }
+
+            QFrame#galleryCard,
+            QFrame#detailsCard {
+                background: white;
+                border: 1px solid #e4e4eb;
+                border-radius: 12px;
+            }
+
+            QLabel#sectionTitle {
+                color: #292934;
+                font-size: 15px;
+                font-weight: 700;
+            }
+
+            QLabel#emptyLabel {
+                color: #9994a5;
+                font-size: 13px;
+                font-weight: 500;
+            }
+
+            QListWidget#evidenceGallery {
+                background: #faf9fe;
+                border: 1px solid #ebe7f3;
+                border-radius: 10px;
+                outline: none;
+                padding: 8px;
+            }
+
+            QListWidget#evidenceGallery::item {
+                background: white;
+                border: 1px solid #e4e0eb;
+                border-radius: 10px;
+                margin: 5px;
+                padding: 6px;
+            }
+
+            QListWidget#evidenceGallery::item:hover {
+                border: 1px solid #cdbde8;
+                background: #faf7ff;
+            }
+
+            QListWidget#evidenceGallery::item:selected {
+                border: 2px solid #8b72d6;
+                background: #f3effb;
+            }
+
+            QLabel#thumbnail {
+                background: #f3f1f7;
+                border: 1px solid #e3e0e8;
+                border-radius: 7px;
+                color: #aaa5b3;
+                font-size: 11px;
+            }
+
+            QLabel#detailLabel {
+                color: #858591;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            QLabel#detailValue {
+                color: #292934;
+                font-size: 13px;
+                font-weight: 700;
+            }
+
+            QLabel#detailDescription {
+                color: #5f5a68;
+                font-size: 13px;
+            }
+
+            QPushButton#disabledActionButton {
+                background: #f1f0f4;
+                color: #aaa6b1;
+                border: 1px solid #e5e3e9;
+                border-radius: 8px;
+                padding: 8px 13px;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            """
+        )
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(
+            24,
+            18,
+            24,
+            22,
+        )
+        root.setSpacing(14)
+
+        # ============================================================
+        # HEADER
+        # ============================================================
+
+        header = QFrame()
+        header.setObjectName("headerFrame")
+        header.setFixedHeight(76)
+
+        header_layout = QHBoxLayout(header)
+        header_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        self.back_button = QPushButton(
+            "←  Expediente"
+        )
+
+        self.back_button.setObjectName(
+            "backButton"
+        )
+
+        self.back_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        self.back_button.clicked.connect(
+            self.back_requested.emit
+        )
+
+        header_layout.addWidget(
+            self.back_button
+        )
+
+        header_layout.addStretch()
+
+        title_layout = QVBoxLayout()
+        title_layout.setSpacing(0)
+
+        self.page_title = QLabel(
+            "Fotografías / Evidencias"
+        )
+
+        self.page_title.setObjectName(
+            "pageTitle"
+        )
+
+        self.page_title.setAlignment(
+            Qt.AlignCenter
+        )
+
+        self.page_subtitle = QLabel(
+            "Evidencia visual del servicio"
+        )
+
+        self.page_subtitle.setObjectName(
+            "pageSubtitle"
+        )
+
+        self.page_subtitle.setAlignment(
+            Qt.AlignCenter
+        )
+
+        title_layout.addWidget(
+            self.page_title
+        )
+
+        title_layout.addWidget(
+            self.page_subtitle
+        )
+
+        header_layout.addLayout(
+            title_layout
+        )
+
+        header_layout.addStretch()
+
+        self.folio_label = QLabel(
+            "-"
+        )
+
+        self.folio_label.setObjectName(
+            "folioLabel"
+        )
+
+        header_layout.addWidget(
+            self.folio_label
+        )
+
+        root.addWidget(header)
+
+        # ============================================================
+        # TOOLBAR
+        # ============================================================
+
+        toolbar = QFrame()
+        toolbar.setObjectName(
+            "toolbarFrame"
+        )
+
+        toolbar_layout = QHBoxLayout(toolbar)
+
+        toolbar_layout.setContentsMargins(
+            12,
+            10,
+            12,
+            10,
+        )
+
+        toolbar_layout.setSpacing(8)
+
+        self.add_button = QPushButton(
+            "+ Agregar evidencia"
+        )
+
+        self.add_button.setObjectName(
+            "primaryButton"
+        )
+
+        self.add_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        toolbar_layout.addWidget(
+            self.add_button
+        )
+
+        self.open_folder_button = QPushButton(
+            "Abrir carpeta"
+        )
+
+        self.open_folder_button.setObjectName(
+            "secondaryButton"
+        )
+
+        self.open_folder_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        toolbar_layout.addWidget(
+            self.open_folder_button
+        )
+
+        toolbar_layout.addStretch()
+
+        self.export_button = QPushButton(
+            "Exportar fotos"
+        )
+
+        self.export_button.setObjectName(
+            "secondaryButton"
+        )
+
+        self.export_button.setCursor(
+            Qt.PointingHandCursor
+        )
+
+        toolbar_layout.addWidget(
+            self.export_button
+        )
+
+        root.addWidget(toolbar)
+
+        # ============================================================
+        # MAIN CONTENT
+        # ============================================================
+
+        content_layout = QHBoxLayout()
+        content_layout.setSpacing(14)
+
+        # ------------------------------------------------------------
+        # GALLERY
+        # ------------------------------------------------------------
+
+        gallery_card = QFrame()
+        gallery_card.setObjectName(
+            "galleryCard"
+        )
+
+        gallery_layout = QVBoxLayout(
+            gallery_card
+        )
+
+        gallery_layout.setContentsMargins(
+            14,
+            14,
+            14,
+            14,
+        )
+
+        gallery_layout.setSpacing(10)
+
+        gallery_title = QLabel(
+            "Evidencias registradas"
+        )
+
+        gallery_title.setObjectName(
+            "sectionTitle"
+        )
+
+        gallery_layout.addWidget(
+            gallery_title
+        )
+
+        self.gallery = QListWidget()
+
+        self.gallery.setObjectName(
+            "evidenceGallery"
+        )
+
+        self.gallery.setViewMode(
+            QListWidget.ViewMode.IconMode
+        )
+
+        self.gallery.setResizeMode(
+            QListWidget.ResizeMode.Adjust
+        )
+
+        self.gallery.setMovement(
+            QListWidget.Movement.Static
+        )
+
+        self.gallery.setSpacing(8)
+
+        self.gallery.setIconSize(
+            self.gallery.iconSize()
+        )
+
+        self.gallery.setSelectionMode(
+            QListWidget.SelectionMode.SingleSelection
+        )
+
+        self.gallery.itemSelectionChanged.connect(
+            self.on_evidence_selected
+        )
+
+        gallery_layout.addWidget(
+            self.gallery
+        )
+
+        self.empty_label = QLabel(
+            "Este expediente todavía no tiene fotografías o evidencias."
+        )
+
+        self.empty_label.setObjectName(
+            "emptyLabel"
+        )
+
+        self.empty_label.setAlignment(
+            Qt.AlignCenter
+        )
+
+        self.empty_label.setVisible(
+            False
+        )
+
+        gallery_layout.addWidget(
+            self.empty_label
+        )
+
+        gallery_card.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Expanding,
+        )
+
+        content_layout.addWidget(
+            gallery_card,
+            3,
+        )
+
+        # ------------------------------------------------------------
+        # DETAILS
+        # ------------------------------------------------------------
+
+        details_card = QFrame()
+        details_card.setObjectName(
+            "detailsCard"
+        )
+
+        details_card.setMinimumWidth(
+            260
+        )
+
+        details_layout = QVBoxLayout(
+            details_card
+        )
+
+        details_layout.setContentsMargins(
+            16,
+            14,
+            16,
+            16,
+        )
+
+        details_layout.setSpacing(10)
+
+        details_title = QLabel(
+            "Evidencia seleccionada"
+        )
+
+        details_title.setObjectName(
+            "sectionTitle"
+        )
+
+        details_layout.addWidget(
+            details_title
+        )
+
+        self.detail_thumbnail = QLabel(
+            "Sin selección"
+        )
+
+        self.detail_thumbnail.setObjectName(
+            "thumbnail"
+        )
+
+        self.detail_thumbnail.setAlignment(
+            Qt.AlignCenter
+        )
+
+        self.detail_thumbnail.setMinimumHeight(
+            150
+        )
+
+        self.detail_thumbnail.setMaximumHeight(
+            220
+        )
+
+        details_layout.addWidget(
+            self.detail_thumbnail
+        )
+
+        self.detail_type_label = QLabel(
+            "Tipo"
+        )
+
+        self.detail_type_label.setObjectName(
+            "detailLabel"
+        )
+
+        details_layout.addWidget(
+            self.detail_type_label
+        )
+
+        self.detail_type_value = QLabel(
+            "-"
+        )
+
+        self.detail_type_value.setObjectName(
+            "detailValue"
+        )
+
+        self.detail_type_value.setWordWrap(
+            True
+        )
+
+        details_layout.addWidget(
+            self.detail_type_value
+        )
+
+        self.detail_description_label = QLabel(
+            "Descripción"
+        )
+
+        self.detail_description_label.setObjectName(
+            "detailLabel"
+        )
+
+        details_layout.addWidget(
+            self.detail_description_label
+        )
+
+        self.detail_description_value = QLabel(
+            "-"
+        )
+
+        self.detail_description_value.setObjectName(
+            "detailDescription"
+        )
+
+        self.detail_description_value.setWordWrap(
+            True
+        )
+
+        details_layout.addWidget(
+            self.detail_description_value
+        )
+
+        self.detail_path_label = QLabel(
+            "Archivo"
+        )
+
+        self.detail_path_label.setObjectName(
+            "detailLabel"
+        )
+
+        details_layout.addWidget(
+            self.detail_path_label
+        )
+
+        self.detail_path_value = QLabel(
+            "-"
+        )
+
+        self.detail_path_value.setObjectName(
+            "detailDescription"
+        )
+
+        self.detail_path_value.setWordWrap(
+            True
+        )
+
+        details_layout.addWidget(
+            self.detail_path_value
+        )
+
+        details_layout.addStretch()
+
+        actions_layout = QHBoxLayout()
+        actions_layout.setSpacing(6)
+
+        self.open_button = QPushButton(
+            "Abrir"
+        )
+
+        self.open_button.setObjectName(
+            "disabledActionButton"
+        )
+
+        self.edit_button = QPushButton(
+            "Editar"
+        )
+
+        self.edit_button.setObjectName(
+            "disabledActionButton"
+        )
+
+        self.delete_button = QPushButton(
+            "Eliminar"
+        )
+
+        self.delete_button.setObjectName(
+            "disabledActionButton"
+        )
+
+        for button in (
+            self.open_button,
+            self.edit_button,
+            self.delete_button,
+        ):
+            button.setEnabled(False)
+            actions_layout.addWidget(
+                button
+            )
+
+        details_layout.addLayout(
+            actions_layout
+        )
+
+        content_layout.addWidget(
+            details_card,
+            1,
+        )
+
+        root.addLayout(
+            content_layout,
+            1,
+        )
+
+    def load_data(self):
+        """Carga el expediente y sus evidencias."""
+
+        order = get_service_order(
+            self.order_id
+        )
+
+        if order is None:
+            self.page_subtitle.setText(
+                "No se encontró el expediente"
+            )
+
+            self.folio_label.setText(
+                "-"
+            )
+
+            self.set_empty_state(
+                True
+            )
+
+            return
+
+        self.folio_label.setText(
+            self.format_folio(order.folio)
+        )
+
+        self.load_evidence()
+
+    def load_evidence(self):
+        """Carga todas las evidencias registradas."""
+
+        self.gallery.blockSignals(True)
+
+        self.gallery.clear()
+
+        self.selected_evidence = None
+
+        try:
+            evidences = get_service_order_evidence(
+                self.order_id
+            )
+
+        except Exception:
+            evidences = []
+
+        self.gallery.blockSignals(False)
+
+        if not evidences:
+            self.set_empty_state(
+                True
+            )
+            self.clear_selection()
+            return
+
+        self.set_empty_state(
+            False
+        )
+
+        for evidence in evidences:
+            item = QListWidgetItem()
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                evidence.id,
+            )
+
+            item.setToolTip(
+                evidence.description
+                or evidence.evidence_type
+                or "Evidencia"
+            )
+
+            thumbnail = self.create_thumbnail(
+                evidence.file_path
+            )
+
+            item.setSizeHint(
+                thumbnail.sizeHint()
+            )
+
+            self.gallery.addItem(
+                item
+            )
+
+            self.gallery.setItemWidget(
+                item,
+                thumbnail,
+            )
+
+        if self.gallery.count() > 0:
+            self.gallery.setCurrentRow(
+                0
+            )
+
+    def create_thumbnail(
+        self,
+        file_path,
+    ):
+        """Crea el widget visual de una miniatura."""
+
+        container = QWidget()
+
+        container.setFixedSize(
+            150,
+            150,
+        )
+
+        layout = QVBoxLayout(
+            container
+        )
+
+        layout.setContentsMargins(
+            4,
+            4,
+            4,
+            4,
+        )
+
+        layout.setSpacing(
+            4
+        )
+
+        thumbnail = QLabel()
+
+        thumbnail.setObjectName(
+            "thumbnail"
+        )
+
+        thumbnail.setAlignment(
+            Qt.AlignCenter
+        )
+
+        thumbnail.setFixedSize(
+            142,
+            116,
+        )
+
+        path = Path(
+            file_path
+        )
+
+        if path.exists() and path.is_file():
+            pixmap = QPixmap(
+                str(path)
+            )
+
+            if not pixmap.isNull():
+                scaled = pixmap.scaled(
+                    132,
+                    106,
+                    Qt.KeepAspectRatio,
+                    Qt.SmoothTransformation,
+                )
+
+                thumbnail.setPixmap(
+                    scaled
+                )
+
+            else:
+                thumbnail.setText(
+                    "Imagen no disponible"
+                )
+
+        else:
+            thumbnail.setText(
+                "Archivo no encontrado"
+            )
+
+        filename = QLabel(
+            path.name
+            if path.name
+            else "Evidencia"
+        )
+
+        filename.setAlignment(
+            Qt.AlignCenter
+        )
+
+        filename.setWordWrap(
+            False
+        )
+
+        layout.addWidget(
+            thumbnail
+        )
+
+        layout.addWidget(
+            filename
+        )
+
+        return container
+
+    def on_evidence_selected(self):
+        """Actualiza el panel con la evidencia seleccionada."""
+
+        selected_items = (
+            self.gallery.selectedItems()
+        )
+
+        if not selected_items:
+            self.clear_selection()
+            return
+
+        item = selected_items[0]
+
+        evidence_id = item.data(
+            Qt.ItemDataRole.UserRole
+        )
+
+        self.selected_evidence = None
+
+        try:
+            evidences = get_service_order_evidence(
+                self.order_id
+            )
+
+            self.selected_evidence = next(
+                (
+                    evidence
+                    for evidence in evidences
+                    if evidence.id == evidence_id
+                ),
+                None,
+            )
+
+        except Exception:
+            self.selected_evidence = None
+
+        if self.selected_evidence is None:
+            self.clear_selection()
+            return
+
+        evidence = self.selected_evidence
+
+        self.detail_type_value.setText(
+            evidence.evidence_type
+            or "Sin tipo"
+        )
+
+        self.detail_description_value.setText(
+            evidence.description
+            or "Sin descripción"
+        )
+
+        self.detail_path_value.setText(
+            evidence.file_path
+            or "-"
+        )
+
+        self.load_detail_thumbnail(
+            evidence.file_path
+        )
+
+        self.open_button.setEnabled(
+            True
+        )
+
+        self.edit_button.setEnabled(
+            True
+        )
+
+        self.delete_button.setEnabled(
+            True
+        )
+
+    def load_detail_thumbnail(
+        self,
+        file_path,
+    ):
+        """Carga la imagen seleccionada en el panel lateral."""
+
+        path = Path(
+            file_path
+        )
+
+        if not path.exists() or not path.is_file():
+            self.detail_thumbnail.clear()
+            self.detail_thumbnail.setText(
+                "Archivo no encontrado"
+            )
+            return
+
+        pixmap = QPixmap(
+            str(path)
+        )
+
+        if pixmap.isNull():
+            self.detail_thumbnail.clear()
+            self.detail_thumbnail.setText(
+                "Imagen no disponible"
+            )
+            return
+
+        scaled = pixmap.scaled(
+            220,
+            180,
+            Qt.KeepAspectRatio,
+            Qt.SmoothTransformation,
+        )
+
+        self.detail_thumbnail.setPixmap(
+            scaled
+        )
+
+    def clear_selection(self):
+        """Limpia la información de la evidencia seleccionada."""
+
+        self.selected_evidence = None
+
+        self.detail_thumbnail.clear()
+        self.detail_thumbnail.setText(
+            "Sin selección"
+        )
+
+        self.detail_type_value.setText(
+            "-"
+        )
+
+        self.detail_description_value.setText(
+            "-"
+        )
+
+        self.detail_path_value.setText(
+            "-"
+        )
+
+        self.open_button.setEnabled(
+            False
+        )
+
+        self.edit_button.setEnabled(
+            False
+        )
+
+        self.delete_button.setEnabled(
+            False
+        )
+
+    def set_empty_state(
+        self,
+        empty,
+    ):
+        """Controla el estado visual de la galería vacía."""
+
+        self.empty_label.setVisible(
+            empty
+        )
+
+        self.gallery.setVisible(
+            not empty
+        )
+
+    def format_folio(
+        self,
+        folio,
+    ):
+        """Formatea el folio para mostrarlo en pantalla."""
+
+        folio = str(
+            folio or ""
+        ).strip()
+
+        if not folio:
+            return "-"
+
+        if folio.upper().startswith(
+            "ORD-"
+        ):
+            return folio.upper()
+
+        try:
+            return f"ORD-{int(folio):05d}"
+
+        except (
+            TypeError,
+            ValueError,
+        ):
+            return folio
+
+    def get_service_order_directory(self):
+        """Obtiene la carpeta física del expediente."""
+
+        order = get_service_order(
+            self.order_id
+        )
+
+        if order is None:
+            raise ValueError(
+                "El expediente no existe."
+            )
+
+        return get_service_order_directory(
+            self.format_folio(order.folio)
+        )

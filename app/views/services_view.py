@@ -18,6 +18,7 @@ from app.services.service_order_status_visual import get_status_visual
 from app.services.search_service import search
 from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
+from app.views.evidence_view import EvidenceView
 
 
 class ServicesView(QWidget):
@@ -26,6 +27,7 @@ class ServicesView(QWidget):
         self.selected_order_id = None
         self._service_form = None
         self._expediente_view = None
+        self._evidence_view = None
         self.build_ui()
         self.load_orders()
 
@@ -91,7 +93,8 @@ class ServicesView(QWidget):
         detail_layout.addLayout(detail_actions); self.services_layout.addWidget(self.detail_frame)
         self.new_service_page = QWidget(); self.new_service_layout = QVBoxLayout(self.new_service_page); self.new_service_layout.setContentsMargins(0, 0, 0, 0); self.new_service_layout.setSpacing(0)
         self.expediente_page = QWidget(); self.expediente_layout = QVBoxLayout(self.expediente_page); self.expediente_layout.setContentsMargins(0, 0, 0, 0); self.expediente_layout.setSpacing(0)
-        self.pages.addWidget(self.services_page); self.pages.addWidget(self.new_service_page); self.pages.addWidget(self.expediente_page); self.pages.setCurrentWidget(self.services_page)
+        self.evidence_page = QWidget(); self.evidence_layout = QVBoxLayout(self.evidence_page); self.evidence_layout.setContentsMargins(0, 0, 0, 0); self.evidence_layout.setSpacing(0)
+        self.pages.addWidget(self.services_page); self.pages.addWidget(self.new_service_page); self.pages.addWidget(self.expediente_page); self.pages.addWidget(self.evidence_page); self.pages.setCurrentWidget(self.services_page)
         self.apply_style()
 
     def get_device_label(self, device_id):
@@ -237,14 +240,29 @@ class ServicesView(QWidget):
 
     def open_expediente(self):
         if self.selected_order_id is None: return
+        if self._evidence_view is not None:
+            self.close_evidence()
         if self._expediente_view is not None:
             self.expediente_layout.removeWidget(self._expediente_view); self._expediente_view.deleteLater(); self._expediente_view = None
-        self._expediente_view = ExpedienteView(self.selected_order_id, self.expediente_page); self.expediente_layout.addWidget(self._expediente_view); self._expediente_view.back_requested.connect(self.close_expediente); self.pages.setCurrentWidget(self.expediente_page)
+        self._expediente_view = ExpedienteView(self.selected_order_id, self.expediente_page); self.expediente_layout.addWidget(self._expediente_view); self._expediente_view.back_requested.connect(self.close_expediente); self._expediente_view.evidence_requested.connect(self.open_evidence); self.pages.setCurrentWidget(self.expediente_page)
 
     def close_expediente(self):
+        if self._evidence_view is not None:
+            self.close_evidence()
         if self._expediente_view is not None:
             self.expediente_layout.removeWidget(self._expediente_view); self._expediente_view.deleteLater(); self._expediente_view = None
         self.pages.setCurrentWidget(self.services_page); self.load_orders()
+
+    def open_evidence(self):
+        if self.selected_order_id is None: return
+        if self._evidence_view is not None:
+            self.evidence_layout.removeWidget(self._evidence_view); self._evidence_view.deleteLater(); self._evidence_view = None
+        self._evidence_view = EvidenceView(self.selected_order_id, self.evidence_page); self.evidence_layout.addWidget(self._evidence_view); self._evidence_view.back_requested.connect(self.close_evidence); self.pages.setCurrentWidget(self.evidence_page)
+
+    def close_evidence(self):
+        if self._evidence_view is not None:
+            self.evidence_layout.removeWidget(self._evidence_view); self._evidence_view.deleteLater(); self._evidence_view = None
+        self.pages.setCurrentWidget(self.expediente_page)
 
     def open_new_service(self):
         if self._service_form is not None: return
