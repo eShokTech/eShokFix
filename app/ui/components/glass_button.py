@@ -1,0 +1,606 @@
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPointF,
+    Property,
+    QPropertyAnimation,
+    Qt,
+)
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QLinearGradient,
+    QPainter,
+    QPainterPath,
+    QRadialGradient,
+)
+from PySide6.QtWidgets import QPushButton
+
+
+class GlassButton(QPushButton):
+    PRIMARY = "primary"
+    SECONDARY = "secondary"
+    GHOST = "ghost"
+
+    def __init__(
+        self,
+        text="",
+        parent=None,
+        variant=SECONDARY,
+    ):
+        super().__init__(text, parent)
+
+        self._variant = variant
+
+        self._hover_progress = 0.0
+        self._press_progress = 0.0
+        self._glow_progress = 0.0
+
+        self._mouse_position = QPointF(-1000, -1000)
+
+        self.setCursor(
+            Qt.CursorShape.PointingHandCursor
+        )
+
+        self.setFocusPolicy(
+            Qt.FocusPolicy.StrongFocus
+        )
+
+        self.setMouseTracking(True)
+
+        self.setMinimumHeight(42)
+
+        self.setFont(
+            QFont(
+                "Segoe UI",
+                11,
+                QFont.Weight.DemiBold,
+            )
+        )
+
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+
+        # ---------------------------------------------------------
+        # Hover
+        # ---------------------------------------------------------
+
+        self._hover_animation = QPropertyAnimation(
+            self,
+            b"hoverProgress",
+        )
+
+        self._hover_animation.setDuration(170)
+
+        self._hover_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        # ---------------------------------------------------------
+        # Press
+        # ---------------------------------------------------------
+
+        self._press_animation = QPropertyAnimation(
+            self,
+            b"pressProgress",
+        )
+
+        self._press_animation.setDuration(110)
+
+        self._press_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        # ---------------------------------------------------------
+        # Internal illumination
+        # ---------------------------------------------------------
+
+        self._glow_animation = QPropertyAnimation(
+            self,
+            b"glowProgress",
+        )
+
+        self._glow_animation.setDuration(230)
+
+        self._glow_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+    # =============================================================
+    # Properties
+    # =============================================================
+
+    def get_hover_progress(self):
+        return self._hover_progress
+
+    def set_hover_progress(self, value):
+        self._hover_progress = float(value)
+        self.update()
+
+    hoverProgress = Property(
+        float,
+        get_hover_progress,
+        set_hover_progress,
+    )
+
+    def get_press_progress(self):
+        return self._press_progress
+
+    def set_press_progress(self, value):
+        self._press_progress = float(value)
+        self.update()
+
+    pressProgress = Property(
+        float,
+        get_press_progress,
+        set_press_progress,
+    )
+
+    def get_glow_progress(self):
+        return self._glow_progress
+
+    def set_glow_progress(self, value):
+        self._glow_progress = float(value)
+        self.update()
+
+    glowProgress = Property(
+        float,
+        get_glow_progress,
+        set_glow_progress,
+    )
+
+    # =============================================================
+    # Variant
+    # =============================================================
+
+    def set_variant(self, variant):
+        self._variant = variant
+        self.update()
+
+    def variant(self):
+        return self._variant
+
+    # =============================================================
+    # Interaction
+    # =============================================================
+
+    def enterEvent(self, event):
+        self._hover_animation.stop()
+
+        self._hover_animation.setStartValue(
+            self._hover_progress
+        )
+
+        self._hover_animation.setEndValue(1.0)
+
+        self._hover_animation.start()
+
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self._hover_animation.stop()
+
+        self._hover_animation.setStartValue(
+            self._hover_progress
+        )
+
+        self._hover_animation.setEndValue(0.0)
+
+        self._hover_animation.start()
+
+        self._mouse_position = QPointF(
+            -1000,
+            -1000,
+        )
+
+        super().leaveEvent(event)
+
+    def mouseMoveEvent(self, event):
+        self._mouse_position = event.position()
+        self.update()
+
+        super().mouseMoveEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._press_animation.stop()
+
+            self._press_animation.setStartValue(
+                self._press_progress
+            )
+
+            self._press_animation.setEndValue(1.0)
+
+            self._press_animation.start()
+
+            # Internal glass illumination.
+            self._glow_animation.stop()
+
+            self._glow_animation.setStartValue(0.0)
+            self._glow_animation.setEndValue(1.0)
+
+            self._glow_animation.start()
+
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        self._press_animation.stop()
+
+        self._press_animation.setStartValue(
+            self._press_progress
+        )
+
+        self._press_animation.setEndValue(0.0)
+
+        self._press_animation.start()
+
+        super().mouseReleaseEvent(event)
+
+    # =============================================================
+    # Colors
+    # =============================================================
+
+    def _colors(self):
+        if self._variant == self.PRIMARY:
+            return {
+                "top": QColor(164, 116, 219, 205),
+                "middle": QColor(139, 88, 199, 188),
+                "bottom": QColor(112, 66, 168, 180),
+                "border": QColor(255, 255, 255, 125),
+                "inner": QColor(255, 255, 255, 58),
+                "text": QColor(255, 255, 255, 255),
+            }
+
+        if self._variant == self.GHOST:
+            return {
+                "top": QColor(255, 255, 255, 120),
+                "middle": QColor(255, 255, 255, 92),
+                "bottom": QColor(242, 237, 249, 82),
+                "border": QColor(255, 255, 255, 150),
+                "inner": QColor(255, 255, 255, 70),
+                "text": QColor(91, 70, 111, 255),
+            }
+
+        return {
+            "top": QColor(255, 255, 255, 178),
+            "middle": QColor(250, 247, 253, 158),
+            "bottom": QColor(230, 221, 240, 145),
+            "border": QColor(255, 255, 255, 175),
+            "inner": QColor(255, 255, 255, 78),
+            "text": QColor(76, 58, 91, 255),
+        }
+
+    # =============================================================
+    # Paint
+    # =============================================================
+
+    def paintEvent(self, event):
+        del event
+
+        painter = QPainter(self)
+
+        painter.setRenderHint(
+            QPainter.RenderHint.Antialiasing,
+            True,
+        )
+
+        rect = self.rect().toRectF()
+
+        hover = self._hover_progress
+        press = self._press_progress
+        glow = self._glow_progress
+
+        # ---------------------------------------------------------
+        # Extremely subtle physical lift.
+        # ---------------------------------------------------------
+
+        lift = hover * 0.8
+        sink = press * 0.7
+
+        body = rect.adjusted(
+            5,
+            5 - lift + sink,
+            -5,
+            -5 + lift - sink,
+        )
+
+        radius = body.height() / 2.0
+
+        # ---------------------------------------------------------
+        # Soft floating shadow.
+        # ---------------------------------------------------------
+
+        shadow = body.adjusted(
+            1,
+            2.5,
+            -1,
+            3.5,
+        )
+
+        shadow_path = QPainterPath()
+
+        shadow_path.addRoundedRect(
+            shadow,
+            radius,
+            radius,
+        )
+
+        shadow_alpha = int(
+            14 + hover * 7 - press * 4
+        )
+
+        painter.fillPath(
+            shadow_path,
+            QColor(
+                56,
+                42,
+                70,
+                shadow_alpha,
+            ),
+        )
+
+        # ---------------------------------------------------------
+        # Main glass body.
+        # ---------------------------------------------------------
+
+        colors = self._colors()
+
+        gradient = QLinearGradient(
+            QPointF(
+                0,
+                body.top(),
+            ),
+            QPointF(
+                0,
+                body.bottom(),
+            ),
+        )
+
+        gradient.setColorAt(
+            0.0,
+            colors["top"],
+        )
+
+        gradient.setColorAt(
+            0.46,
+            colors["middle"],
+        )
+
+        gradient.setColorAt(
+            1.0,
+            colors["bottom"],
+        )
+
+        body_path = QPainterPath()
+
+        body_path.addRoundedRect(
+            body,
+            radius,
+            radius,
+        )
+
+        painter.fillPath(
+            body_path,
+            gradient,
+        )
+
+        # ---------------------------------------------------------
+        # Hover illumination.
+        # This follows the pointer instead of simply changing color.
+        # ---------------------------------------------------------
+
+        if hover > 0.0:
+            glow_center = self._mouse_position
+
+            if glow_center.x() < -500:
+                glow_center = QPointF(
+                    body.center().x(),
+                    body.center().y(),
+                )
+
+            glow_radius = max(
+                body.width(),
+                body.height(),
+            ) * 0.72
+
+            hover_glow = QRadialGradient(
+                glow_center,
+                glow_radius,
+            )
+
+            if self._variant == self.PRIMARY:
+                glow_color = QColor(
+                    255,
+                    255,
+                    255,
+                    int(72 * hover),
+                )
+            else:
+                glow_color = QColor(
+                    255,
+                    255,
+                    255,
+                    int(62 * hover),
+                )
+
+            hover_glow.setColorAt(
+                0.0,
+                glow_color,
+            )
+
+            hover_glow.setColorAt(
+                0.34,
+                QColor(
+                    255,
+                    255,
+                    255,
+                    int(24 * hover),
+                ),
+            )
+
+            hover_glow.setColorAt(
+                1.0,
+                QColor(
+                    255,
+                    255,
+                    255,
+                    0,
+                ),
+            )
+
+            painter.fillPath(
+                body_path,
+                hover_glow,
+            )
+
+        # ---------------------------------------------------------
+        # Click illumination.
+        # A short internal flash replaces the old "button drops".
+        # ---------------------------------------------------------
+
+        if glow > 0.0:
+            glow_center = self._mouse_position
+
+            if glow_center.x() < -500:
+                glow_center = QPointF(
+                    body.center().x(),
+                    body.center().y(),
+                )
+
+            press_glow = QRadialGradient(
+                glow_center,
+                body.width() * 0.58,
+            )
+
+            press_glow.setColorAt(
+                0.0,
+                QColor(
+                    255,
+                    255,
+                    255,
+                    int(92 * glow),
+                ),
+            )
+
+            press_glow.setColorAt(
+                0.32,
+                QColor(
+                    255,
+                    255,
+                    255,
+                    int(38 * glow),
+                ),
+            )
+
+            press_glow.setColorAt(
+                1.0,
+                QColor(
+                    255,
+                    255,
+                    255,
+                    0,
+                ),
+            )
+
+            painter.fillPath(
+                body_path,
+                press_glow,
+            )
+
+        # ---------------------------------------------------------
+        # Top glass reflection.
+        # ---------------------------------------------------------
+
+        reflection = body.adjusted(
+            1.2,
+            1.2,
+            -1.2,
+            -body.height() * 0.52,
+        )
+
+        reflection_path = QPainterPath()
+
+        reflection_path.addRoundedRect(
+            reflection,
+            radius - 1,
+            radius - 1,
+        )
+
+        reflection_gradient = QLinearGradient(
+            QPointF(
+                0,
+                reflection.top(),
+            ),
+            QPointF(
+                0,
+                reflection.bottom(),
+            ),
+        )
+
+        reflection_gradient.setColorAt(
+            0.0,
+            QColor(
+                255,
+                255,
+                255,
+                int(72 + hover * 32),
+            ),
+        )
+
+        reflection_gradient.setColorAt(
+            0.42,
+            QColor(
+                255,
+                255,
+                255,
+                int(24 + hover * 12),
+            ),
+        )
+
+        reflection_gradient.setColorAt(
+            1.0,
+            QColor(
+                255,
+                255,
+                255,
+                0,
+            ),
+        )
+
+        painter.fillPath(
+            reflection_path,
+            reflection_gradient,
+        )
+
+        # ---------------------------------------------------------
+        # Very subtle edge.
+        # ---------------------------------------------------------
+
+        painter.setPen(
+            colors["border"]
+        )
+
+        painter.drawPath(
+            body_path
+        )
+
+        # ---------------------------------------------------------
+        # Text.
+        # ---------------------------------------------------------
+
+        painter.setPen(
+            colors["text"]
+        )
+
+        painter.setFont(
+            self.font()
+        )
+
+        painter.drawText(
+            body,
+            Qt.AlignmentFlag.AlignCenter,
+            self.text(),
+        )
+
+        painter.end()
