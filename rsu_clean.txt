@@ -1,0 +1,239 @@
+09-07 21:29:03.478  1948  2654 D OplusWifiCoexManager: maybeChangeHybridState mHybridSupported=false mDBSEnabled=false mIsGameEnter=false mWifi24GState=true mBluetoothState=10 mScreenOn=true mGameLastTput=0 mIsCurRouterSupHybrid=true mWifiChannelWidth=0 mHybridV1Supported=false mHybridV2Supported=false mBtRssiReportBad=false mIotApDetected=false
+09-07 21:29:03.479  1948  2654 D OplusWifiCoexManager: maybeChangeNullDataToCTSMode mNullDataToCTSModeSupported=false mIsGameEnter=false mWifi24GState=true mIsBluetoothCoex=false mScreenOn=true mIsCurRouterSupNullDataToCTS=true
+09-07 21:29:03.559  4191  4191 I oplus_nfc: [INFO] NFA_SetPowerSubStateForScreenState: state:0x4
+09-07 21:29:04.485  4191  4191 I oplus_nfc: [INFO] NFA_SetPowerSubStateForScreenState: state:0x8
+09-07 21:29:04.654 22468 22468 D ExpOperatorUtils: getSimLockLockStatus simLockValue = 1
+09-07 21:29:10.128  1948  1998 I ActivityTaskManager: START u0 {cmp=com.tmobile.rsuapp/.MainActivity mCallingUid=1000} from uid 1000
+09-07 21:29:10.131  1948  1998 D OplusZoomWindowRUSConfigManager: isSupportZoomModeWithPolicyLocked: target = com.tmobile.rsuapp/.MainActivity
+09-07 21:29:10.131  1948  1998 D OplusZoomWindowRUSConfigManager: targetPkg = com.tmobile.rsuapp
+09-07 21:29:10.139  1948  1998 D CompactWindowManagerService: onOriginListAdded child: ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}; parent: Task{851b946 #55 type=standard A=1000:com.android.settings U=0 visible=true mode=fullscreen translucent=false sz=3}
+09-07 21:29:10.139  1948  1998 D TaskExtImpl: add ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55} to mActivityRecordSum = Counter{ com.android.settings/com.oplus.settings.OplusSettingsActivity$DeviceInfoSettingsActivity(1) com.android.settings/.Settings(1) com.tmobile.rsuapp/.MainActivity(1) }
+09-07 21:29:10.140  1948  1998 D ActivityTaskManager: getStartingWindowType: newTask=false, taskSwitch=false, processRunning=false, allowTaskSnapshot=true, activityCreated=false, snapshot=TaskSnapshot{ mId=1788830895211 mTopActivityComponent=com.android.settings/com.oplus.settings.OplusSettingsActivity$DeviceInfoSettingsActivity mSnapshot=android.hardware.HardwareBuffer@c85bf90 (1080x2400) mColorSpace=sRGB IEC61966-2.1 (id=0, model=RGB) mOrientation=1 mRotation=0 mTaskSize=Point(1080, 2400) mContentInsets=[0,110][0,48] mIsLowResolution=false mIsRealSnapshot=true mWindowingMode=1 mAppearance=8 mIsTranslucent=false mHasImeSurface=false, record:ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.142  1948  1998 D OplusZoomWindowRUSConfigManager: isSupportZoomModeWithPolicyLocked: target = com.tmobile.rsuapp/.MainActivity
+09-07 21:29:10.142  1948  1998 D OplusZoomWindowRUSConfigManager: targetPkg = com.tmobile.rsuapp
+09-07 21:29:10.144   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4099, appName:com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity/508
+09-07 21:29:10.146   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.146   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.152  2847  2981 D WindowManager: Add to mViews: android.widget.FrameLayout{9d16546 V.E...... ......I. 0,0-0,0},pkg= com.tmobile.rsuapp
+09-07 21:29:10.155  1948  3088 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.159  1948 15054 I OplusHansManager : front pkg: com.tmobile.rsuapp, uid: 10220, prev pkg: com.android.settings, prev uid: 1000
+09-07 21:29:10.160   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4099, appName:com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity/508
+09-07 21:29:10.161   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.162   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.167  1948 15054 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.171  1948  2151 I ActivityManager: Start proc 23716:com.tmobile.rsuapp/u0a220 for pre-top-activity {com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity}
+09-07 21:29:10.172  1948  2150 V AppStateBroadcaster: sendApplicationStart:com.tmobile.rsuapp
+09-07 21:29:10.172   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4225, appName:com.tmobile.rsuapp
+09-07 21:29:10.172   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.182  1116  1116 D OplusLayer: setBuffer sequence=828, name=Splash Screen com.tmobile.rsuapp#0
+09-07 21:29:10.195 23716 23716 E .tmobile.rsuap: Unknown bits set in runtime_flags: 0x40000000
+09-07 21:29:10.198 23716 23716 E .tmobile.rsuap: Not starting debugger since process cannot load the jdwp agent.
+09-07 21:29:10.206   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4225, appName:com.tmobile.rsuapp
+09-07 21:29:10.213  1948 15054 I OplusAppSwitchManagerService: appswitch hasProcess ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.213  1948 15054 I OplusAppSwitchManagerService: appswitch hasProcess ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.213  1948 15054 I InputDispatcher: setFocusedApplication displayId=0 ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.214  1948  3337 V DCSEX-AppSwitchManager: OnAppSwitchObserver: onAppExit, resuming = com.tmobile.rsuapp, target = com.android.settings, is ResumingFirstStart =  true, is ResumingMultiApp =  false, extensionInfo =  Bundle[{taskId=55, uid=10220}]
+09-07 21:29:10.214  1948  6376 D DCSEX-AppLaunchEventRecorder: onAppSwitch from = com.android.settings to = com.tmobile.rsuapp
+09-07 21:29:10.216  1948  2139 D OplusKeepAliveManager: TOP_APP is ProcessRecord{25e5e4 23716:com.tmobile.rsuapp/u0a220} uid is 10220
+09-07 21:29:10.216  1948  3337 D OplusEapManager: mTargetEnterName :com.tmobile.rsuapp
+09-07 21:29:10.216  1948  2160 E OplusThermalStats: Error getting package info: com.tmobile.rsuapp
+09-07 21:29:10.216  1948  3337 V DCSEX-AppSwitchManager: OnAppSwitchObserver: onAppEnter, launchedFrom =  com.android.settings, target =  com.tmobile.rsuapp, is firstStart =  true, is multiApp =  false, extensionInfo =  Bundle[{taskId=55, pid=23716, uid=10220}]
+09-07 21:29:10.216  1948  3337 D VRR [OPlusFrontAppManager]: OnAppSwitchObserver: onAppEnter , info.targetName = com.tmobile.rsuapp
+09-07 21:29:10.216  1948  3337 D VRR [OPlusFrontAppManager]: packageName: com.tmobile.rsuapp
+09-07 21:29:10.217  1948  2178 D VRR [OPlusRefreshRateService]: handleFrontAppChange pkgName: com.tmobile.rsuapp
+09-07 21:29:10.217  1948  2178 D VRR [OPlusExternalRefreshRateManager]: setFrontPackageName pkgName: com.tmobile.rsuapp CurPkgName: null
+09-07 21:29:10.217  3369  3407 W Battery : ThermalControlUtils: mForegroundPkg=com.tmobile.rsuapp
+09-07 21:29:10.218  1948  2137 V AppStateBroadcaster: sendApplicationFocusGain:com.tmobile.rsuapp
+09-07 21:29:10.221  1948  2140 D CompactWindowManagerService: updateBackgroundSurface openingApp: ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.222  1948  2140 D OplusWindowAnimationManager: checkAndLoadCustomAnimation use override anim for  =:com.tmobile.rsuapp
+09-07 21:29:10.225  1948  2140 D OplusZoomWindowManagerService: adjustWindowCropForLeash start: appToken = ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.226  1948  2140 D OplusWindowAnimationManager: checkAndLoadCustomAnimation use override anim for  =:com.tmobile.rsuapp
+09-07 21:29:10.232 23716 23716 D nativeloader: Configuring classloader-namespace for other apk /my_bigball/priv-app/RSU-App-USKU/RSU-App-USKU.apk. target_sdk_version=30, uses_libraries=, library_path=/my_bigball/priv-app/RSU-App-USKU/lib/arm64, permitted_path=/data:/mnt/expand:/data/user/0/com.tmobile.rsuapp
+09-07 21:29:10.240  1948  2140 I WindowStateExtImpl: onSurfaceShowChange show = true mPackageName = com.tmobile.rsuapp parentPkgName = com.tmobile.rsuapp
+09-07 21:29:10.245 23716 23716 V GraphicsEnvironment: ANGLE Developer option for 'com.tmobile.rsuapp' set to: 'default'
+09-07 21:29:10.262  1948  3087 W PackageManager: package unknown uid 10220 pid 23716 call SetEnabledSetting(com.tmobile.rsuapp component = androidx.work.impl.background.systemjob.SystemJobService, 1, 0x1, 0)
+09-07 21:29:10.323 23716 23716 I Quality : ActivityThread: activityStart delay 56 com.tmobile.rsuapp 23716
+09-07 21:29:10.327  1948  3076 D ConnectivityService: requestNetwork for uid/pid:10220/23716 activeRequest: null callbackRequest: 488 [NetworkRequest [ REQUEST id=489, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10220 RequestorUid: 10220 RequestorPkg: com.tmobile.rsuapp UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647
+09-07 21:29:10.330  1948  2641 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=489, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10220 RequestorUid: 10220 RequestorPkg: com.tmobile.rsuapp UnderlyingNetworks: Null] ]
+09-07 21:29:10.330  1948  2641 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=489, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10220 RequestorUid: 10220 RequestorPkg: com.tmobile.rsuapp UnderlyingNetworks: Null] ]
+09-07 21:29:10.330  1948  2641 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=489, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10220 RequestorUid: 10220 RequestorPkg: com.tmobile.rsuapp UnderlyingNetworks: Null] ]
+09-07 21:29:10.352 23716 23716 D OplusSlideAnimOptHelper: com.tmobile.rsuapp scrollEffectOpt enable = false
+09-07 21:29:10.356 23716 23716 D WindowManager: Add to mViews: DecorView@c74db6f[MainActivity],pkg= com.tmobile.rsuapp
+09-07 21:29:10.360 23716 23716 E .tmobile.rsuap: ofbOpen failed with error=No such file or directory
+09-07 21:29:10.360 23716 23716 E .tmobile.rsuap: sysOpen failed with error=No such file or directory
+09-07 21:29:10.364  1948  3406 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.371 23716 23716 D WindowManager: Add to mViews: DecorView@58b5314[MainActivity],pkg= com.tmobile.rsuapp
+09-07 21:29:10.373  1948 12821 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.383  1948  2140 V OplusZoomWindowManagerService: onAnimationFinished:  r = ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.383  1948  2140 I OplusAppSwitchManagerService:  handleAppVisible , r = ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55}
+09-07 21:29:10.384 23716 23716 I Quality : Skipped: false 1 cost 19.514742 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:10.392  1948 12821 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.394  1116  1116 D OplusLayer: ~Layer() sequence=830, name=Surface(name=ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity)/@0xb2ad81 - animation-bounds#0 0xb40000710b3dc040
+09-07 21:29:10.394  1116  1116 D OplusLayer: ~Layer() sequence=829, name=Surface(name=ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity)/@0xb2ad81 - animation-leash of app_transition#0 0xb40000710b32e940
+09-07 21:29:10.396  1948 12821 V WindowManager: Changing focus from null to Window{1fed7c8 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity},diplayid=0
+09-07 21:29:10.448  1116  1116 D OplusLayer: setBuffer sequence=838, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0
+09-07 21:29:10.453  1948 12821 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:10.475 23716 23716 I Quality : Skipped: false 2 cost 32.249817 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:10.480  1948  2140 D OplusStartingWindowManager: interceptRemoveStartingWindow activity.packageName=com.tmobile.rsuapp isSnapshot=false mStartingSurfaceRunnable=null
+09-07 21:29:10.481  1116  1116 D OplusLayer: setBuffer sequence=841, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#1
+09-07 21:29:10.485  1948  2140 I Quality : LaunchTime2.0: com.tmobile.rsuapp/.MainActivity 1 335
+09-07 21:29:10.488   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4162, appName:com.tmobile.rsuapp
+09-07 21:29:10.507  1948  1998 I FocusResolver: updateFocusedWindow, 1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity on display 0, reason: Window became focusable. Previous reason: NOT_VISIBLE, result:   FocusedWindows:
+09-07 21:29:10.507  1948  1998 I FocusResolver:     displayId=0, name='1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity'
+09-07 21:29:10.508   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4162, appName:com.tmobile.rsuapp
+09-07 21:29:10.508  1948  1998 D InputMethodManagerService: isSecurity: attribute.packageName=com.tmobile.rsuapp mCurMethodId=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+09-07 21:29:10.509  1948  2135 I ActivityTaskManager: Displayed com.tmobile.rsuapp/.MainActivity: +357ms
+09-07 21:29:10.512   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:10.583 22906 22906 I RemoteSimLockService: onCreate()
+09-07 21:29:10.583 22906 22906 I UimService: UimService() slot 0 serviceType 0
+09-07 21:29:10.583 22906 22906 D UimService: initUimService
+09-07 21:29:10.586 22906 22906 I UimService: initUimService: found 1_2 service
+09-07 21:29:10.590 22906 22923 D UimService: ServiceNotification - onRegistration
+09-07 21:29:10.603 22906 22906 D UimService: registerCallback
+09-07 21:29:10.603 22906 22906 D RemoteSimLockService: uimRemoteSimlockResponse: UimService state: 1
+09-07 21:29:10.604 22906 22906 I RemoteSimLockService: onBind()
+09-07 21:29:10.607 22906 22918 D RemoteSimLockService: registerCallback
+09-07 21:29:10.607 22906 22918 D RemoteSimLockService: uimRemoteSimlockGetSharedKey
+09-07 21:29:10.607 22906 22918 D UimService: uimRemoteSimlockRequest
+09-07 21:29:10.607 22906 22918 I UimService:  Sending uimRemoteSimlockRequest for 1.2 service
+09-07 21:29:10.612  2847  2847 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:10.613  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:10.613  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:10.614  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:10.662  2847  2847 D OPSystemUIWLBHelper: sendNotificationAddedBroadcast com.tmobile.rsuapp
+09-07 21:29:10.669 23315 23315 D WLBNotificationEntryManager: onNotificationAdded days 20704 pkgName com.tmobile.rsuapp
+09-07 21:29:10.702 22906 22923 D RemoteSimLockService: simlocOp : 0token :9 Response :0
+09-07 21:29:10.707 22906 22906 I RemoteSimLockService: onDestroy()
+09-07 21:29:10.707 22906 22906 D UimService: deregisterCallback
+09-07 21:29:10.728  1116  1116 D OplusLayer: ~Layer() sequence=843, name=Surface(name=1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity)/@0x7fccd1a - animation-leash of window_animation#0 0xb4000070f0fa7a80
+09-07 21:29:10.779  1948  2335 W InputManager-JNI: Input channel object '1fa8902 Splash Screen com.tmobile.rsuapp (client)' was disposed without first being removed with the input manager!
+09-07 21:29:10.939  1948  2140 I WindowStateExtImpl: onSurfaceShowChange show = false mPackageName = com.tmobile.rsuapp parentPkgName = com.tmobile.rsuapp
+09-07 21:29:10.949  1116  1116 D OplusLayer: ~Layer() sequence=847, name=Surface(name=1fa8902 Splash Screen com.tmobile.rsuapp)/@0x2294c29 - animation-leash of window_animation#0 0xb40000710b32e680
+09-07 21:29:10.950  1116  1116 D OplusLayer: ~Layer() sequence=827, name=1fa8902 Splash Screen com.tmobile.rsuapp#0 0xb4000070f12a43c0
+09-07 21:29:10.953  1116  1116 D OplusLayer: ~Layer() sequence=828, name=Splash Screen com.tmobile.rsuapp#0 0xb40000710b30efc0
+09-07 21:29:11.410  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:11.433 22906 22906 I RemoteSimLockService: onCreate()
+09-07 21:29:11.433 22906 22906 I UimService: UimService() slot 0 serviceType 0
+09-07 21:29:11.433 22906 22906 D UimService: initUimService
+09-07 21:29:11.435 22906 22906 I UimService: initUimService: found 1_2 service
+09-07 21:29:11.437 22906 22923 D UimService: ServiceNotification - onRegistration
+09-07 21:29:11.437 22906 22906 D UimService: registerCallback
+09-07 21:29:11.437 22906 22906 D RemoteSimLockService: uimRemoteSimlockResponse: UimService state: 1
+09-07 21:29:11.437 22906 22906 I RemoteSimLockService: onBind()
+09-07 21:29:11.439 22906 22918 D RemoteSimLockService: registerCallback
+09-07 21:29:11.440 22906 22921 D UimService: uimRemoteSimlockRequest
+09-07 21:29:11.440 22906 22921 I UimService:  Sending uimRemoteSimlockRequest for 1.2 service
+09-07 21:29:11.622  2847  2847 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.623  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.623  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.625  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:11.657  2847  2847 D OPSystemUIWLBHelper: sendNotificationAddedBroadcast com.tmobile.rsuapp
+09-07 21:29:11.660 23315 23315 D WLBNotificationEntryManager: onNotificationAdded days 20704 pkgName com.tmobile.rsuapp
+09-07 21:29:11.698 22906 22923 D RemoteSimLockService: simlocOp : 4token :10 Response :0
+09-07 21:29:11.701 22906 22906 I RemoteSimLockService: onDestroy()
+09-07 21:29:11.701 22906 22906 D UimService: deregisterCallback
+09-07 21:29:11.727  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:11.944  2847  2847 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.945  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.946  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:11.947  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:11.993  2847  2847 D OPSystemUIWLBHelper: sendNotificationAddedBroadcast com.tmobile.rsuapp
+09-07 21:29:11.997 23315 23315 D WLBNotificationEntryManager: onNotificationAdded days 20704 pkgName com.tmobile.rsuapp
+09-07 21:29:12.057  1948  1998 D BiometricService/PreAuthInfo: Package: com.tmobile.rsusrv Sensor ID: 0 Modality: 2 Status: 7
+09-07 21:29:12.058  1948  1998 D BiometricService/PreAuthInfo: Package: com.tmobile.rsusrv Sensor ID: 0 Modality: 2 Status: 7
+09-07 21:29:12.165  1948  2738 D Osense-DecisionMaker: executeClearPolicy -- topp:com.tmobile.rsuapp
+09-07 21:29:12.294  1948  3969 I AthenaService: OplusClearSystemService : K [22889][10217][com.tmobile.rsuadapter.qualcomm], reason: 392, notes: Pair{0 0}, 26MB, 91MB,28MB
+09-07 21:29:12.294  1948  3969 W AthenaService: OplusClearSystemService : Killing 22889 com.tmobile.rsuadapter.qualcomm(0), o-kill(392) Pair{0 0}, 26MB, 91MB,28MB
+09-07 21:29:12.326  1948 15054 I ActivityManager: Process com.tmobile.rsuadapter.qualcomm (pid 22889) has died: vis BTOP
+09-07 21:29:12.327   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4243, appName:com.tmobile.rsuadapter.qualcomm
+09-07 21:29:12.327  1948 15054 W ActivityManager: Scheduling restart of crashed service com.tmobile.rsuadapter.qualcomm/com.tmobile.rsuadapter.aidl.RsuSleService in 10986ms for connection
+09-07 21:29:12.938 22871 23190 W RSU-c   : Error ERR_MSG_SERVER_NOT_REACHABLE
+09-07 21:29:12.950 23716 23756 E RSU-SimLockService: sleVendor: 2 errorCode: 3 sleReturnCode: 401 errorMessage: ERR_MSG_SERVER_NOT_REACHABLE
+09-07 21:29:12.971  1948 15054 W InputManager-JNI: Input channel object '1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity (client)' was disposed without first being removed with the input manager!
+09-07 21:29:12.977  1948 15054 V WindowManager: Changing focus from Window{1fed7c8 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity EXITING} to Window{3519847 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity},diplayid=0
+09-07 21:29:12.986  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:12.994 23716 23716 I Quality : Skipped: false 1 cost 20.290564 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:13.014  1948 15054 I FocusResolver: updateFocusedWindow, 3519847 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity on display 0, reason: setFocusedWindow, result:   FocusedWindows:
+09-07 21:29:13.014  1948 15054 I FocusResolver:     displayId=0, name='3519847 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity'
+09-07 21:29:13.027  1948 15054 D InputMethodManagerService: isSecurity: attribute.packageName=com.tmobile.rsuapp mCurMethodId=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+09-07 21:29:13.231  1116  1116 D OplusLayer: ~Layer() sequence=838, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0 0xb4000070f186f6c0
+09-07 21:29:13.232  1116  1116 D OplusLayer: ~Layer() sequence=848, name=Surface(name=1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity)/@0x7fccd1a - animation-leash of window_animation#0 0xb40000710b2e0880
+09-07 21:29:13.232  1116  1116 D OplusLayer: ~Layer() sequence=836, name=1fed7c8 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0 0xb40000710b31a580
+09-07 21:29:15.033 23716 23716 I Quality : Skipped: false 2 cost 24.840475 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:16.257 23716 23716 D WindowManager: Add to mViews: DecorView@80de853[MainActivity],pkg= com.tmobile.rsuapp
+09-07 21:29:16.261  1948  3406 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:16.268 23716 23716 I Quality : Skipped: false 3 cost 40.942577 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:16.272  1948  3406 D OplusDisplayPolicy: com.tmobile.rsuapp, change system app cutoutMode: oplus always
+09-07 21:29:16.281  1948  3406 V WindowManager: Changing focus from Window{3519847 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity} to Window{514b0b9 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity},diplayid=0
+09-07 21:29:16.306 23716 23716 I Quality : Skipped: false 3 cost 35.24099 refreshRate 0 processName com.tmobile.rsuapp
+09-07 21:29:16.310  1116  1116 D OplusLayer: setBuffer sequence=854, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0
+09-07 21:29:16.326  1948  3406 I FocusResolver: updateFocusedWindow, 514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity on display 0, reason: Window became focusable. Previous reason: NOT_VISIBLE, result:   FocusedWindows:
+09-07 21:29:16.326  1948  3406 I FocusResolver:     displayId=0, name='514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity'
+09-07 21:29:16.333  1948  3088 D InputMethodManagerService: isSecurity: attribute.packageName=com.tmobile.rsuapp mCurMethodId=com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME
+09-07 21:29:16.363  1948  2151 I ActivityManager: Start proc 23803:com.tmobile.rsuadapter.qualcomm/u0a217 for service {com.tmobile.rsuadapter.qualcomm/com.tmobile.rsuadapter.aidl.RsuSleService}
+09-07 21:29:16.363  1948  2150 V AppStateBroadcaster: sendApplicationStart:com.tmobile.rsuadapter.qualcomm
+09-07 21:29:16.411 23803 23803 D nativeloader: Configuring classloader-namespace for other apk /my_bigball/priv-app/RSU-QualcommAdapter-USKU/RSU-QualcommAdapter-USKU.apk. target_sdk_version=30, uses_libraries=, library_path=/my_bigball/priv-app/RSU-QualcommAdapter-USKU/lib/arm64, permitted_path=/data:/mnt/expand:/data/user/0/com.tmobile.rsuadapter.qualcomm
+09-07 21:29:16.424 23803 23803 V GraphicsEnvironment: ANGLE Developer option for 'com.tmobile.rsuadapter.qualcomm' set to: 'default'
+09-07 21:29:16.449 22906 22906 I RemoteSimLockService: onCreate()
+09-07 21:29:16.449 22906 22906 I UimService: UimService() slot 0 serviceType 0
+09-07 21:29:16.449 22906 22906 D UimService: initUimService
+09-07 21:29:16.453 22906 22906 I UimService: initUimService: found 1_2 service
+09-07 21:29:16.457 22906 22923 D UimService: ServiceNotification - onRegistration
+09-07 21:29:16.458 22906 22906 D UimService: registerCallback
+09-07 21:29:16.458 22906 22906 D RemoteSimLockService: uimRemoteSimlockResponse: UimService state: 1
+09-07 21:29:16.458 22906 22906 I RemoteSimLockService: onBind()
+09-07 21:29:16.463 22906 22920 D RemoteSimLockService: registerCallback
+09-07 21:29:16.465 22906 23772 D UimService: uimRemoteSimlockRequest
+09-07 21:29:16.465 22906 23772 I UimService:  Sending uimRemoteSimlockRequest for 1.2 service
+09-07 21:29:16.468  2847  2847 D InterruptionStateProvider: No bubble up: not allowed to bubble: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:16.470  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:16.470  2847  2847 D InterruptionStateProvider: No heads up: unimportant notification: 0|com.tmobile.rsuapp|3|null|10220
+09-07 21:29:16.470  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:16.523 22906 22923 D RemoteSimLockService: simlocOp : 3token :0 Response :0
+09-07 21:29:16.526 22906 23772 D UimService: uimRemoteSimlockRequest
+09-07 21:29:16.526 22906 23772 I UimService:  Sending uimRemoteSimlockRequest for 1.2 service
+09-07 21:29:16.530  2847  2847 D OPSystemUIWLBHelper: sendNotificationAddedBroadcast com.tmobile.rsuapp
+09-07 21:29:16.537 23315 23315 D WLBNotificationEntryManager: onNotificationAdded days 20704 pkgName com.tmobile.rsuapp
+09-07 21:29:16.556  1116  1116 D OplusLayer: ~Layer() sequence=857, name=Surface(name=514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity)/@0x36c7dd6 - animation-leash of window_animation#0 0xb40000710b2e0840
+09-07 21:29:16.625 22906 22923 D RemoteSimLockService: simlocOp : 2token :0 Response :0
+09-07 21:29:16.632 22906 22906 I RemoteSimLockService: onDestroy()
+09-07 21:29:16.632 22906 22906 D UimService: deregisterCallback
+09-07 21:29:18.376 23716 23756 E RSU-SimLockService: sleVendor: 2 errorCode: 3 sleReturnCode: 200 errorMessage: ERR_MSG_SERVER_NOT_REACHABLE
+09-07 21:29:18.386 23716 23716 E AndroidRuntime: Process: com.tmobile.rsuapp, PID: 23716
+09-07 21:29:18.386 23716 23716 E AndroidRuntime: 	at com.tmobile.rsuapp.j.c$d$a.run(Unknown Source:92)
+09-07 21:29:18.388  1948  3117 D OplusAppStartupMonitor: notifyUnstableAppInfo: Bundle[{unstableTime=1788830958387, reason=crash, userId=0, safecenter=unstable, exceptionMsg=Attempt to invoke interface method 'int java.util.List.size()' on a null object reference, exceptionClass=java.lang.NullPointerException, packageName=com.tmobile.rsuapp, unstable_restrict_switch=true}]
+09-07 21:29:18.393  1948  3406 W ActivityTaskManager:   Force finishing activity com.tmobile.rsuapp/.MainActivity
+09-07 21:29:18.396   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:4100, appName:com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity/508
+09-07 21:29:18.398   816   831 E ANDR-PWR-OPT: PowerCore: PwrMain() 163: hintID:5633, appName:com.tmobile.rsuapp
+09-07 21:29:18.402  1948  2150 V AppStateBroadcaster: sendApplicationStop:com.tmobile.rsuapp, reason:3
+09-07 21:29:18.412  2847  3255 D PeopleSpaceWidgetMgr: Sbn doesn't contain valid PeopleTileKey: null/0/com.tmobile.rsuapp
+09-07 21:29:18.426  1948 15171 I WindowManager: WIN DEATH: Window{514b0b9 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity}
+09-07 21:29:18.426  1948 15171 W InputManager-JNI: Input channel object '514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity (client)' was disposed without first being removed with the input manager!
+09-07 21:29:18.432  1948 15171 V WindowManager: Changing focus from Window{514b0b9 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity EXITING} to null,diplayid=0
+09-07 21:29:18.442  1948  3076 I WindowManager: WIN DEATH: Window{3519847 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity}
+09-07 21:29:18.442  1948 15635 D TheiaManager: ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t55 f}} callDeclaredMethod : com.android.server.wm.ActivityRecord.getPid param[] null args[]null
+09-07 21:29:18.442  1116  1116 D OplusLayer: ~Layer() sequence=842, name=Surface(name=3519847 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity)/@0xca616a4 - animation-leash of starting_reveal#0 0xb40000710b324180
+09-07 21:29:18.442  1948  3076 W InputManager-JNI: Input channel object '3519847 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity (client)' was disposed without first being removed with the input manager!
+09-07 21:29:18.449  1948 15635 D TheiaManager: KEY:packageNameVALUE:com.tmobile.rsuapp
+09-07 21:29:18.449  1948 15635 D TheiaCrashMonitor: com.tmobile.rsuappcrash
+09-07 21:29:18.449  1948 15635 I ActivityManager: Process com.tmobile.rsuapp (pid 23716) has died: fg  TOP 
+09-07 21:29:18.454  1116  1116 D OplusLayer: ~Layer() sequence=837, name=3519847 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0 0xb4000070f1810a80
+09-07 21:29:18.457  1948 15635 I OplusHansManager : front pkg: com.android.settings, uid: 1000, prev pkg: com.tmobile.rsuapp, prev uid: 10220
+09-07 21:29:18.457  1116  1116 D OplusLayer: ~Layer() sequence=841, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#1 0xb4000070f0e591c0
+09-07 21:29:18.495  1948  2137 V AppStateBroadcaster: sendApplicationFocusLoss:com.tmobile.rsuapp
+09-07 21:29:18.532  1948  2140 W WindowManager: Failed to deliver inset state change to w=Window{514b0b9 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity EXITING}
+09-07 21:29:18.565  1948  2140 W WindowManager: Failed to deliver inset state change to w=Window{514b0b9 u0 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity EXITING}
+09-07 21:29:18.665  1948  2140 D TaskExtImpl: remove ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t-1 f}} to mActivityRecordSum = Counter{ com.android.settings/com.oplus.settings.OplusSettingsActivity$DeviceInfoSettingsActivity(1) com.android.settings/.Settings(1) }
+09-07 21:29:18.666  1116  1116 D OplusLayer: ~Layer() sequence=861, name=Surface(name=514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity)/@0x36c7dd6 - animation-leash of window_animation#0 0xb40000710b2cfd80
+09-07 21:29:18.666  1116  1116 D OplusLayer: ~Layer() sequence=853, name=514b0b9 com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0 0xb40000710b3132c0
+09-07 21:29:18.666  1116  1116 D OplusLayer: ~Layer() sequence=854, name=com.tmobile.rsuapp/com.tmobile.rsuapp.MainActivity#0 0xb4000070f186fd80
+09-07 21:29:18.677  1116  1116 D OplusLayer: ~Layer() sequence=826, name=ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity#0 0xb4000070f19ae980
+09-07 21:29:18.677  1116  1116 D OplusLayer: ~Layer() sequence=835, name=625acd9 ActivityRecordInputSink com.tmobile.rsuapp/.MainActivity#0 0xb4000070f0ed8980
+09-07 21:29:18.719 22468 22468 D ExpOperatorUtils: getSimLockLockStatus simLockValue = 1
+09-07 21:29:18.898  1948  2139 W ActivityTaskManager: Activity top resumed state loss timeout for ActivityRecord{18ae69e u0 com.tmobile.rsuapp/.MainActivity t-1 f}}
+09-07 21:29:18.900  1948  3337 D OplusEapManager: mTargetExitName :com.tmobile.rsuapp
+09-07 21:29:18.901  1948  3337 V DCSEX-AppSwitchManager: OnAppSwitchObserver: onAppExit, resuming = com.android.settings, target = com.tmobile.rsuapp, is ResumingFirstStart =  false, is ResumingMultiApp =  false, extensionInfo =  Bundle[{taskId=55, uid=1000}]
+09-07 21:29:18.901  1948  3337 D VRR [OPlusFrontAppManager]: OnAppSwitchObserver: onAppExit , info.targetName = com.tmobile.rsuapp
+09-07 21:29:18.902  1948  6376 D DCSEX-AppLaunchEventRecorder: onAppSwitch from = com.tmobile.rsuapp to = com.android.settings
+09-07 21:29:18.902  1948  6376 D DCSEX-AppLaunchEventRecorder: recordExitApp = com.tmobile.rsuapp
+09-07 21:29:18.902  1948  2178 D VRR [OPlusExternalRefreshRateManager]: setFrontPackageName pkgName: null CurPkgName: com.tmobile.rsuapp

@@ -1,4 +1,5 @@
 from PySide6.QtCore import (
+    QEvent,
     QEasingCurve,
     Property,
     QPropertyAnimation,
@@ -13,6 +14,7 @@ from PySide6.QtGui import (
     QPainterPath,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QListWidget,
     QListWidgetItem,
     QSizePolicy,
@@ -343,6 +345,17 @@ class GlassComboBox(QWidget):
             QEasingCurve.Type.OutCubic
         )
 
+        # =====================================================
+        # CLICK FUERA
+        # =====================================================
+
+        app = QApplication.instance()
+
+        if app is not None:
+            app.installEventFilter(
+                self
+            )
+
     # =========================================================
     # PROPERTIES
     # =========================================================
@@ -407,25 +420,12 @@ class GlassComboBox(QWidget):
             text
         )
 
-        item = QListWidgetItem(
-            text
-        )
-
-        item.setSizeHint(
-            QSize(
-                0,
-                self.ROW_HEIGHT,
-            )
-        )
-
-        self._list.addItem(
-            item
-        )
-
         if self._current_index == -1:
-            self.setCurrentIndex(
-                0
-            )
+            self._current_index = 0
+
+        self._rebuild_list()
+
+        self.update()
 
     def addItems(
         self,
@@ -480,7 +480,11 @@ class GlassComboBox(QWidget):
     ):
         if not self._items:
             self._current_index = -1
+
+            self._rebuild_list()
+
             self.update()
+
             return
 
         index = max(
@@ -498,9 +502,14 @@ class GlassComboBox(QWidget):
 
         self._current_index = index
 
-        self._list.setCurrentRow(
-            index
-        )
+        # -----------------------------------------------------
+        # IMPORTANTE:
+        #
+        # La opción seleccionada NO aparece dentro
+        # de la lista desplegable.
+        # -----------------------------------------------------
+
+        self._rebuild_list()
 
         if changed:
 
@@ -523,6 +532,49 @@ class GlassComboBox(QWidget):
         self.setExpanded(
             False
         )
+
+    # =========================================================
+    # LISTA ELEGIBLE
+    # =========================================================
+
+    def _rebuild_list(
+        self,
+    ):
+        """
+        Reconstruye únicamente las opciones elegibles.
+
+        La selección actual funciona como encabezado
+        y nunca forma parte de esta lista.
+        """
+
+        self._list.clear()
+
+        for index, text in enumerate(
+            self._items
+        ):
+
+            if index == self._current_index:
+                continue
+
+            item = QListWidgetItem(
+                text
+            )
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                index,
+            )
+
+            item.setSizeHint(
+                QSize(
+                    0,
+                    self.ROW_HEIGHT,
+                )
+            )
+
+            self._list.addItem(
+                item
+            )
 
     # =========================================================
     # EXPANSION
@@ -564,6 +616,14 @@ class GlassComboBox(QWidget):
             self._list.setParent(
                 parent
             )
+
+        # -----------------------------------------------------
+        # Antes de abrir, aseguramos que solamente existan
+        # opciones elegibles.
+        # -----------------------------------------------------
+
+        if expanded:
+            self._rebuild_list()
 
         self._animation.stop()
 
@@ -726,8 +786,23 @@ class GlassComboBox(QWidget):
         self,
         item,
     ):
-        index = self._list.row(
-            item
+        # -----------------------------------------------------
+        # Recuperamos el índice REAL del elemento.
+        #
+        # No usamos row(), porque la lista ya no contiene
+        # la selección actual y por lo tanto sus posiciones
+        # visuales no coinciden necesariamente con los índices.
+        # -----------------------------------------------------
+
+        index = item.data(
+            Qt.ItemDataRole.UserRole
+        )
+
+        if index is None:
+            return
+
+        index = int(
+            index
         )
 
         self.setCurrentIndex(
@@ -757,6 +832,75 @@ class GlassComboBox(QWidget):
         self._position_layers()
 
     # =========================================================
+    # CLICK FUERA
+    # =========================================================
+
+    def eventFilter(
+        self,
+        watched,
+        event,
+    ):
+        if (
+            self._expanded
+            and event.type()
+            == QEvent.Type.MouseButtonPress
+            and event.button()
+            == Qt.MouseButton.LeftButton
+        ):
+
+            widget = watched
+
+            inside = False
+
+            # -------------------------------------------------
+            # El propio combo forma parte del área activa.
+            # -------------------------------------------------
+
+            if widget is self:
+                inside = True
+
+            # -------------------------------------------------
+            # La lista y cualquiera de sus hijos también.
+            #
+            # Esto permite hacer click sobre las opciones
+            # sin que el click exterior cierre antes la lista.
+            # -------------------------------------------------
+
+            current = widget
+
+            while current is not None:
+
+                if current is self._list:
+                    inside = True
+                    break
+
+                if current is self:
+                    inside = True
+                    break
+
+                if current is self._surface:
+                    inside = True
+                    break
+
+                current = current.parentWidget()
+
+            # -------------------------------------------------
+            # Si el click ocurrió fuera de todo el combo,
+            # cerramos sin cambiar la selección.
+            # -------------------------------------------------
+
+            if not inside:
+
+                self.setExpanded(
+                    False
+                )
+
+        return super().eventFilter(
+            watched,
+            event,
+        )
+
+    # =========================================================
     # MOUSE
     # =========================================================
 
@@ -771,6 +915,12 @@ class GlassComboBox(QWidget):
                 <= self.CLOSED_HEIGHT
             ):
 
+                # -------------------------------------------------
+                # El encabezado NO selecciona nada.
+                #
+                # Solo abre/cierra el pergamino.
+                # -------------------------------------------------
+
                 self.toggleExpanded()
 
                 event.accept()
@@ -780,6 +930,36 @@ class GlassComboBox(QWidget):
         super().mousePressEvent(
             event
         )
+
+    # =========================================================
+    # TECLADO
+    # =========================================================
+
+    def keyPressEvent(
+        self,
+        event,
+    ):
+        if (
+            event.key()
+            == Qt.Key.Key_Escape
+            and self._expanded
+        ):
+
+            self.setExpanded(
+                False
+            )
+
+            event.accept()
+
+            return
+
+        super().keyPressEvent(
+            event
+        )
+
+    # =========================================================
+    # HOVER
+    # =========================================================
 
     def enterEvent(
         self,
