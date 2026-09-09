@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QTextEdit,
     QMessageBox,
+    QScrollArea,
 )
 from app.services.service_order_service import get_service_order
 from app.services.service_order_status_visual import get_status_visual
@@ -19,7 +20,11 @@ from app.services.diagnosis_service import (
 )
 from app.services.client_service import get_client
 from app.services.device_service import get_device
-from app.utils.identifiers import format_client_code, format_device_code, format_order_code
+from app.utils.identifiers import (
+    format_client_code,
+    format_device_code,
+    format_order_code,
+)
 
 
 class ExpedienteView(QWidget):
@@ -35,8 +40,14 @@ class ExpedienteView(QWidget):
 
     def setup_ui(self):
         self.setStyleSheet("""
-            QWidget#expedienteView { background: #f7f7fb; }
-            QFrame#headerFrame { background: white; border-bottom: 1px solid #e5e5eb; }
+            QWidget#expedienteView {
+                background: #f7f7fb;
+            }
+
+            QFrame#headerFrame {
+                background: white;
+                border-bottom: 1px solid #e5e5eb;
+            }
 
             QFrame#heroCard,
             QFrame#infoCard,
@@ -243,18 +254,57 @@ class ExpedienteView(QWidget):
                 font-size: 11px;
                 font-weight: 500;
             }
+
+            QScrollArea#expedienteScroll {
+                background: transparent;
+                border: none;
+            }
+
+            QScrollArea#expedienteScroll > QWidget > QWidget {
+                background: transparent;
+            }
+
+            QScrollBar:vertical {
+                background: transparent;
+                width: 10px;
+                margin: 4px 2px 4px 2px;
+            }
+
+            QScrollBar::handle:vertical {
+                background: #d7d0ed;
+                border-radius: 5px;
+                min-height: 35px;
+            }
+
+            QScrollBar::handle:vertical:hover {
+                background: #b9addb;
+            }
+
+            QScrollBar::add-line:vertical,
+            QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+
+            QScrollBar::add-page:vertical,
+            QScrollBar::sub-page:vertical {
+                background: transparent;
+            }
         """)
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24, 18, 24, 22)
-        root.setSpacing(14)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        outer_layout.setSpacing(0)
+
+        # ==========================================================
+        # HEADER FIJO
+        # ==========================================================
 
         header = QFrame()
         header.setObjectName("headerFrame")
         header.setFixedHeight(76)
 
         header_layout = QGridLayout(header)
-        header_layout.setContentsMargins(0, 0, 0, 0)
+        header_layout.setContentsMargins(24, 0, 24, 0)
 
         self.back_button = QPushButton("←  Servicios")
         self.back_button.setObjectName("backButton")
@@ -299,7 +349,40 @@ class ExpedienteView(QWidget):
         header_layout.setColumnStretch(1, 2)
         header_layout.setColumnStretch(2, 1)
 
-        root.addWidget(header)
+        outer_layout.addWidget(header)
+
+        # ==========================================================
+        # ÁREA DESPLAZABLE DEL EXPEDIENTE
+        # ==========================================================
+
+        self.scroll_area = QScrollArea()
+        self.scroll_area.setObjectName("expedienteScroll")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.NoFrame)
+        self.scroll_area.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarAlwaysOff
+        )
+        self.scroll_area.setVerticalScrollBarPolicy(
+            Qt.ScrollBarAsNeeded
+        )
+
+        content_widget = QWidget()
+        content_widget.setObjectName("expedienteContent")
+        content_widget.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Preferred,
+        )
+
+        root = QVBoxLayout(content_widget)
+        root.setContentsMargins(24, 18, 24, 22)
+        root.setSpacing(14)
+
+        self.scroll_area.setWidget(content_widget)
+        outer_layout.addWidget(self.scroll_area, 1)
+
+        # ==========================================================
+        # HERO
+        # ==========================================================
 
         self.hero_card = QFrame()
         self.hero_card.setObjectName("heroCard")
@@ -389,6 +472,10 @@ class ExpedienteView(QWidget):
         hero_layout.addWidget(self.status_label)
 
         root.addWidget(self.hero_card)
+
+        # ==========================================================
+        # CLIENTE / EQUIPO
+        # ==========================================================
 
         info_grid = QGridLayout()
         info_grid.setContentsMargins(0, 0, 0, 0)
@@ -480,6 +567,10 @@ class ExpedienteView(QWidget):
 
         root.addLayout(info_grid)
 
+        # ==========================================================
+        # SERVICIO / FINANZAS
+        # ==========================================================
+
         lower_grid = QGridLayout()
         lower_grid.setContentsMargins(0, 0, 0, 0)
         lower_grid.setHorizontalSpacing(14)
@@ -568,7 +659,9 @@ class ExpedienteView(QWidget):
         payment_caption.setObjectName("moneyLabel")
 
         self.payment_value = QLabel("-")
-        self.payment_value.setObjectName("fieldValueNormal")
+        self.payment_value.setObjectName(
+            "fieldValueNormal"
+        )
 
         payment_layout.addWidget(payment_caption)
         payment_layout.addWidget(self.payment_value)
@@ -584,6 +677,10 @@ class ExpedienteView(QWidget):
 
         root.addLayout(lower_grid)
 
+        # ==========================================================
+        # DIAGNÓSTICO
+        # ==========================================================
+
         diagnosis_card = self.create_card("DIAGNÓSTICO")
         diagnosis_layout = diagnosis_card.layout()
 
@@ -593,6 +690,7 @@ class ExpedienteView(QWidget):
             "Captura y actualiza el diagnóstico técnico del servicio."
         )
         self.diagnosis_hint.setObjectName("diagnosisHint")
+        self.diagnosis_hint.setWordWrap(True)
 
         diagnosis_top.addWidget(self.diagnosis_hint)
         diagnosis_top.addStretch()
@@ -625,12 +723,20 @@ class ExpedienteView(QWidget):
         self.diagnosis_editor.setMinimumHeight(82)
         self.diagnosis_editor.setMaximumHeight(120)
 
-        diagnosis_layout.addWidget(self.diagnosis_editor)
+        diagnosis_layout.addWidget(
+            self.diagnosis_editor
+        )
+
         root.addWidget(diagnosis_card)
+
+        # ==========================================================
+        # NOTAS / OBSERVACIONES + EVIDENCIAS
+        # ==========================================================
 
         self.notes_card = self.create_card(
             "NOTAS / OBSERVACIONES"
         )
+
         notes_layout = self.notes_card.layout()
 
         notes_content = QHBoxLayout()
@@ -688,6 +794,9 @@ class ExpedienteView(QWidget):
 
         root.addWidget(self.notes_card)
 
+        # El stretch queda dentro del contenido desplazable.
+        # Si todo cabe, ayuda a mantener la composición.
+        # Si no cabe, QScrollArea permite recorrer el contenido.
         root.addStretch()
 
     def create_card(self, title):

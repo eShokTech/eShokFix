@@ -1,10 +1,12 @@
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
+    QFileDialog,
+    QMessageBox,
     QFrame,
-    QGridLayout,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -15,14 +17,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.models.evidence import ServiceOrderEvidence
 from app.services.evidence_service import (
+    create_evidence,
     get_service_order_evidence,
+)
+from app.services.evidence_storage_service import (
+    delete_stored_evidence,
+    get_service_order_directory,
+    store_evidence_file,
 )
 from app.services.service_order_service import (
     get_service_order,
-)
-from app.services.evidence_storage_service import (
-    get_service_order_directory,
 )
 
 
@@ -46,7 +52,9 @@ class EvidenceView(QWidget):
         self.order_id = order_id
         self.selected_evidence = None
 
-        self.setObjectName("evidenceView")
+        self.setObjectName(
+            "evidenceView"
+        )
 
         self.setup_ui()
         self.load_data()
@@ -211,24 +219,39 @@ class EvidenceView(QWidget):
             """
         )
 
-        root = QVBoxLayout(self)
+        root = QVBoxLayout(
+            self
+        )
+
         root.setContentsMargins(
             24,
             18,
             24,
             22,
         )
-        root.setSpacing(14)
+
+        root.setSpacing(
+            14
+        )
 
         # ============================================================
         # HEADER
         # ============================================================
 
         header = QFrame()
-        header.setObjectName("headerFrame")
-        header.setFixedHeight(76)
 
-        header_layout = QHBoxLayout(header)
+        header.setObjectName(
+            "headerFrame"
+        )
+
+        header.setFixedHeight(
+            76
+        )
+
+        header_layout = QHBoxLayout(
+            header
+        )
+
         header_layout.setContentsMargins(
             0,
             0,
@@ -259,7 +282,10 @@ class EvidenceView(QWidget):
         header_layout.addStretch()
 
         title_layout = QVBoxLayout()
-        title_layout.setSpacing(0)
+
+        title_layout.setSpacing(
+            0
+        )
 
         self.page_title = QLabel(
             "Fotografías / Evidencias"
@@ -311,18 +337,23 @@ class EvidenceView(QWidget):
             self.folio_label
         )
 
-        root.addWidget(header)
+        root.addWidget(
+            header
+        )
 
         # ============================================================
         # TOOLBAR
         # ============================================================
 
         toolbar = QFrame()
+
         toolbar.setObjectName(
             "toolbarFrame"
         )
 
-        toolbar_layout = QHBoxLayout(toolbar)
+        toolbar_layout = QHBoxLayout(
+            toolbar
+        )
 
         toolbar_layout.setContentsMargins(
             12,
@@ -331,7 +362,9 @@ class EvidenceView(QWidget):
             10,
         )
 
-        toolbar_layout.setSpacing(8)
+        toolbar_layout.setSpacing(
+            8
+        )
 
         self.add_button = QPushButton(
             "+ Agregar evidencia"
@@ -343,6 +376,10 @@ class EvidenceView(QWidget):
 
         self.add_button.setCursor(
             Qt.PointingHandCursor
+        )
+
+        self.add_button.clicked.connect(
+            self.add_evidence
         )
 
         toolbar_layout.addWidget(
@@ -383,20 +420,26 @@ class EvidenceView(QWidget):
             self.export_button
         )
 
-        root.addWidget(toolbar)
+        root.addWidget(
+            toolbar
+        )
 
         # ============================================================
         # MAIN CONTENT
         # ============================================================
 
         content_layout = QHBoxLayout()
-        content_layout.setSpacing(14)
+
+        content_layout.setSpacing(
+            14
+        )
 
         # ------------------------------------------------------------
         # GALLERY
         # ------------------------------------------------------------
 
         gallery_card = QFrame()
+
         gallery_card.setObjectName(
             "galleryCard"
         )
@@ -412,7 +455,9 @@ class EvidenceView(QWidget):
             14,
         )
 
-        gallery_layout.setSpacing(10)
+        gallery_layout.setSpacing(
+            10
+        )
 
         gallery_title = QLabel(
             "Evidencias registradas"
@@ -444,7 +489,9 @@ class EvidenceView(QWidget):
             QListWidget.Movement.Static
         )
 
-        self.gallery.setSpacing(8)
+        self.gallery.setSpacing(
+            8
+        )
 
         self.gallery.setIconSize(
             self.gallery.iconSize()
@@ -497,6 +544,7 @@ class EvidenceView(QWidget):
         # ------------------------------------------------------------
 
         details_card = QFrame()
+
         details_card.setObjectName(
             "detailsCard"
         )
@@ -516,7 +564,9 @@ class EvidenceView(QWidget):
             16,
         )
 
-        details_layout.setSpacing(10)
+        details_layout.setSpacing(
+            10
+        )
 
         details_title = QLabel(
             "Evidencia seleccionada"
@@ -641,7 +691,10 @@ class EvidenceView(QWidget):
         details_layout.addStretch()
 
         actions_layout = QHBoxLayout()
-        actions_layout.setSpacing(6)
+
+        actions_layout.setSpacing(
+            6
+        )
 
         self.open_button = QPushButton(
             "Abrir"
@@ -672,10 +725,17 @@ class EvidenceView(QWidget):
             self.edit_button,
             self.delete_button,
         ):
-            button.setEnabled(False)
+            button.setEnabled(
+                False
+            )
+
             actions_layout.addWidget(
                 button
             )
+
+        self.open_button.clicked.connect(
+            self.open_evidence
+        )
 
         details_layout.addLayout(
             actions_layout
@@ -690,6 +750,10 @@ class EvidenceView(QWidget):
             content_layout,
             1,
         )
+
+    # ================================================================
+    # DATA
+    # ================================================================
 
     def load_data(self):
         """Carga el expediente y sus evidencias."""
@@ -714,7 +778,9 @@ class EvidenceView(QWidget):
             return
 
         self.folio_label.setText(
-            self.format_folio(order.folio)
+            self.format_folio(
+                order.folio
+            )
         )
 
         self.load_evidence()
@@ -722,7 +788,9 @@ class EvidenceView(QWidget):
     def load_evidence(self):
         """Carga todas las evidencias registradas."""
 
-        self.gallery.blockSignals(True)
+        self.gallery.blockSignals(
+            True
+        )
 
         self.gallery.clear()
 
@@ -736,13 +804,17 @@ class EvidenceView(QWidget):
         except Exception:
             evidences = []
 
-        self.gallery.blockSignals(False)
+        self.gallery.blockSignals(
+            False
+        )
 
         if not evidences:
             self.set_empty_state(
                 True
             )
+
             self.clear_selection()
+
             return
 
         self.set_empty_state(
@@ -784,6 +856,139 @@ class EvidenceView(QWidget):
             self.gallery.setCurrentRow(
                 0
             )
+
+    # ================================================================
+    # ADD EVIDENCE
+    # ================================================================
+
+    def add_evidence(self):
+        """Selecciona, almacena y registra una o varias evidencias."""
+
+        order = get_service_order(
+            self.order_id
+        )
+
+        if order is None:
+            QMessageBox.warning(
+                self,
+                "Expediente no encontrado",
+                "No se encontró el expediente asociado.",
+            )
+
+            return
+
+        folio = self.format_folio(
+            order.folio
+        )
+
+        file_paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Seleccionar fotografías o evidencias",
+            "",
+            (
+                "Imágenes (*.jpg *.jpeg *.png *.webp);;"
+                "JPG (*.jpg);;"
+                "JPEG (*.jpeg);;"
+                "PNG (*.png);;"
+                "WEBP (*.webp)"
+            ),
+        )
+
+        if not file_paths:
+            return
+
+        stored_files = []
+        failed_files = []
+
+        for source_path in file_paths:
+            destination_path = None
+
+            try:
+                destination_path = store_evidence_file(
+                    source_path,
+                    folio,
+                )
+
+                evidence = ServiceOrderEvidence(
+                    service_order_id=self.order_id,
+                    file_path=str(
+                        destination_path
+                    ),
+                    evidence_type="Fotografía",
+                    description="",
+                )
+
+                create_evidence(
+                    evidence
+                )
+
+                stored_files.append(
+                    destination_path
+                )
+
+            except Exception as exc:
+                if destination_path is not None:
+                    try:
+                        delete_stored_evidence(
+                            destination_path
+                        )
+
+                    except Exception:
+                        pass
+
+                failed_files.append(
+                    (
+                        Path(
+                            source_path
+                        ).name,
+                        str(exc),
+                    )
+                )
+
+        self.load_evidence()
+
+        if failed_files:
+            failed_names = "\n".join(
+                f"• {name}: {error}"
+                for name, error in failed_files
+            )
+
+            if stored_files:
+                QMessageBox.warning(
+                    self,
+                    "Evidencias agregadas parcialmente",
+                    (
+                        f"Se agregaron {len(stored_files)} "
+                        f"de {len(file_paths)} evidencias.\n\n"
+                        f"No se pudieron agregar:\n"
+                        f"{failed_names}"
+                    ),
+                )
+
+            else:
+                QMessageBox.critical(
+                    self,
+                    "No se pudieron agregar las evidencias",
+                    (
+                        "Ninguna evidencia pudo registrarse.\n\n"
+                        f"{failed_names}"
+                    ),
+                )
+
+        elif stored_files:
+            QMessageBox.information(
+                self,
+                "Evidencias agregadas",
+                (
+                    f"Se agregaron correctamente "
+                    f"{len(stored_files)} "
+                    f"{'evidencia' if len(stored_files) == 1 else 'evidencias'}."
+                ),
+            )
+
+    # ================================================================
+    # GALLERY
+    # ================================================================
 
     def create_thumbnail(
         self,
@@ -892,6 +1097,7 @@ class EvidenceView(QWidget):
 
         if not selected_items:
             self.clear_selection()
+
             return
 
         item = selected_items[0]
@@ -921,6 +1127,7 @@ class EvidenceView(QWidget):
 
         if self.selected_evidence is None:
             self.clear_selection()
+
             return
 
         evidence = self.selected_evidence
@@ -968,9 +1175,11 @@ class EvidenceView(QWidget):
 
         if not path.exists() or not path.is_file():
             self.detail_thumbnail.clear()
+
             self.detail_thumbnail.setText(
                 "Archivo no encontrado"
             )
+
             return
 
         pixmap = QPixmap(
@@ -979,9 +1188,11 @@ class EvidenceView(QWidget):
 
         if pixmap.isNull():
             self.detail_thumbnail.clear()
+
             self.detail_thumbnail.setText(
                 "Imagen no disponible"
             )
+
             return
 
         scaled = pixmap.scaled(
@@ -1001,6 +1212,7 @@ class EvidenceView(QWidget):
         self.selected_evidence = None
 
         self.detail_thumbnail.clear()
+
         self.detail_thumbnail.setText(
             "Sin selección"
         )
@@ -1029,6 +1241,48 @@ class EvidenceView(QWidget):
             False
         )
 
+    # ================================================================
+    # OPEN EVIDENCE
+    # ================================================================
+
+    def open_evidence(self):
+        """Abre la evidencia seleccionada con la aplicación predeterminada de Windows."""
+
+        if self.selected_evidence is None:
+            return
+
+        file_path = Path(
+            self.selected_evidence.file_path
+        )
+
+        if not file_path.exists() or not file_path.is_file():
+            QMessageBox.warning(
+                self,
+                "Archivo no encontrado",
+                "El archivo de la evidencia ya no existe en la ubicación registrada.",
+            )
+
+            return
+
+        try:
+            os.startfile(
+                str(file_path)
+            )
+
+        except Exception as exc:
+            QMessageBox.critical(
+                self,
+                "No se pudo abrir la evidencia",
+                (
+                    "Windows no pudo abrir el archivo.\n\n"
+                    f"{exc}"
+                ),
+            )
+
+    # ================================================================
+    # VISUAL STATE
+    # ================================================================
+
     def set_empty_state(
         self,
         empty,
@@ -1042,6 +1296,10 @@ class EvidenceView(QWidget):
         self.gallery.setVisible(
             not empty
         )
+
+    # ================================================================
+    # HELPERS
+    # ================================================================
 
     def format_folio(
         self,
@@ -1083,5 +1341,7 @@ class EvidenceView(QWidget):
             )
 
         return get_service_order_directory(
-            self.format_folio(order.folio)
+            self.format_folio(
+                order.folio
+            )
         )
