@@ -98,9 +98,12 @@ class GlassComboBoxTest(QWidget):
 
         technician = GlassComboBox()
 
+        technician.setPlaceholderText(
+            "Seleccionar técnico"
+        )
+
         technician.addItems(
             [
-                "Seleccionar técnico",
                 "Alexis",
                 "Técnico 2",
                 "Técnico 3",
@@ -109,9 +112,12 @@ class GlassComboBoxTest(QWidget):
 
         brand = GlassComboBox()
 
+        brand.setPlaceholderText(
+            "Seleccionar marca"
+        )
+
         brand.addItems(
             [
-                "Seleccionar marca",
                 "Apple",
                 "Samsung",
                 "Motorola",
@@ -121,9 +127,12 @@ class GlassComboBoxTest(QWidget):
 
         status = GlassComboBox()
 
+        status.setPlaceholderText(
+            "Seleccionar estado"
+        )
+
         status.addItems(
             [
-                "Seleccionar estado",
                 "REGISTRADO",
                 "EN PROCESO",
                 "ENTREGADO",
