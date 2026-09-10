@@ -26,73 +26,47 @@ class GlassComboSurface(QWidget):
     """
     Superficie Glass del pergamino.
 
-    Es una capa visual interna de la misma ventana.
-    No es una ventana independiente.
+    Se dibuja detrás de la lista para que el dropdown
+    conserve el acabado blanco translúcido del sistema.
     """
 
-    def __init__(
-        self,
-        parent=None,
-    ):
+    def __init__(self, parent=None):
         super().__init__(parent)
 
         self.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
+            Qt.WidgetAttribute.WA_TranslucentBackground
         )
 
         self.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
-            True,
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents
         )
 
-        self._progress = 0.0
-
-    def set_progress(
-        self,
-        value,
-    ):
-        self._progress = float(
-            value
+        self.setSizePolicy(
+            QSizePolicy.Policy.Fixed,
+            QSizePolicy.Policy.Fixed,
         )
 
-        self.update()
-
-    def paintEvent(
-        self,
-        event,
-    ):
-        del event
-
-        painter = QPainter(
-            self
-        )
+    def paintEvent(self, event):
+        painter = QPainter(self)
 
         painter.setRenderHint(
-            QPainter.RenderHint.Antialiasing,
-            True,
+            QPainter.RenderHint.Antialiasing
         )
 
         rect = self.rect().adjusted(
-            1,
-            1,
+            0,
+            0,
             -1,
             -1,
         )
-
-        radius = 13
 
         path = QPainterPath()
 
         path.addRoundedRect(
             rect,
-            radius,
-            radius,
+            11,
+            11,
         )
-
-        # -----------------------------------------------------
-        # Fondo Glass
-        # -----------------------------------------------------
 
         painter.fillPath(
             path,
@@ -104,10 +78,6 @@ class GlassComboSurface(QWidget):
             ),
         )
 
-        # -----------------------------------------------------
-        # Borde
-        # -----------------------------------------------------
-
         painter.setPen(
             QColor(
                 232,
@@ -117,64 +87,47 @@ class GlassComboSurface(QWidget):
             )
         )
 
-        painter.drawPath(
-            path
-        )
+        painter.drawPath(path)
 
-        # -----------------------------------------------------
-        # Reflejo superior
-        # -----------------------------------------------------
+        reflection = QPainterPath()
 
-        reflection_height = min(
-            26,
-            rect.height() * 0.30,
-        )
-
-        reflection_rect = rect.adjusted(
-            1,
-            1,
-            -1,
-            -int(
-                rect.height()
-                - reflection_height
+        reflection.addRoundedRect(
+            rect.adjusted(
+                1,
+                1,
+                -1,
+                -1,
             ),
+            10,
+            10,
         )
-
-        reflection_path = QPainterPath()
-
-        reflection_path.addRoundedRect(
-            reflection_rect,
-            radius,
-            radius,
-        )
-
-        painter.fillPath(
-            reflection_path,
-            QColor(
-                255,
-                255,
-                255,
-                38,
-            ),
-        )
-
-        # -----------------------------------------------------
-        # Línea interna muy sutil
-        # -----------------------------------------------------
 
         painter.setPen(
             QColor(
                 255,
                 255,
                 255,
-                75,
+                110,
+            )
+        )
+
+        painter.drawPath(
+            reflection
+        )
+
+        painter.setPen(
+            QColor(
+                255,
+                255,
+                255,
+                150,
             )
         )
 
         painter.drawLine(
-            10,
+            12,
             1,
-            self.width() - 10,
+            self.width() - 12,
             1,
         )
 
@@ -182,15 +135,6 @@ class GlassComboSurface(QWidget):
 
 
 class GlassComboBox(QWidget):
-    """
-    BurbujasGlass tipo Pergamino.
-
-    El campo permanece ocupando solamente 42 px
-    dentro del layout.
-
-    La superficie desplegada y la lista viven dentro
-    de la misma ventana principal.
-    """
 
     currentIndexChanged = Signal(int)
     currentTextChanged = Signal(str)
@@ -206,43 +150,32 @@ class GlassComboBox(QWidget):
     ):
         super().__init__(parent)
 
+        self.setFixedHeight(
+            self.CLOSED_HEIGHT
+        )
+
         self.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Fixed,
         )
 
-        self.setFixedHeight(
-            self.CLOSED_HEIGHT
-        )
-
-        self.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
-        )
-
-        self.setFocusPolicy(
-            Qt.FocusPolicy.StrongFocus
-        )
-
         self._items = []
-        self._current_index = -1
-        self._expanded = False
-        self._progress = 0.0
-        self._hover_progress = 0.0
 
-        # =====================================================
-        # SUPERFICIE DEL PERGAMINO
-        # =====================================================
+        self._current_index = -1
+
+        self._placeholder_text = "Seleccionar..."
+
+        self._expanded = False
+
+        self._progress = 0.0
+
+        self._hover_progress = 0.0
 
         self._surface = GlassComboSurface(
             self.parentWidget()
         )
 
         self._surface.hide()
-
-        # =====================================================
-        # LISTA
-        # =====================================================
 
         self._list = QListWidget(
             self.parentWidget()
@@ -260,17 +193,14 @@ class GlassComboBox(QWidget):
             Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
 
-        self._list.setSelectionMode(
-            QListWidget.SelectionMode.SingleSelection
-        )
+        self._list.setSpacing(0)
 
-        self._list.setFocusPolicy(
-            Qt.FocusPolicy.NoFocus
+        self._list.setUniformItemSizes(
+            True
         )
 
         self._list.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
+            Qt.WidgetAttribute.WA_TranslucentBackground
         )
 
         self._list.setStyleSheet(
@@ -313,10 +243,6 @@ class GlassComboBox(QWidget):
             self._on_item_clicked
         )
 
-        # =====================================================
-        # ANIMACIONES
-        # =====================================================
-
         self._animation = QPropertyAnimation(
             self,
             b"expandProgress",
@@ -345,24 +271,171 @@ class GlassComboBox(QWidget):
             QEasingCurve.Type.OutCubic
         )
 
-        # =====================================================
-        # CLICK FUERA
-        # =====================================================
+        QApplication.instance().installEventFilter(
+            self
+        )
 
-        app = QApplication.instance()
+    # =====================================================
+    # PLACEHOLDER
+    # =====================================================
 
-        if app is not None:
-            app.installEventFilter(
-                self
+    def setPlaceholderText(
+        self,
+        text,
+    ):
+        self._placeholder_text = str(
+            text
+        )
+
+        self.update()
+
+    def placeholderText(self):
+        return self._placeholder_text
+
+    # =====================================================
+    # ITEMS
+    # =====================================================
+
+    def addItem(
+        self,
+        text,
+    ):
+        text = str(text)
+
+        self._items.append(
+            text
+        )
+
+        self._rebuild_list()
+
+        self.update()
+
+    def addItems(
+        self,
+        items,
+    ):
+        for text in items:
+            self.addItem(
+                text
             )
 
-    # =========================================================
-    # PROPERTIES
-    # =========================================================
+    def clear(self):
+        self._items.clear()
 
-    def get_expand_progress(
+        self._current_index = -1
+
+        self._list.clear()
+
+        self.update()
+
+    def count(self):
+        return len(
+            self._items
+        )
+
+    def itemText(
         self,
+        index,
     ):
+        if (
+            0 <= index
+            < len(self._items)
+        ):
+            return self._items[
+                index
+            ]
+
+        return ""
+
+    # =====================================================
+    # CURRENT
+    # =====================================================
+
+    def currentIndex(self):
+        return self._current_index
+
+    def currentText(self):
+        if (
+            0 <= self._current_index
+            < len(self._items)
+        ):
+            return self._items[
+                self._current_index
+            ]
+
+        return self._placeholder_text
+
+    def setCurrentIndex(
+        self,
+        index,
+    ):
+        index = int(
+            index
+        )
+
+        if index < -1:
+            index = -1
+
+        if index >= len(
+            self._items
+        ):
+            index = -1
+
+        if index == self._current_index:
+            return
+
+        self._current_index = index
+
+        self._rebuild_list()
+
+        self.update()
+
+        self.currentIndexChanged.emit(
+            self._current_index
+        )
+
+        self.currentTextChanged.emit(
+            self.currentText()
+        )
+
+    # =====================================================
+    # LISTA VISIBLE
+    # =====================================================
+
+    def _rebuild_list(self):
+        self._list.clear()
+
+        for index, text in enumerate(
+            self._items
+        ):
+            if index == self._current_index:
+                continue
+
+            item = QListWidgetItem(
+                text
+            )
+
+            item.setData(
+                Qt.ItemDataRole.UserRole,
+                index,
+            )
+
+            item.setSizeHint(
+                QSize(
+                    self.width(),
+                    self.ROW_HEIGHT,
+                )
+            )
+
+            self._list.addItem(
+                item
+            )
+
+    # =====================================================
+    # EXPAND PROGRESS
+    # =====================================================
+
+    def get_expand_progress(self):
         return self._progress
 
     def set_expand_progress(
@@ -383,9 +456,11 @@ class GlassComboBox(QWidget):
         set_expand_progress,
     )
 
-    def get_hover_progress(
-        self,
-    ):
+    # =====================================================
+    # HOVER PROGRESS
+    # =====================================================
+
+    def get_hover_progress(self):
         return self._hover_progress
 
     def set_hover_progress(
@@ -404,184 +479,14 @@ class GlassComboBox(QWidget):
         set_hover_progress,
     )
 
-    # =========================================================
-    # COMBO API
-    # =========================================================
+    # =====================================================
+    # EXPAND / COLLAPSE
+    # =====================================================
 
-    def addItem(
-        self,
-        text,
-    ):
-        text = str(
-            text
-        )
-
-        self._items.append(
-            text
-        )
-
-        if self._current_index == -1:
-            self._current_index = 0
-
-        self._rebuild_list()
-
-        self.update()
-
-    def addItems(
-        self,
-        items,
-    ):
-        for item in items:
-            self.addItem(
-                item
-            )
-
-    def clear(self):
-        self._items.clear()
-
-        self._list.clear()
-
-        self._current_index = -1
-        self._expanded = False
-        self._progress = 0.0
-
-        self._surface.hide()
-        self._list.hide()
-
-        self.update()
-
-    def count(self):
-        return len(
-            self._items
-        )
-
-    def itemText(
-        self,
-        index,
-    ):
-        if 0 <= index < len(
-            self._items
-        ):
-            return self._items[index]
-
-        return ""
-
-    def currentIndex(self):
-        return self._current_index
-
-    def currentText(self):
-        return self.itemText(
-            self._current_index
-        )
-
-    def setCurrentIndex(
-        self,
-        index,
-    ):
-        if not self._items:
-            self._current_index = -1
-
-            self._rebuild_list()
-
-            self.update()
-
-            return
-
-        index = max(
-            0,
-            min(
-                int(index),
-                len(self._items) - 1,
-            ),
-        )
-
-        changed = (
-            index
-            != self._current_index
-        )
-
-        self._current_index = index
-
-        # -----------------------------------------------------
-        # IMPORTANTE:
-        #
-        # La opción seleccionada NO aparece dentro
-        # de la lista desplegable.
-        # -----------------------------------------------------
-
-        self._rebuild_list()
-
-        if changed:
-
-            self.currentIndexChanged.emit(
-                index
-            )
-
-            self.currentTextChanged.emit(
-                self.currentText()
-            )
-
-        self.update()
-
-    def showPopup(self):
+    def toggleExpanded(self):
         self.setExpanded(
-            True
+            not self._expanded
         )
-
-    def hidePopup(self):
-        self.setExpanded(
-            False
-        )
-
-    # =========================================================
-    # LISTA ELEGIBLE
-    # =========================================================
-
-    def _rebuild_list(
-        self,
-    ):
-        """
-        Reconstruye únicamente las opciones elegibles.
-
-        La selección actual funciona como encabezado
-        y nunca forma parte de esta lista.
-        """
-
-        self._list.clear()
-
-        for index, text in enumerate(
-            self._items
-        ):
-
-            if index == self._current_index:
-                continue
-
-            item = QListWidgetItem(
-                text
-            )
-
-            item.setData(
-                Qt.ItemDataRole.UserRole,
-                index,
-            )
-
-            item.setSizeHint(
-                QSize(
-                    0,
-                    self.ROW_HEIGHT,
-                )
-            )
-
-            self._list.addItem(
-                item
-            )
-
-    # =========================================================
-    # EXPANSION
-    # =========================================================
-
-    def isExpanded(self):
-        return self._expanded
 
     def setExpanded(
         self,
@@ -594,36 +499,35 @@ class GlassComboBox(QWidget):
         if expanded == self._expanded:
             return
 
-        self._expanded = expanded
-
         parent = self.parentWidget()
 
         if parent is None:
             return
 
-        # -----------------------------------------------------
-        # Transferimos las capas al mismo padre del combo.
-        # -----------------------------------------------------
-
         if self._surface.parentWidget() is not parent:
-
             self._surface.setParent(
                 parent
             )
 
         if self._list.parentWidget() is not parent:
-
             self._list.setParent(
                 parent
             )
 
-        # -----------------------------------------------------
-        # Antes de abrir, aseguramos que solamente existan
-        # opciones elegibles.
-        # -----------------------------------------------------
-
         if expanded:
             self._rebuild_list()
+
+        self._expanded = expanded
+
+        if expanded:
+            self._surface.show()
+            self._list.show()
+
+            self._position_layers()
+
+            self.raise_()
+            self._surface.raise_()
+            self._list.raise_()
 
         self._animation.stop()
 
@@ -632,66 +536,23 @@ class GlassComboBox(QWidget):
         )
 
         self._animation.setEndValue(
-            1.0
-            if expanded
-            else 0.0
+            1.0 if expanded else 0.0
         )
-
-        if expanded:
-
-            self._surface.show()
-
-            self._list.show()
-
-            self._position_layers()
-
-            # -------------------------------------------------
-            # Orden visual:
-            #
-            # combo
-            # superficie
-            # lista
-            # -------------------------------------------------
-
-            self.raise_()
-
-            self._surface.raise_()
-
-            self._list.raise_()
 
         self._animation.start()
 
-        self.update()
+        if not expanded:
+            self._position_layers()
 
-    def toggleExpanded(self):
-        self.setExpanded(
-            not self._expanded
-        )
+    # =====================================================
+    # POSICIONAMIENTO DE CAPAS
+    # =====================================================
 
-    # =========================================================
-    # LAYER POSITION
-    # =========================================================
-
-    def _position_layers(
-        self,
-    ):
+    def _position_layers(self):
         parent = self.parentWidget()
 
         if parent is None:
             return
-
-        if self._list.count() == 0:
-            self._surface.hide()
-            self._list.hide()
-            return
-
-        combo_x = self.x()
-        combo_y = self.y()
-
-        surface_x = combo_x
-        surface_y = combo_y
-
-        surface_width = self.width()
 
         full_height = (
             self._list.count()
@@ -705,7 +566,7 @@ class GlassComboBox(QWidget):
             + self.LIST_PADDING
         )
 
-        current_height = int(
+        current_height = (
             self.CLOSED_HEIGHT
             + (
                 expanded_height
@@ -714,62 +575,39 @@ class GlassComboBox(QWidget):
             * self._progress
         )
 
-        # -----------------------------------------------------
-        # La superficie empieza exactamente donde empieza
-        # el combo y crece hacia abajo.
-        # -----------------------------------------------------
+        x = self.x()
+        y = self.y()
 
         if self._progress <= 0.001:
-
             self._surface.hide()
             self._list.hide()
-
             return
 
         self._surface.setGeometry(
-            surface_x,
-            surface_y,
-            surface_width,
-            max(
-                self.CLOSED_HEIGHT,
-                current_height,
+            x,
+            y,
+            self.width(),
+            int(
+                current_height
             ),
         )
 
-        # -----------------------------------------------------
-        # Lista dentro de la superficie.
-        # -----------------------------------------------------
-
-        list_x = (
-            combo_x
-            + 8
-        )
-
         list_y = (
-            combo_y
+            y
             + self.CLOSED_HEIGHT
             + self.LIST_PADDING
         )
 
-        list_width = max(
-            1,
-            self.width()
-            - 16,
-        )
-
-        visible_height = int(
+        list_height = int(
             full_height
             * self._progress
         )
 
         self._list.setGeometry(
-            list_x,
+            x,
             list_y,
-            list_width,
-            max(
-                1,
-                visible_height,
-            ),
+            self.width(),
+            list_height,
         )
 
         self._surface.show()
@@ -778,22 +616,14 @@ class GlassComboBox(QWidget):
         self._surface.raise_()
         self._list.raise_()
 
-    # =========================================================
-    # ITEM
-    # =========================================================
+    # =====================================================
+    # ITEM CLICK
+    # =====================================================
 
     def _on_item_clicked(
         self,
         item,
     ):
-        # -----------------------------------------------------
-        # Recuperamos el índice REAL del elemento.
-        #
-        # No usamos row(), porque la lista ya no contiene
-        # la selección actual y por lo tanto sus posiciones
-        # visuales no coinciden necesariamente con los índices.
-        # -----------------------------------------------------
-
         index = item.data(
             Qt.ItemDataRole.UserRole
         )
@@ -817,110 +647,24 @@ class GlassComboBox(QWidget):
             False
         )
 
-    # =========================================================
-    # RESIZE
-    # =========================================================
+        self.setFocus()
 
-    def resizeEvent(
-        self,
-        event,
-    ):
-        super().resizeEvent(
-            event
-        )
-
-        self._position_layers()
-
-    # =========================================================
-    # CLICK FUERA
-    # =========================================================
-
-    def eventFilter(
-        self,
-        watched,
-        event,
-    ):
-        if (
-            self._expanded
-            and event.type()
-            == QEvent.Type.MouseButtonPress
-            and event.button()
-            == Qt.MouseButton.LeftButton
-        ):
-
-            widget = watched
-
-            inside = False
-
-            # -------------------------------------------------
-            # El propio combo forma parte del área activa.
-            # -------------------------------------------------
-
-            if widget is self:
-                inside = True
-
-            # -------------------------------------------------
-            # La lista y cualquiera de sus hijos también.
-            #
-            # Esto permite hacer click sobre las opciones
-            # sin que el click exterior cierre antes la lista.
-            # -------------------------------------------------
-
-            current = widget
-
-            while current is not None:
-
-                if current is self._list:
-                    inside = True
-                    break
-
-                if current is self:
-                    inside = True
-                    break
-
-                if current is self._surface:
-                    inside = True
-                    break
-
-                current = current.parentWidget()
-
-            # -------------------------------------------------
-            # Si el click ocurrió fuera de todo el combo,
-            # cerramos sin cambiar la selección.
-            # -------------------------------------------------
-
-            if not inside:
-
-                self.setExpanded(
-                    False
-                )
-
-        return super().eventFilter(
-            watched,
-            event,
-        )
-
-    # =========================================================
+    # =====================================================
     # MOUSE
-    # =========================================================
+    # =====================================================
 
     def mousePressEvent(
         self,
         event,
     ):
-        if event.button() == Qt.MouseButton.LeftButton:
-
+        if (
+            event.button()
+            == Qt.MouseButton.LeftButton
+        ):
             if (
                 event.position().y()
                 <= self.CLOSED_HEIGHT
             ):
-
-                # -------------------------------------------------
-                # El encabezado NO selecciona nada.
-                #
-                # Solo abre/cierra el pergamino.
-                # -------------------------------------------------
-
                 self.toggleExpanded()
 
                 event.accept()
@@ -931,9 +675,9 @@ class GlassComboBox(QWidget):
             event
         )
 
-    # =========================================================
-    # TECLADO
-    # =========================================================
+    # =====================================================
+    # KEYBOARD
+    # =====================================================
 
     def keyPressEvent(
         self,
@@ -942,24 +686,23 @@ class GlassComboBox(QWidget):
         if (
             event.key()
             == Qt.Key.Key_Escape
-            and self._expanded
         ):
+            if self._expanded:
+                self.setExpanded(
+                    False
+                )
 
-            self.setExpanded(
-                False
-            )
+                event.accept()
 
-            event.accept()
-
-            return
+                return
 
         super().keyPressEvent(
             event
         )
 
-    # =========================================================
+    # =====================================================
     # HOVER
-    # =========================================================
+    # =====================================================
 
     def enterEvent(
         self,
@@ -1001,61 +744,112 @@ class GlassComboBox(QWidget):
             event
         )
 
-    # =========================================================
+    # =====================================================
+    # CLICK FUERA
+    # =====================================================
+
+    def eventFilter(
+        self,
+        watched,
+        event,
+    ):
+        if not self._expanded:
+            return super().eventFilter(
+                watched,
+                event,
+            )
+
+        if (
+            event.type()
+            == QEvent.Type.MouseButtonPress
+        ):
+            if not isinstance(
+                watched,
+                QWidget,
+            ):
+                return super().eventFilter(
+                    watched,
+                    event,
+                )
+
+            inside = False
+
+            widget = watched
+
+            while widget is not None:
+
+                if widget is self._list:
+                    inside = True
+                    break
+
+                if widget is self:
+                    inside = True
+                    break
+
+                if widget is self._surface:
+                    inside = True
+                    break
+
+                widget = widget.parentWidget()
+
+            if not inside:
+                self.setExpanded(
+                    False
+                )
+
+        return super().eventFilter(
+            watched,
+            event,
+        )
+
+    # =====================================================
     # PAINT
-    # =========================================================
+    # =====================================================
 
     def paintEvent(
         self,
         event,
     ):
-        del event
-
         painter = QPainter(
             self
         )
 
         painter.setRenderHint(
-            QPainter.RenderHint.Antialiasing,
-            True,
+            QPainter.RenderHint.Antialiasing
         )
 
         rect = self.rect().adjusted(
-            1,
-            1,
+            0,
+            0,
             -1,
             -1,
         )
 
-        radius = 13
-        hover = self._hover_progress
-
-        path = QPainterPath()
-
-        path.addRoundedRect(
-            rect,
-            radius,
-            radius,
+        hover_alpha = int(
+            205
+            + (
+                250
+                - 205
+            )
+            * self._hover_progress
         )
 
-        # -----------------------------------------------------
-        # Campo cerrado
-        # -----------------------------------------------------
-
-        painter.fillPath(
-            path,
+        painter.setBrush(
             QColor(
                 255,
                 255,
                 255,
-                int(
-                    205
-                    + (
-                        25
-                        * hover
-                    )
-                ),
-            ),
+                hover_alpha,
+            )
+        )
+
+        border_alpha = int(
+            210
+            + (
+                235
+                - 210
+            )
+            * self._hover_progress
         )
 
         painter.setPen(
@@ -1063,67 +857,36 @@ class GlassComboBox(QWidget):
                 232,
                 226,
                 238,
-                int(
-                    210
-                    + (
-                        25
-                        * hover
-                    )
-                ),
+                border_alpha,
             )
+        )
+
+        path = QPainterPath()
+
+        path.addRoundedRect(
+            rect,
+            11,
+            11,
         )
 
         painter.drawPath(
             path
         )
 
-        # -----------------------------------------------------
-        # Reflexión
-        # -----------------------------------------------------
-
-        reflection_rect = rect.adjusted(
-            1,
-            1,
-            -1,
-            -int(
-                rect.height()
-                * 0.48
-            ),
-        )
-
-        reflection_path = QPainterPath()
-
-        reflection_path.addRoundedRect(
-            reflection_rect,
-            radius,
-            radius,
-        )
-
-        painter.fillPath(
-            reflection_path,
+        painter.setPen(
             QColor(
                 255,
                 255,
                 255,
-                30,
-            ),
+                150,
+            )
         )
 
-        # -----------------------------------------------------
-        # Texto
-        # -----------------------------------------------------
-
-        font = QFont(
-            "Segoe UI",
+        painter.drawLine(
             12,
-        )
-
-        font.setWeight(
-            QFont.Weight.Normal
-        )
-
-        painter.setFont(
-            font
+            1,
+            self.width() - 12,
+            1,
         )
 
         painter.setPen(
@@ -1131,79 +894,129 @@ class GlassComboBox(QWidget):
                 41,
                 37,
                 50,
-                255,
             )
         )
 
-        text_rect = rect.adjusted(
-            14,
-            0,
-            -42,
-            0,
+        font = QFont(
+            "Segoe UI",
+            12,
         )
+
+        painter.setFont(
+            font
+        )
+
+        text = self.currentText()
 
         painter.drawText(
-            text_rect,
+            13,
+            0,
+            self.width() - 45,
+            self.height(),
             Qt.AlignmentFlag.AlignVCenter
             | Qt.AlignmentFlag.AlignLeft,
-            self.currentText()
-            if self.currentText()
-            else "Seleccionar...",
+            text,
         )
-
-        # -----------------------------------------------------
-        # Flecha
-        # -----------------------------------------------------
-
-        arrow_x = (
-            self.width()
-            - 24
-        )
-
-        arrow_y = 21
 
         painter.save()
 
+        center_x = (
+            self.width()
+            - 20
+        )
+
+        center_y = (
+            self.height()
+            // 2
+        )
+
         painter.translate(
-            arrow_x,
-            arrow_y,
+            center_x,
+            center_y,
         )
 
-        if self._progress > 0.5:
-            painter.rotate(
-                180
-            )
-
-        painter.setPen(
-            QColor(
-                111,
-                104,
-                121,
-                230,
-            )
+        angle = (
+            180
+            * self._progress
         )
 
-        arrow_path = QPainterPath()
+        painter.rotate(
+            angle
+        )
 
-        arrow_path.moveTo(
+        arrow = QPainterPath()
+
+        arrow.moveTo(
             -5,
             -2,
         )
 
-        arrow_path.lineTo(
+        arrow.lineTo(
             0,
             3,
         )
 
-        arrow_path.lineTo(
+        arrow.lineTo(
             5,
             -2,
         )
 
+        painter.setPen(
+            QColor(
+                99,
+                63,
+                160,
+            )
+        )
+
+        painter.setBrush(
+            Qt.BrushStyle.NoBrush
+        )
+
         painter.drawPath(
-            arrow_path
+            arrow
         )
 
         painter.restore()
 
         painter.end()
+
+    # =====================================================
+    # RESIZE
+    # =====================================================
+
+    def resizeEvent(
+        self,
+        event,
+    ):
+        super().resizeEvent(
+            event
+        )
+
+        if self._expanded:
+            self._rebuild_list()
+            self._position_layers()
+
+    # =====================================================
+    # FOCUS
+    # =====================================================
+
+    def focusInEvent(
+        self,
+        event,
+    ):
+        self.update()
+
+        super().focusInEvent(
+            event
+        )
+
+    def focusOutEvent(
+        self,
+        event,
+    ):
+        self.update()
+
+        super().focusOutEvent(
+            event
+        )
