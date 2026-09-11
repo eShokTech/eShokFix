@@ -261,19 +261,62 @@ La iconografía no debe competir con la tipografía.
 
 ---
 
-# 11. Animación por personalidad
+# 11. Animación UIGlass v1
 
-La animación debe comunicar estado o interacción.
+La animación debe sentirse **viva pero contenida**. Su función es comunicar interacción, estado o profundidad, nunca competir con el contenido.
 
-Excepciones ya aprobadas:
+### Regla maestra
 
-- Settings: rotación.
-- Notifications: respiración.
-- Emme: waveform/estado.
+**La animación debe comunicar estado o interacción. Si no aporta información visual, no debe existir.**
 
-Los demás iconos no deben recibir animaciones independientes agresivas.
+### Física base aprobada
 
-La mayoría de los controles deben expresar la interacción mediante la superficie Glass, no mediante el icono saltando o girando.
+- Hover: **150–180 ms**, preferentemente `OutCubic`.
+- Press: **110–120 ms**, preferentemente `OutCubic`.
+- Glow/iluminación de click: aproximadamente **230–240 ms**, `OutCubic`.
+- Cambios de estado/selección: aproximadamente **180 ms**, `OutCubic`.
+- Hover puede incluir un lift físico mínimo.
+- Press puede incluir un sink o microcompresión.
+- La iluminación puede seguir al puntero cuando el componente lo justifique.
+- El click debe sentirse mediante iluminación y microcompresión, no mediante desplazamientos exagerados.
+
+No se deben normalizar todos los componentes a un único tiempo exacto. Los rangos anteriores forman una familia coherente y permiten pequeñas diferencias según la función del control.
+
+### Animaciones especiales aprobadas
+
+Estas animaciones son excepciones deliberadas y quedan congeladas como parte del lenguaje UIGlass:
+
+- **GlassList:** reflexión de selección de una sola pasada, **720 ms `InOutCubic`**. Es un feedback especial de selección, no un timing global.
+- **GlassNotificationButton:** respiración continua de **1250 ms `InOutSine`**, únicamente mientras existen notificaciones sin leer.
+- **GlassToast:** pulso continuo de **520 ms `InOutSine`** únicamente mientras el toast permanece visible.
+- **SettingsButton:** rotación semántica del engrane. Hover de **260 ms `OutCubic`**, rotación aproximada de **+42°**; click con rotación adicional de **+360° en 560 ms `OutCubic`**. La rotación es una excepción porque comunica directamente la función de configuración.
+
+### Contención
+
+La personalidad de las animaciones de eShokFix es **CONTENCIÓN**:
+
+- nada debe sentirse nervioso
+- nada debe saltar sin motivo
+- nada debe girar únicamente para llamar la atención
+- los iconos no deben recibir animaciones independientes agresivas salvo las excepciones aprobadas
+- la mayoría de los controles deben expresar la interacción mediante la superficie Glass, la luz y la física mínima
+
+### Elementos que no requieren animación
+
+No agregar animaciones por defecto a:
+
+- Breadcrumbs
+- Section headers
+- etiquetas estáticas
+- texto estático
+- Cards puramente informativas
+- elementos cuya función no cambia visualmente con la interacción
+
+### Estado de la auditoría
+
+La auditoría de animaciones de UIGlass v1 concluye que **el sistema actual es coherente y no requiere una reescritura general**.
+
+Los componentes ya aprobados deben conservar sus animaciones actuales. Las reglas de esta sección sirven como estándar para nuevos componentes y como criterio de auditoría, no como motivo para rediseñar controles congelados.
 
 ---
 
@@ -287,6 +330,7 @@ Antes de aprobar un nuevo componente UIGlass comprobar:
 - ¿La profundidad es contenida?
 - ¿El hover sigue la física existente?
 - ¿La animación tiene propósito?
+- ¿La animación cae dentro de la familia temporal aprobada o tiene una justificación clara como excepción?
 - ¿La escala coincide con los componentes aprobados?
 - ¿La iconografía parece propia de eShokFix?
 - ¿Evita sombras y glows excesivos?
