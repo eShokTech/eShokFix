@@ -286,10 +286,10 @@ No se deben normalizar todos los componentes a un único tiempo exacto. Los rang
 
 Estas animaciones son excepciones deliberadas y quedan congeladas como parte del lenguaje UIGlass:
 
-- **GlassList:** reflexión de selección de una sola pasada, **720 ms `InOutCubic`**. Es un feedback especial de selección, no un timing global.
+- **GlassList:** reflexión de selección de una sola pasada, **720 ms `InOutCubic`**.
 - **GlassNotificationButton:** respiración continua de **1250 ms `InOutSine`**, únicamente mientras existen notificaciones sin leer.
 - **GlassToast:** pulso continuo de **520 ms `InOutSine`** únicamente mientras el toast permanece visible.
-- **SettingsButton:** rotación semántica del engrane. Hover de **260 ms `OutCubic`**, rotación aproximada de **+42°**; click con rotación adicional de **+360° en 560 ms `OutCubic`**. La rotación es una excepción porque comunica directamente la función de configuración.
+- **SettingsButton:** hover de **260 ms `OutCubic`**, rotación aproximada de **+42°**; click con rotación adicional de **+360° en 560 ms `OutCubic`**.
 
 ### Contención
 
@@ -303,150 +303,83 @@ La personalidad de las animaciones de eShokFix es **CONTENCIÓN**:
 
 ### Elementos que no requieren animación
 
-No agregar animaciones por defecto a:
-
-- Breadcrumbs
-- Section headers
-- etiquetas estáticas
-- texto estático
-- Cards puramente informativas
-- elementos cuya función no cambia visualmente con la interacción
+No agregar animaciones por defecto a Breadcrumbs, Section headers, etiquetas estáticas, texto estático, Cards puramente informativas o elementos cuya función no cambia visualmente con la interacción.
 
 ### Estado de la auditoría
 
-La auditoría de animaciones de UIGlass v1 concluye que **el sistema actual es coherente y no requiere una reescritura general**.
-
-Los componentes ya aprobados deben conservar sus animaciones actuales. Las reglas de esta sección sirven como estándar para nuevos componentes y como criterio de auditoría, no como motivo para rediseñar controles congelados.
+El sistema actual de animaciones es coherente y no requiere una reescritura general. Los componentes aprobados deben conservar sus animaciones actuales.
 
 ---
 
 # 12. Escala Adaptativa UIGlass v1
 
-Esta regla define cómo debe comportarse visualmente eShokFix cuando cambia la resolución disponible del monitor.
+Estas reglas se aplican **únicamente a la adaptación automática cuando cambia la resolución o el espacio disponible del monitor**. eShokFix continúa siendo una aplicación de pantalla completa permanente.
 
-## 12.1 Pantalla completa permanente
+**Regla maestra:** la resolución cambia el espacio y la distribución. No cambia la identidad de eShokFix.
 
-- eShokFix permanece en formato de pantalla completa.
-- No existe un modo ventana/compacto manual para resolver diferencias de resolución.
-- No se requiere configuración manual de escala por parte del usuario.
-- Cuando Windows cambia la resolución disponible, la interfaz debe adaptarse automáticamente.
+## 12.1 Escala física estable
 
-**Principio:** cambia la distribución, no cambia la identidad visual.
-
-## 12.2 Escala física estable
-
-Los controles principales conservan una escala física razonable independientemente de la resolución:
+Los controles mantienen una escala física razonable en todas las resoluciones:
 
 - botones principales: aproximadamente 40–42 px de altura
 - inputs: aproximadamente 42 px
+- navegación: aproximadamente 38–42 px de altura
+- Session / Notifications / Settings: 40 × 40 px
 - iconos principales: aproximadamente 18–22 px de área útil
 - status pills: aproximadamente 30 px de altura
-- radios, bordes y proporciones mantienen coherencia
-- los tiempos de animación no escalan con la resolución
+- bordes: aproximadamente 1 px
+- radios y proporciones coherentes
+- tiempos de animación independientes de la resolución
 
-Una resolución mayor no debe convertir controles normales en controles gigantes.
+Una resolución mayor no debe convertir los controles normales en controles gigantes.
 
-## 12.3 Elementos adaptativos
+Lo que sí puede crecer es el ancho de cards, formularios, áreas de trabajo, columnas, zonas de contenido y separación entre grupos.
 
-La interfaz puede adaptar automáticamente:
+## 12.2 Espaciado adaptativo
 
-- márgenes exteriores
-- separación entre grupos
-- gaps entre controles
-- ancho de zonas
-- distribución de columnas
-- espacio libre
-- ancho de cards
-- ancho de tablas
-- distribución de formularios
-- densidad de información cuando el espacio sea limitado
+El espacio disponible es el principal mecanismo responsive.
 
-## 12.4 Prioridad de adaptación
-
-Cuando disminuye el espacio disponible, se reduce primero:
+Cuando hay poco espacio se reducen primero:
 
 1. espacio vacío
 2. separaciones grandes
 3. anchos flexibles
-4. columnas secundarias
-5. información secundaria
+4. separación entre grupos
+5. información secundaria cuando sea estrictamente necesario
 
-Nunca se debe sacrificar primero:
+Cuando hay más espacio se aumenta la respiración visual y el área útil de contenido, sin inflar controles básicos.
 
-- legibilidad
-- navegación
-- acciones principales
-- estados
-- identificación del expediente
-- información financiera importante
+Nunca se reduce primero la legibilidad, las acciones principales, los estados, la navegación ni la información financiera crítica.
 
-## 12.5 Resoluciones de referencia
+## 12.3 Distribución horizontal
 
-### 1366 × 768
+La jerarquía superior oficial es:
 
-Referencia de espacio compacto.
+`LOGO | Inicio | Clientes | Servicios | Caja | Emme/Search | espacio flexible | Notificaciones | Settings | Sesión`
 
-Debe conservar la navegación y las acciones principales, reduciendo principalmente gaps, márgenes, anchos flexibles y espacio secundario.
+El espacio flexible absorbe las diferencias entre resoluciones.
 
-### 1920 × 1080
+La navegación no debe deformarse, envolverse en otra fila, convertirse en una barra continua ni ocultar arbitrariamente acciones principales.
 
-**Referencia principal de composición.**
-
-Representa la distribución estándar del sistema.
-
-### 2560 × 1440
-
-Referencia de espacio amplio.
-
-El espacio adicional debe convertirse principalmente en respiración, contenido y columnas más cómodas, no en controles exageradamente grandes.
-
-### 3840 × 2160
-
-Referencia ultraespaciosa.
-
-Debe aprovechar el espacio mediante composición y contenido, manteniendo la escala física del UIGlass.
-
-## 12.6 Navegación adaptable
-
-La jerarquía superior debe conservarse:
-
-`Logo → Inicio → Clientes → Servicios → Caja → Emme/Search → espacio flexible → Notificaciones → Settings → Sesión`
-
-La resolución puede modificar márgenes, gaps y ancho disponible de SearchControl, pero no debe:
-
-- deformar los botones
-- convertir las islas en una barra continua
-- mandar los controles a otra fila
-- ocultar arbitrariamente acciones principales
-- romper el orden visual
+**Zona izquierda:** marca y navegación.  
+**Zona central:** Emme/Search.  
+**Zona derecha:** notificaciones, configuración y sesión.
 
 Las islas Glass permanecen visualmente independientes.
 
-## 12.7 Cards, paneles y formularios
+## 12.4 Contenido interno
 
-Cards y paneles deben trabajar con un esquema de **mínimo → flexible → máximo**.
+Cards, paneles, formularios, tablas, listas, Expediente, Evidencia, Caja y futuros reportes utilizan la lógica:
 
-No deben crecer indefinidamente ni quedar comprimidos de forma incómoda.
+**mínimo → flexible → máximo**
 
-Los formularios deben priorizar, en este orden:
+Las cards pueden crecer sin alterar su jerarquía interna.
 
-1. lectura
-2. alineación
-3. jerarquía
-4. acciones
+Cuando varias columnas dejan de ser cómodas, la composición puede pasar de 3 → 2 → 1 columnas, preservando legibilidad y jerarquía.
 
-Cuando falte espacio, pueden pasar de varias columnas a una distribución más compacta, pero sin reducir la legibilidad a niveles incómodos.
+### Expediente
 
-## 12.8 Tablas y Expediente
-
-Las tablas deben proteger siempre:
-
-- legibilidad
-- encabezados
-- estados
-- información crítica
-
-El Expediente tiene prioridad alta por concentración de información. Deben protegerse especialmente:
+Por su concentración de información, tiene prioridad alta. Deben protegerse especialmente:
 
 - Cliente
 - Equipo
@@ -458,52 +391,91 @@ El Expediente tiene prioridad alta por concentración de información. Deben pro
 - Evidencia
 - Garantía
 
-Cuando falte espacio, se reduce primero el aire antes que la información crítica.
+Cuando falta espacio se reduce primero el aire antes que la información crítica.
 
-## 12.9 Tipografía e iconografía
+### Tablas
 
-La tipografía no escala libremente con la resolución. Mantiene su jerarquía y legibilidad.
+Deben proteger siempre legibilidad, encabezados, estados e información crítica.
+
+## 12.5 Límites mínimos y máximos
+
+Todo componente flexible debe entenderse conceptualmente como:
+
+**MIN ← PREFERRED → MAX**
+
+Flexible no significa infinito.
+
+Ejemplo aprobado:
+
+- `SearchControl`: mínimo aproximado **300 px**
+- preferencia visual aproximada: **400 px**
+- máximo aproximado: **520 px**
+
+Los límites existen para evitar tanto el amontonamiento como el desperdicio excesivo de espacio.
+
+## 12.6 Tipografía e iconografía
+
+La tipografía mantiene su jerarquía y legibilidad. No escala libremente con la resolución.
 
 Los iconos mantienen prácticamente el mismo tamaño físico y no crecen proporcionalmente con la resolución.
 
 Esto aplica especialmente a Settings, Notifications, Session, Home y Emme.
 
-## 12.10 Animaciones
+La resolución modifica principalmente el espacio alrededor de estos elementos, no su identidad.
 
-El cambio de resolución no modifica los tiempos de animación establecidos en la sección 11.
+## 12.7 Animaciones
+
+El cambio de resolución no modifica los tiempos establecidos en la sección 11.
 
 La interfaz puede cambiar de tamaño y distribución, pero la física temporal del UIGlass permanece estable.
 
-## 12.11 Márgenes y límites
+## 12.8 Resoluciones de referencia
 
-Los márgenes exteriores deben ser adaptativos y conservar una composición equilibrada.
+### 1366 × 768
 
-Los elementos flexibles deben tener, cuando corresponda:
+Referencia de espacio compacto. Debe conservar navegación y acciones principales reduciendo principalmente gaps, márgenes, anchos flexibles y espacio secundario.
 
-- mínimo
-- preferido
-- máximo
+### 1600 × 900
 
-La interfaz debe conocer hasta dónde puede comprimirse y hasta dónde puede crecer sin destruir la composición.
+Referencia intermedia. Debe funcionar como transición natural entre el escenario compacto y la referencia principal, sin saltos visuales.
 
-## 12.12 Cambio de resolución en caliente
+### 1920 × 1080
 
-Si Windows cambia de resolución mientras eShokFix está ejecutándose, la interfaz debe recomponerse automáticamente sin requerir:
+**Referencia principal de composición.** Representa la distribución estándar del sistema.
 
-- reinicio
-- cierre de sesión
-- cambio de configuración
-- activación manual de un modo responsive
+### 2560 × 1440
 
-## 12.13 Regla maestra de Escala Adaptativa
+Referencia de espacio amplio. El espacio adicional se convierte principalmente en respiración, contenido y columnas más cómodas, no en controles exageradamente grandes.
+
+### 3840 × 2160
+
+Referencia ultraespaciosa. Debe aprovechar el espacio mediante composición y contenido, manteniendo la escala física del UIGlass.
+
+## 12.9 Cambio de resolución en caliente
+
+Si Windows cambia de resolución mientras eShokFix está ejecutándose, la interfaz debe recomponerse automáticamente sin requerir reinicio, cierre de sesión, configuración manual ni activación de un modo responsive.
+
+## 12.10 Prueba multiresolución obligatoria
+
+La validación de Stage 18 debe comprobar como mínimo:
+
+1. **1366 × 768**
+2. **1600 × 900**
+3. **1920 × 1080**
+4. **2560 × 1440**
+5. **3840 × 2160**
+
+También debe probarse el cambio dinámico sin reiniciar:
+
+`1920 × 1080 → 1366 × 768 → 2560 × 1440 → 1920 × 1080`
+
+La interfaz debe conservar identidad visual, jerarquía, navegación, legibilidad, proporciones físicas, separación de islas y comportamiento de controles.
+
+### Regla final de Stage 18
 
 **El responsive de UIGlass adapta espacio y distribución, no rediseña los componentes.**
 
-Los componentes congelados permanecen iguales. Lo que cambia es cómo se acomodan entre ellos.
-
-UIGlass debe verse como el mismo programa en 1366×768, 1920×1080, 2560×1440 y 3840×2160. Debe cambiar la respiración de la interfaz, no su personalidad visual.
-
-> **Nota de evolución:** esta sección corresponde al estado inicial de Stage 18. Se ampliará y precisará progresivamente durante 18.1, 18.2, 18.3, 18.4 y 18.5, sin borrar las reglas ya aprobadas.
+El mismo UIGlass debe sentirse como el mismo producto en todas las resoluciones, no como cuatro versiones diferentes de la aplicación.
 
 ---
 
