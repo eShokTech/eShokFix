@@ -320,7 +320,194 @@ Los componentes ya aprobados deben conservar sus animaciones actuales. Las regla
 
 ---
 
-# 12. Auditoría obligatoria para nuevos componentes
+# 12. Escala Adaptativa UIGlass v1
+
+Esta regla define cómo debe comportarse visualmente eShokFix cuando cambia la resolución disponible del monitor.
+
+## 12.1 Pantalla completa permanente
+
+- eShokFix permanece en formato de pantalla completa.
+- No existe un modo ventana/compacto manual para resolver diferencias de resolución.
+- No se requiere configuración manual de escala por parte del usuario.
+- Cuando Windows cambia la resolución disponible, la interfaz debe adaptarse automáticamente.
+
+**Principio:** cambia la distribución, no cambia la identidad visual.
+
+## 12.2 Escala física estable
+
+Los controles principales conservan una escala física razonable independientemente de la resolución:
+
+- botones principales: aproximadamente 40–42 px de altura
+- inputs: aproximadamente 42 px
+- iconos principales: aproximadamente 18–22 px de área útil
+- status pills: aproximadamente 30 px de altura
+- radios, bordes y proporciones mantienen coherencia
+- los tiempos de animación no escalan con la resolución
+
+Una resolución mayor no debe convertir controles normales en controles gigantes.
+
+## 12.3 Elementos adaptativos
+
+La interfaz puede adaptar automáticamente:
+
+- márgenes exteriores
+- separación entre grupos
+- gaps entre controles
+- ancho de zonas
+- distribución de columnas
+- espacio libre
+- ancho de cards
+- ancho de tablas
+- distribución de formularios
+- densidad de información cuando el espacio sea limitado
+
+## 12.4 Prioridad de adaptación
+
+Cuando disminuye el espacio disponible, se reduce primero:
+
+1. espacio vacío
+2. separaciones grandes
+3. anchos flexibles
+4. columnas secundarias
+5. información secundaria
+
+Nunca se debe sacrificar primero:
+
+- legibilidad
+- navegación
+- acciones principales
+- estados
+- identificación del expediente
+- información financiera importante
+
+## 12.5 Resoluciones de referencia
+
+### 1366 × 768
+
+Referencia de espacio compacto.
+
+Debe conservar la navegación y las acciones principales, reduciendo principalmente gaps, márgenes, anchos flexibles y espacio secundario.
+
+### 1920 × 1080
+
+**Referencia principal de composición.**
+
+Representa la distribución estándar del sistema.
+
+### 2560 × 1440
+
+Referencia de espacio amplio.
+
+El espacio adicional debe convertirse principalmente en respiración, contenido y columnas más cómodas, no en controles exageradamente grandes.
+
+### 3840 × 2160
+
+Referencia ultraespaciosa.
+
+Debe aprovechar el espacio mediante composición y contenido, manteniendo la escala física del UIGlass.
+
+## 12.6 Navegación adaptable
+
+La jerarquía superior debe conservarse:
+
+`Logo → Inicio → Clientes → Servicios → Caja → Emme/Search → espacio flexible → Notificaciones → Settings → Sesión`
+
+La resolución puede modificar márgenes, gaps y ancho disponible de SearchControl, pero no debe:
+
+- deformar los botones
+- convertir las islas en una barra continua
+- mandar los controles a otra fila
+- ocultar arbitrariamente acciones principales
+- romper el orden visual
+
+Las islas Glass permanecen visualmente independientes.
+
+## 12.7 Cards, paneles y formularios
+
+Cards y paneles deben trabajar con un esquema de **mínimo → flexible → máximo**.
+
+No deben crecer indefinidamente ni quedar comprimidos de forma incómoda.
+
+Los formularios deben priorizar, en este orden:
+
+1. lectura
+2. alineación
+3. jerarquía
+4. acciones
+
+Cuando falte espacio, pueden pasar de varias columnas a una distribución más compacta, pero sin reducir la legibilidad a niveles incómodos.
+
+## 12.8 Tablas y Expediente
+
+Las tablas deben proteger siempre:
+
+- legibilidad
+- encabezados
+- estados
+- información crítica
+
+El Expediente tiene prioridad alta por concentración de información. Deben protegerse especialmente:
+
+- Cliente
+- Equipo
+- Folio
+- Técnico
+- Estado
+- Finanzas
+- Diagnóstico
+- Evidencia
+- Garantía
+
+Cuando falte espacio, se reduce primero el aire antes que la información crítica.
+
+## 12.9 Tipografía e iconografía
+
+La tipografía no escala libremente con la resolución. Mantiene su jerarquía y legibilidad.
+
+Los iconos mantienen prácticamente el mismo tamaño físico y no crecen proporcionalmente con la resolución.
+
+Esto aplica especialmente a Settings, Notifications, Session, Home y Emme.
+
+## 12.10 Animaciones
+
+El cambio de resolución no modifica los tiempos de animación establecidos en la sección 11.
+
+La interfaz puede cambiar de tamaño y distribución, pero la física temporal del UIGlass permanece estable.
+
+## 12.11 Márgenes y límites
+
+Los márgenes exteriores deben ser adaptativos y conservar una composición equilibrada.
+
+Los elementos flexibles deben tener, cuando corresponda:
+
+- mínimo
+- preferido
+- máximo
+
+La interfaz debe conocer hasta dónde puede comprimirse y hasta dónde puede crecer sin destruir la composición.
+
+## 12.12 Cambio de resolución en caliente
+
+Si Windows cambia de resolución mientras eShokFix está ejecutándose, la interfaz debe recomponerse automáticamente sin requerir:
+
+- reinicio
+- cierre de sesión
+- cambio de configuración
+- activación manual de un modo responsive
+
+## 12.13 Regla maestra de Escala Adaptativa
+
+**El responsive de UIGlass adapta espacio y distribución, no rediseña los componentes.**
+
+Los componentes congelados permanecen iguales. Lo que cambia es cómo se acomodan entre ellos.
+
+UIGlass debe verse como el mismo programa en 1366×768, 1920×1080, 2560×1440 y 3840×2160. Debe cambiar la respiración de la interfaz, no su personalidad visual.
+
+> **Nota de evolución:** esta sección corresponde al estado inicial de Stage 18. Se ampliará y precisará progresivamente durante 18.1, 18.2, 18.3, 18.4 y 18.5, sin borrar las reglas ya aprobadas.
+
+---
+
+# 13. Auditoría obligatoria para nuevos componentes
 
 Antes de aprobar un nuevo componente UIGlass comprobar:
 
@@ -335,12 +522,14 @@ Antes de aprobar un nuevo componente UIGlass comprobar:
 - ¿La iconografía parece propia de eShokFix?
 - ¿Evita sombras y glows excesivos?
 - ¿Fue comparado contra `glass_button.py` y `glass_nav_item.py`?
+- ¿La adaptación de resolución cambia distribución y espacio, pero no la identidad del componente?
+- ¿Respeta mínimos y máximos cuando el componente es flexible?
 
 Si alguna respuesta es no, el componente no está listo para congelarse.
 
 ---
 
-# 13. Estado de congelación de UIGlass v1
+# 14. Estado de congelación de UIGlass v1
 
 Componentes visuales ya aprobados/congelados deben considerarse referencias, no oportunidades para rediseño accidental.
 
@@ -354,7 +543,7 @@ No modificar componentes aprobados solamente por preferencia estética momentán
 
 ---
 
-# 14. Principio final
+# 15. Principio final
 
 **eShokFix no debe parecer una colección de controles bonitos. Debe parecer un solo sistema visual.**
 
