@@ -1,0 +1,693 @@
+import math
+import random
+import sys
+
+from PySide6.QtCore import (
+    QEasingCurve,
+    QPointF,
+    Property,
+    QPropertyAnimation,
+    QTimer,
+    Qt,
+)
+from PySide6.QtGui import (
+    QColor,
+    QPainter,
+    QPixmap,
+    QRadialGradient,
+)
+from PySide6.QtWidgets import QApplication, QWidget
+
+
+class GlassStartup(QWidget):
+    """
+    eShokFix UIGlass Startup V0.2.
+
+    El logo PNG real es el protagonista.
+
+    La ventana es transparente y solamente ocupa
+    el espacio necesario alrededor del logo.
+
+    El logo permanece completamente estable.
+    Las pequeñas luces funcionan como luciérnagas
+    alrededor del logo.
+    """
+
+    def __init__(self):
+        super().__init__()
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_DeleteOnClose,
+            True,
+        )
+
+        self._logo = QPixmap(
+            "app/assets/eShokFixLogo.png"
+        )
+
+        # -----------------------------------------------------
+        # Tamaño de la ventana
+        # -----------------------------------------------------
+
+        self._logo_size = 380
+        self._padding = 90
+
+        window_size = (
+            self._logo_size
+            + self._padding * 2
+        )
+
+        self.setFixedSize(
+            window_size,
+            window_size,
+        )
+
+        # -----------------------------------------------------
+        # Animación
+        # -----------------------------------------------------
+
+        self._opacity = 0.0
+
+        # El logo NO se reescala.
+        self._scale = 1.0
+
+        self._glow = 0.0
+        self._firefly_strength = 0.0
+
+        self._fade_animation = None
+        self._glow_animation = None
+        self._firefly_animation = None
+        self._exit_animation = None
+
+        # -----------------------------------------------------
+        # Luciérnagas
+        # -----------------------------------------------------
+
+        random.seed(42)
+
+        self._fireflies = []
+
+        for index in range(12):
+            self._fireflies.append(
+                {
+                    "angle": random.uniform(
+                        0.0,
+                        math.tau,
+                    ),
+                    "radius": random.uniform(
+                        135.0,
+                        235.0,
+                    ),
+                    "speed": random.uniform(
+                        0.35,
+                        0.75,
+                    ),
+                    "phase": random.uniform(
+                        0.0,
+                        math.tau,
+                    ),
+                    "size": random.uniform(
+                        2.0,
+                        4.0,
+                    ),
+                    "alpha": random.uniform(
+                        0.55,
+                        1.0,
+                    ),
+                }
+            )
+
+        self._firefly_time = 0.0
+
+        self._timer = QTimer(self)
+
+        self._timer.setInterval(16)
+
+        self._timer.timeout.connect(
+            self._animate_fireflies
+        )
+
+        # -----------------------------------------------------
+        # Posición
+        # -----------------------------------------------------
+
+        self._center_window()
+
+    # ---------------------------------------------------------
+    # Properties
+    # ---------------------------------------------------------
+
+    def get_opacity(self):
+        return self._opacity
+
+    def set_opacity(self, value):
+        self._opacity = float(value)
+        self.update()
+
+    opacity = Property(
+        float,
+        get_opacity,
+        set_opacity,
+    )
+
+    def get_scale(self):
+        return self._scale
+
+    def set_scale(self, value):
+        # El logo permanece estable.
+        self._scale = 1.0
+        self.update()
+
+    scale = Property(
+        float,
+        get_scale,
+        set_scale,
+    )
+
+    def get_glow(self):
+        return self._glow
+
+    def set_glow(self, value):
+        self._glow = float(value)
+        self.update()
+
+    glow = Property(
+        float,
+        get_glow,
+        set_glow,
+    )
+
+    def get_firefly_strength(self):
+        return self._firefly_strength
+
+    def set_firefly_strength(self, value):
+        self._firefly_strength = float(value)
+        self.update()
+
+    firefly_strength = Property(
+        float,
+        get_firefly_strength,
+        set_firefly_strength,
+    )
+
+    # ---------------------------------------------------------
+    # Position
+    # ---------------------------------------------------------
+
+    def _center_window(self):
+        screen = QApplication.primaryScreen()
+
+        if screen is None:
+            return
+
+        geometry = screen.availableGeometry()
+
+        x = (
+            geometry.x()
+            + (
+                geometry.width()
+                - self.width()
+            ) // 2
+        )
+
+        y = (
+            geometry.y()
+            + (
+                geometry.height()
+                - self.height()
+            ) // 2
+        )
+
+        self.move(x, y)
+
+    # ---------------------------------------------------------
+    # Start
+    # ---------------------------------------------------------
+
+    def start(self):
+        self._center_window()
+
+        self._timer.start()
+
+        # -----------------------------------------------------
+        # Opacidad
+        # -----------------------------------------------------
+
+        self._fade_animation = QPropertyAnimation(
+            self,
+            b"opacity",
+            self,
+        )
+
+        self._fade_animation.setDuration(
+            850
+        )
+
+        self._fade_animation.setStartValue(
+            0.0
+        )
+
+        self._fade_animation.setEndValue(
+            1.0
+        )
+
+        self._fade_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        # -----------------------------------------------------
+        # Halo
+        # -----------------------------------------------------
+
+        self._glow_animation = QPropertyAnimation(
+            self,
+            b"glow",
+            self,
+        )
+
+        self._glow_animation.setDuration(
+            900
+        )
+
+        self._glow_animation.setStartValue(
+            0.0
+        )
+
+        self._glow_animation.setEndValue(
+            1.0
+        )
+
+        self._glow_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        # -----------------------------------------------------
+        # Luciérnagas
+        # -----------------------------------------------------
+
+        self._firefly_animation = QPropertyAnimation(
+            self,
+            b"firefly_strength",
+            self,
+        )
+
+        self._firefly_animation.setDuration(
+            900
+        )
+
+        self._firefly_animation.setStartValue(
+            0.0
+        )
+
+        self._firefly_animation.setEndValue(
+            1.0
+        )
+
+        self._firefly_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        self._fade_animation.start()
+        self._glow_animation.start()
+        self._firefly_animation.start()
+
+        QTimer.singleShot(
+            2300,
+            self._start_exit,
+        )
+
+    # ---------------------------------------------------------
+    # Exit
+    # ---------------------------------------------------------
+
+    def _start_exit(self):
+        fade_out = QPropertyAnimation(
+            self,
+            b"opacity",
+            self,
+        )
+
+        fade_out.setDuration(
+            500
+        )
+
+        fade_out.setStartValue(
+            self._opacity
+        )
+
+        fade_out.setEndValue(
+            0.0
+        )
+
+        fade_out.setEasingCurve(
+            QEasingCurve.Type.InCubic
+        )
+
+        fade_out.finished.connect(
+            self.close
+        )
+
+        self._exit_animation = fade_out
+
+        fade_out.start()
+
+    # ---------------------------------------------------------
+    # Fireflies
+    # ---------------------------------------------------------
+
+    def _animate_fireflies(self):
+        self._firefly_time += 0.016
+
+        self.update()
+
+    # ---------------------------------------------------------
+    # Paint
+    # ---------------------------------------------------------
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+
+        if not painter.isActive():
+            return
+
+        painter.setRenderHint(
+            QPainter.RenderHint.Antialiasing,
+            True,
+        )
+
+        painter.setRenderHint(
+            QPainter.RenderHint.SmoothPixmapTransform,
+            True,
+        )
+
+        opacity = max(
+            0.0,
+            min(
+                1.0,
+                self._opacity,
+            ),
+        )
+
+        if opacity <= 0.0:
+            painter.end()
+            return
+
+        # -----------------------------------------------------
+        # Logo
+        # -----------------------------------------------------
+
+        if self._logo.isNull():
+            painter.end()
+            return
+
+        # El tamaño del logo es completamente fijo.
+        logo_size = self._logo_size
+
+        target_pixmap = self._logo.scaled(
+            logo_size,
+            logo_size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        draw_x = (
+            self.width()
+            - target_pixmap.width()
+        ) // 2
+
+        draw_y = (
+            self.height()
+            - target_pixmap.height()
+        ) // 2
+
+        center_x = (
+            draw_x
+            + target_pixmap.width() / 2
+        )
+
+        center_y = (
+            draw_y
+            + target_pixmap.height() / 2
+        )
+
+        # -----------------------------------------------------
+        # Halo lila
+        # -----------------------------------------------------
+
+        glow_strength = (
+            self._glow
+            * opacity
+        )
+
+        if glow_strength > 0.0:
+            radius = (
+                target_pixmap.width()
+                * 0.68
+            )
+
+            gradient = QRadialGradient(
+                QPointF(
+                    center_x,
+                    center_y,
+                ),
+                radius,
+            )
+
+            gradient.setColorAt(
+                0.0,
+                QColor(
+                    157,
+                    103,
+                    210,
+                    int(
+                        34
+                        * glow_strength
+                    ),
+                ),
+            )
+
+            gradient.setColorAt(
+                0.45,
+                QColor(
+                    180,
+                    135,
+                    220,
+                    int(
+                        17
+                        * glow_strength
+                    ),
+                ),
+            )
+
+            gradient.setColorAt(
+                1.0,
+                QColor(
+                    200,
+                    170,
+                    235,
+                    0,
+                ),
+            )
+
+            painter.setPen(
+                Qt.PenStyle.NoPen
+            )
+
+            painter.setBrush(
+                gradient
+            )
+
+            painter.drawEllipse(
+                QPointF(
+                    center_x,
+                    center_y,
+                ),
+                radius,
+                radius,
+            )
+
+        # -----------------------------------------------------
+        # Luciérnagas
+        # -----------------------------------------------------
+
+        firefly_strength = (
+            self._firefly_strength
+            * opacity
+        )
+
+        if firefly_strength > 0.0:
+            for firefly in self._fireflies:
+                t = self._firefly_time
+
+                angle = (
+                    firefly["angle"]
+                    + t
+                    * firefly["speed"]
+                )
+
+                radius = (
+                    firefly["radius"]
+                    + math.sin(
+                        t * 1.3
+                        + firefly["phase"]
+                    )
+                    * 18.0
+                )
+
+                x = (
+                    center_x
+                    + math.cos(angle)
+                    * radius
+                )
+
+                y = (
+                    center_y
+                    + math.sin(angle)
+                    * radius
+                    * 0.72
+                )
+
+                # Respiración individual
+                pulse = (
+                    0.55
+                    + 0.45
+                    * math.sin(
+                        t * 2.8
+                        + firefly["phase"]
+                    )
+                )
+
+                strength = (
+                    firefly_strength
+                    * firefly["alpha"]
+                    * pulse
+                )
+
+                radius_light = (
+                    firefly["size"]
+                    * (
+                        1.5
+                        + pulse
+                    )
+                )
+
+                light = QRadialGradient(
+                    QPointF(
+                        x,
+                        y,
+                    ),
+                    radius_light * 3.5,
+                )
+
+                light.setColorAt(
+                    0.0,
+                    QColor(
+                        255,
+                        255,
+                        255,
+                        int(
+                            220
+                            * strength
+                        ),
+                    ),
+                )
+
+                light.setColorAt(
+                    0.22,
+                    QColor(
+                        224,
+                        198,
+                        245,
+                        int(
+                            145
+                            * strength
+                        ),
+                    ),
+                )
+
+                light.setColorAt(
+                    0.60,
+                    QColor(
+                        184,
+                        139,
+                        220,
+                        int(
+                            45
+                            * strength
+                        ),
+                    ),
+                )
+
+                light.setColorAt(
+                    1.0,
+                    QColor(
+                        180,
+                        135,
+                        220,
+                        0,
+                    ),
+                )
+
+                painter.setPen(
+                    Qt.PenStyle.NoPen
+                )
+
+                painter.setBrush(
+                    light
+                )
+
+                painter.drawEllipse(
+                    QPointF(
+                        x,
+                        y,
+                    ),
+                    radius_light * 3.5,
+                    radius_light * 3.5,
+                )
+
+        # -----------------------------------------------------
+        # PNG
+        # -----------------------------------------------------
+
+        painter.setOpacity(
+            opacity
+        )
+
+        painter.drawPixmap(
+            draw_x,
+            draw_y,
+            target_pixmap,
+        )
+
+        painter.end()
+
+
+# -------------------------------------------------------------
+# Standalone test
+# -------------------------------------------------------------
+
+def main():
+    app = QApplication(sys.argv)
+
+    startup = GlassStartup()
+
+    startup.show()
+    startup.start()
+
+    sys.exit(
+        app.exec()
+    )
+
+
+if __name__ == "__main__":
+    main()
