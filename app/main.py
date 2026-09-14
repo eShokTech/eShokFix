@@ -25,6 +25,7 @@ from app.services.search_service import (
 )
 from app.services.setup_service import is_initial_setup_completed
 from app.services.ui_adaptation_service import UIAdaptationService
+from app.ui.components.glass_startup import GlassStartup
 from app.views.clients_view import ClientsView
 from app.views.config_view import ConfigView
 from app.views.login_view import LoginDialog
@@ -791,32 +792,60 @@ if __name__ == "__main__":
         sys.argv
     )
 
-    run_migrations()
-
-    if not is_initial_setup_completed():
-        setup = SetupDialog()
-
-        if (
-            setup.exec()
-            != SetupDialog.Accepted
-        ):
-            sys.exit(0)
-
-    login = LoginDialog()
-
-    if (
-        login.exec()
-        != LoginDialog.Accepted
-    ):
-        sys.exit(0)
-
-    window = MainWindow()
-
-    window.current_user = (
-        login.authenticated_user
+    # Durante el arranque todavía no existe la ventana principal.
+    # Evitamos que Qt termine la aplicación cuando el splash
+    # desaparece antes de que aparezca Login/MainWindow.
+    app.setQuitOnLastWindowClosed(
+        False
     )
 
-    window.show()
+    splash = GlassStartup()
+
+    def continue_startup():
+        run_migrations()
+
+        if not is_initial_setup_completed():
+            setup = SetupDialog()
+
+            if (
+                setup.exec()
+                != SetupDialog.Accepted
+            ):
+                app.quit()
+                return
+
+        login = LoginDialog()
+
+        if (
+            login.exec()
+            != LoginDialog.Accepted
+        ):
+            app.quit()
+            return
+
+        window = MainWindow()
+
+        window.current_user = (
+            login.authenticated_user
+        )
+
+        window.show()
+
+        # Mantener referencia mientras vive la aplicación.
+        app.main_window = window
+
+        # Ya existe la ventana principal.
+        # Restauramos el comportamiento normal de Qt.
+        app.setQuitOnLastWindowClosed(
+            True
+        )
+
+    splash.finished.connect(
+        continue_startup
+    )
+
+    splash.show()
+    splash.start()
 
     sys.exit(
         app.exec()

@@ -9,6 +9,7 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QTimer,
     Qt,
+    Signal,
 )
 from PySide6.QtGui import (
     QColor,
@@ -21,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 class GlassStartup(QWidget):
     """
-    eShokFix UIGlass Startup V0.2.
+    eShokFix UIGlass Startup V0.3.
 
     El logo PNG real es el protagonista.
 
@@ -31,7 +32,13 @@ class GlassStartup(QWidget):
     El logo permanece completamente estable.
     Las pequeñas luces funcionan como luciérnagas
     alrededor del logo.
+
+    Al terminar completamente la animación de salida,
+    emite la señal `finished` para que el flujo principal
+    pueda continuar.
     """
+
+    finished = Signal()
 
     def __init__(self):
         super().__init__()
@@ -88,6 +95,10 @@ class GlassStartup(QWidget):
         self._glow_animation = None
         self._firefly_animation = None
         self._exit_animation = None
+
+        # Evita iniciar dos veces el splash.
+        self._started = False
+        self._finished = False
 
         # -----------------------------------------------------
         # Luciérnagas
@@ -235,6 +246,12 @@ class GlassStartup(QWidget):
     # ---------------------------------------------------------
 
     def start(self):
+        if self._started:
+            return
+
+        self._started = True
+        self._finished = False
+
         self._center_window()
 
         self._timer.start()
@@ -331,6 +348,9 @@ class GlassStartup(QWidget):
     # ---------------------------------------------------------
 
     def _start_exit(self):
+        if self._finished:
+            return
+
         fade_out = QPropertyAnimation(
             self,
             b"opacity",
@@ -354,12 +374,26 @@ class GlassStartup(QWidget):
         )
 
         fade_out.finished.connect(
-            self.close
+            self._finish_startup
         )
 
         self._exit_animation = fade_out
 
         fade_out.start()
+
+    def _finish_startup(self):
+        if self._finished:
+            return
+
+        self._finished = True
+
+        self._timer.stop()
+
+        # Avisamos al flujo principal ANTES de cerrar
+        # la última ventana de la aplicación.
+        self.finished.emit()
+
+        self.close()
 
     # ---------------------------------------------------------
     # Fireflies
