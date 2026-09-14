@@ -1,14 +1,12 @@
 import sys
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QMainWindow,
     QPushButton,
     QStackedWidget,
@@ -42,6 +40,7 @@ class PlaceholderView(QWidget):
         super().__init__(parent)
 
         layout = QVBoxLayout(self)
+
         layout.setContentsMargins(
             30,
             30,
@@ -49,15 +48,28 @@ class PlaceholderView(QWidget):
             30,
         )
 
-        label = QLabel(title)
+        label = QLabel(
+            title
+        )
 
         font = QFont()
-        font.setPointSize(24)
-        font.setBold(True)
 
-        label.setFont(font)
+        font.setPointSize(
+            24
+        )
 
-        layout.addWidget(label)
+        font.setBold(
+            True
+        )
+
+        label.setFont(
+            font
+        )
+
+        layout.addWidget(
+            label
+        )
+
         layout.addStretch()
 
 
@@ -106,18 +118,25 @@ class SearchResultItem(QFrame):
             """
         )
 
-        layout = QVBoxLayout(self)
+        layout = QVBoxLayout(
+            self
+        )
+
         layout.setContentsMargins(
             12,
             9,
             12,
             9,
         )
-        layout.setSpacing(2)
+
+        layout.setSpacing(
+            2
+        )
 
         title = QLabel(
             self._get_title()
         )
+
         title.setObjectName(
             "resultTitle"
         )
@@ -125,17 +144,26 @@ class SearchResultItem(QFrame):
         subtitle = QLabel(
             self._get_subtitle()
         )
+
         subtitle.setObjectName(
             "resultSubtitle"
         )
 
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
+        layout.addWidget(
+            title
+        )
+
+        layout.addWidget(
+            subtitle
+        )
 
     def _get_title(self):
         data = self.result
 
-        if isinstance(data, dict):
+        if isinstance(
+            data,
+            dict,
+        ):
             return str(
                 data.get("title")
                 or data.get("name")
@@ -143,12 +171,17 @@ class SearchResultItem(QFrame):
                 or "Resultado"
             )
 
-        return str(data)
+        return str(
+            data
+        )
 
     def _get_subtitle(self):
         data = self.result
 
-        if isinstance(data, dict):
+        if isinstance(
+            data,
+            dict,
+        ):
             return str(
                 data.get("subtitle")
                 or data.get("description")
@@ -192,26 +225,36 @@ class GlobalSearchResults(QWidget):
         self,
         parent=None,
     ):
-        super().__init__(parent)
+        super().__init__(
+            parent
+        )
 
         self.setObjectName(
             "globalSearchResults"
         )
 
-        self.layout = QVBoxLayout(self)
+        self.layout = QVBoxLayout(
+            self
+        )
+
         self.layout.setContentsMargins(
             0,
             0,
             0,
             0,
         )
-        self.layout.setSpacing(4)
+
+        self.layout.setSpacing(
+            4
+        )
 
         self.layout.addStretch()
 
     def clear_results(self):
         while self.layout.count():
-            item = self.layout.takeAt(0)
+            item = self.layout.takeAt(
+                0
+            )
 
             widget = item.widget()
 
@@ -233,12 +276,17 @@ class GlobalSearchResults(QWidget):
         for result in results:
             result_type = (
                 result.get("type")
-                if isinstance(result, dict)
+                if isinstance(
+                    result,
+                    dict,
+                )
                 else None
             )
 
             if result_type in grouped:
-                grouped[result_type].append(
+                grouped[
+                    result_type
+                ].append(
                     result
                 )
 
@@ -276,7 +324,9 @@ class MainWindow(QMainWindow):
         self,
         parent=None,
     ):
-        super().__init__(parent)
+        super().__init__(
+            parent
+        )
 
         self.setWindowTitle(
             "eShokFix"
@@ -407,6 +457,7 @@ class MainWindow(QMainWindow):
         )
 
         central_widget = QWidget()
+
         central_widget.setObjectName(
             "centralWidget"
         )
@@ -437,12 +488,14 @@ class MainWindow(QMainWindow):
         )
 
         right_layout = QVBoxLayout()
+
         right_layout.setContentsMargins(
             0,
             0,
             0,
             0,
         )
+
         right_layout.setSpacing(
             0
         )
@@ -528,6 +581,7 @@ class MainWindow(QMainWindow):
 
     def create_sidebar(self):
         sidebar = QFrame()
+
         sidebar.setObjectName(
             "sidebar"
         )
@@ -554,6 +608,7 @@ class MainWindow(QMainWindow):
         title = QLabel(
             "eShokFix"
         )
+
         title.setObjectName(
             "appTitle"
         )
@@ -561,6 +616,7 @@ class MainWindow(QMainWindow):
         subtitle = QLabel(
             "Gestión de servicio técnico"
         )
+
         subtitle.setObjectName(
             "appSubtitle"
         )
@@ -792,9 +848,24 @@ if __name__ == "__main__":
         sys.argv
     )
 
+    # -------------------------------------------------------------
+    # Identidad de la aplicación
+    # -------------------------------------------------------------
+
+    app.setApplicationName(
+        "eShokFix"
+    )
+
+    app.setApplicationDisplayName(
+        "eShokFix"
+    )
+
+    # -------------------------------------------------------------
     # Durante el arranque todavía no existe la ventana principal.
     # Evitamos que Qt termine la aplicación cuando el splash
     # desaparece antes de que aparezca Login/MainWindow.
+    # -------------------------------------------------------------
+
     app.setQuitOnLastWindowClosed(
         False
     )
@@ -840,11 +911,26 @@ if __name__ == "__main__":
             True
         )
 
+    # -------------------------------------------------------------
+    # IMPORTANTE:
+    #
+    # GlassStartup emite finished mientras todavía está terminando
+    # su cierre. Si abrimos Login directamente desde esta señal,
+    # el Splash todavía puede permanecer como ventana superior.
+    #
+    # Dejamos que Qt termine primero el ciclo de cierre del Splash
+    # y abrimos Login en el siguiente ciclo del event loop.
+    # -------------------------------------------------------------
+
     splash.finished.connect(
-        continue_startup
+        lambda: QTimer.singleShot(
+            0,
+            continue_startup,
+        )
     )
 
     splash.show()
+
     splash.start()
 
     sys.exit(
