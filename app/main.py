@@ -8,7 +8,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMainWindow,
-    QPushButton,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -23,6 +22,8 @@ from app.services.search_service import (
 )
 from app.services.setup_service import is_initial_setup_completed
 from app.services.ui_adaptation_service import UIAdaptationService
+from app.ui.components.app_canvas import AppCanvas
+from app.ui.components.glass_header import GlassHeader
 from app.ui.components.glass_startup import GlassStartup
 from app.views.clients_view import ClientsView
 from app.views.config_view import ConfigView
@@ -31,7 +32,7 @@ from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
 
 
-class PlaceholderView(QWidget):
+class PlaceholderView(AppCanvas):
     def __init__(
         self,
         title: str,
@@ -378,85 +379,41 @@ class MainWindow(QMainWindow):
         self.setStyleSheet(
             """
             QMainWindow#mainWindow {
-                background: #F7F7FA;
+                background: transparent;
             }
 
             QWidget#centralWidget {
-                background: #F7F7FA;
-            }
-
-            QFrame#sidebar {
-                background: #FFFFFF;
-                border-right: 1px solid #E9E6EF;
-            }
-
-            QLabel#appTitle {
-                color: #302B38;
-                font-size: 21px;
-                font-weight: 800;
-            }
-
-            QLabel#appSubtitle {
-                color: #8B8592;
-                font-size: 11px;
-            }
-
-            QPushButton#menuButton {
                 background: transparent;
-                color: #625C69;
+            }
+
+            QWidget#homePage {
+                background: transparent;
+            }
+
+            QStackedWidget {
+                background: transparent;
                 border: none;
-                border-radius: 9px;
-                text-align: left;
-                padding: 10px 13px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            QPushButton#menuButton:hover {
-                background: #F4F0FB;
-                color: #6C4AB6;
-            }
-
-            QPushButton#menuButton:checked {
-                background: #EEE9F8;
-                color: #6C4AB6;
-                font-weight: 700;
-            }
-
-            QFrame#topBar {
-                background: #FFFFFF;
-                border-bottom: 1px solid #E9E6EF;
-            }
-
-            QLineEdit#globalSearch {
-                background: #F7F5FA;
-                border: 1px solid #E6E1EC;
-                border-radius: 9px;
-                color: #302B38;
-                padding: 9px 12px;
-                font-size: 12px;
-            }
-
-            QLineEdit#globalSearch:focus {
-                border: 1px solid #BBA8E8;
-                background: #FFFFFF;
-            }
-
-            QLabel#userLabel {
-                color: #625C69;
-                font-size: 11px;
-                font-weight: 600;
-            }
-
-            QFrame#searchResultsFrame {
-                background: #FFFFFF;
-                border: 1px solid #E6E1EC;
-                border-radius: 10px;
             }
             """
         )
 
-        central_widget = QWidget()
+        # ---------------------------------------------------------
+        # AppCanvas
+        # ---------------------------------------------------------
+        #
+        # El mismo canvas utilizado por los Visual Labs.
+        #
+        # Esto proporciona:
+        # - degradado base
+        # - atmósfera púrpura
+        # - contraluz violeta
+        # - iluminación blanca central
+        #
+        # Los componentes Glass quedan encima del canvas y pueden
+        # reaccionar visualmente a él.
+        # ---------------------------------------------------------
+
+        central_widget = AppCanvas()
 
         central_widget.setObjectName(
             "centralWidget"
@@ -466,7 +423,7 @@ class MainWindow(QMainWindow):
             central_widget
         )
 
-        main_layout = QHBoxLayout(
+        main_layout = QVBoxLayout(
             central_widget
         )
 
@@ -481,32 +438,27 @@ class MainWindow(QMainWindow):
             0
         )
 
-        sidebar = self.create_sidebar()
+        # ---------------------------------------------------------
+        # Glass Header
+        # ---------------------------------------------------------
+
+        self.glass_header = GlassHeader(
+            central_widget
+        )
 
         main_layout.addWidget(
-            sidebar
+            self.glass_header
         )
 
-        right_layout = QVBoxLayout()
-
-        right_layout.setContentsMargins(
-            0,
-            0,
-            0,
-            0,
-        )
-
-        right_layout.setSpacing(
-            0
-        )
-
-        top_bar = self.create_top_bar()
-
-        right_layout.addWidget(
-            top_bar
-        )
+        # ---------------------------------------------------------
+        # Contenido principal
+        # ---------------------------------------------------------
 
         self.stack = QStackedWidget()
+
+        self.stack.setObjectName(
+            "mainStack"
+        )
 
         self.home_page = (
             self.create_home_page()
@@ -570,222 +522,74 @@ class MainWindow(QMainWindow):
             self.settings_page
         )
 
-        right_layout.addWidget(
-            self.stack
-        )
-
-        main_layout.addLayout(
-            right_layout,
+        main_layout.addWidget(
+            self.stack,
             1,
         )
 
-    def create_sidebar(self):
-        sidebar = QFrame()
+        # ---------------------------------------------------------
+        # Navegación Glass
+        # ---------------------------------------------------------
+        #
+        # Índices:
+        # 0 Inicio
+        # 1 Clientes
+        # 2 Servicios
+        # 3 Inventario
+        # 4 Caja / POS
+        # 5 Reportes
+        # 6 Configuración
+        #
+        # Los elementos que actualmente están ocultos en GlassHeader
+        # permanecen disponibles internamente para compatibilidad.
+        # ---------------------------------------------------------
 
-        sidebar.setObjectName(
-            "sidebar"
-        )
-
-        sidebar.setFixedWidth(
-            190
-        )
-
-        layout = QVBoxLayout(
-            sidebar
-        )
-
-        layout.setContentsMargins(
-            14,
-            20,
-            14,
-            14,
-        )
-
-        layout.setSpacing(
-            5
-        )
-
-        title = QLabel(
-            "eShokFix"
-        )
-
-        title.setObjectName(
-            "appTitle"
-        )
-
-        subtitle = QLabel(
-            "Gestión de servicio técnico"
-        )
-
-        subtitle.setObjectName(
-            "appSubtitle"
-        )
-
-        layout.addWidget(
-            title
-        )
-
-        layout.addWidget(
-            subtitle
-        )
-
-        layout.addSpacing(
-            20
-        )
-
-        menu_items = [
-            ("Inicio", 0),
-            ("Clientes", 1),
-            ("Servicios", 2),
-            ("Inventario", 3),
-            ("Caja", 4),
-            ("Reportes", 5),
-            ("Configuración", 6),
-        ]
-
-        self.menu_buttons = []
-
-        for text, index in menu_items:
-            button = QPushButton(
-                text
-            )
-
-            button.setObjectName(
-                "menuButton"
-            )
-
-            button.setCheckable(
-                True
-            )
-
-            button.clicked.connect(
+        for index, item in enumerate(
+            self.glass_header.nav_items
+        ):
+            item.clicked.connect(
                 lambda checked=False, i=index: (
                     self.change_page(i)
                 )
             )
 
-            layout.addWidget(
-                button
-            )
-
-            self.menu_buttons.append(
-                button
-            )
-
-        layout.addStretch()
-
-        if self.menu_buttons:
-            self.menu_buttons[0].setChecked(
-                True
-            )
-
-        return sidebar
-
-    def create_top_bar(self):
-        top_bar = QFrame()
-
-        top_bar.setObjectName(
-            "topBar"
+        self.change_page(
+            0
         )
-
-        top_layout = QHBoxLayout(
-            top_bar
-        )
-
-        top_layout.setContentsMargins(
-            16,
-            10,
-            16,
-            10,
-        )
-
-        top_layout.setSpacing(
-            10
-        )
-
-        from PySide6.QtWidgets import QLineEdit
-
-        self.global_search = QLineEdit()
-
-        self.global_search.setObjectName(
-            "globalSearch"
-        )
-
-        self.global_search.setPlaceholderText(
-            "Buscar clientes, equipos, servicios..."
-        )
-
-        self.global_search.textChanged.connect(
-            self.handle_global_search
-        )
-
-        top_layout.addWidget(
-            self.global_search,
-            1,
-        )
-
-        self.user_label = QLabel(
-            "Usuario"
-        )
-
-        self.user_label.setObjectName(
-            "userLabel"
-        )
-
-        top_layout.addWidget(
-            self.user_label
-        )
-
-        return top_bar
 
     def create_home_page(self):
         page = QWidget()
+
+        page.setObjectName(
+            "homePage"
+        )
+
+        page.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
 
         layout = QVBoxLayout(
             page
         )
 
         layout.setContentsMargins(
-            30,
-            30,
-            30,
-            30,
+            24,
+            18,
+            24,
+            24,
         )
 
-        title = QLabel(
-            "Inicio"
+        layout.setSpacing(
+            0
         )
 
-        title.setStyleSheet(
-            """
-            QLabel {
-                color: #302B38;
-                font-size: 26px;
-                font-weight: 700;
-            }
-            """
-        )
-
-        subtitle = QLabel(
-            "Panel principal de eShokFix."
-        )
-
-        subtitle.setStyleSheet(
-            """
-            QLabel {
-                color: #898391;
-                font-size: 13px;
-            }
-            """
-        )
-
-        layout.addWidget(
-            title
-        )
-
-        layout.addWidget(
-            subtitle
-        )
+        # Inicio queda intencionalmente limpio.
+        #
+        # Esta zona será posteriormente el Dashboard real:
+        # indicadores, actividad, servicios pendientes, etc.
+        #
+        # El fondo ahora proviene directamente de AppCanvas.
 
         layout.addStretch()
 
@@ -805,12 +609,24 @@ class MainWindow(QMainWindow):
             index
         )
 
-        for i, button in enumerate(
-            self.menu_buttons
+        # ---------------------------------------------------------
+        # Estado visual del nuevo header
+        # ---------------------------------------------------------
+
+        for i, item in enumerate(
+            self.glass_header.nav_items
         ):
-            button.setChecked(
-                i == index
-            )
+            if hasattr(
+                item,
+                "set_active",
+            ):
+                item.set_active(
+                    i == index
+                )
+
+        # ---------------------------------------------------------
+        # Refresco de Servicios
+        # ---------------------------------------------------------
 
         if index == 2:
             if hasattr(
@@ -839,7 +655,13 @@ class MainWindow(QMainWindow):
             return
 
         # La búsqueda global conserva su comportamiento actual.
-        # Los resultados son procesados por el servicio de búsqueda.
+        # El nuevo GlassHeader todavía mantiene su control visual
+        # de búsqueda independiente.
+        #
+        # La integración funcional del buscador Glass se hará en
+        # la siguiente etapa, sin alterar el sistema de búsqueda
+        # existente.
+
         return results
 
 

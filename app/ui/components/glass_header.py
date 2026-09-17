@@ -9,7 +9,6 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
-    QFont,
     QPainter,
     QPainterPath,
 )
@@ -137,7 +136,6 @@ class SettingsButton(QPushButton):
         value,
     ):
         self._rotation = float(value)
-
         self.update()
 
     rotation = Property(
@@ -156,7 +154,6 @@ class SettingsButton(QPushButton):
         value,
     ):
         self._hover_progress = float(value)
-
         self.update()
 
     hoverProgress = Property(
@@ -329,10 +326,6 @@ class SettingsButton(QPushButton):
 
         hover = self._hover_progress
 
-        # -----------------------------------------------------
-        # Very subtle hover glow
-        # -----------------------------------------------------
-
         if hover > 0.0:
             painter.setPen(
                 Qt.PenStyle.NoPen
@@ -354,10 +347,6 @@ class SettingsButton(QPushButton):
                 17,
                 17,
             )
-
-        # -----------------------------------------------------
-        # Gear
-        # -----------------------------------------------------
 
         gear = self._gear_path(
             center,
@@ -388,10 +377,6 @@ class SettingsButton(QPushButton):
             gear
         )
 
-        # -----------------------------------------------------
-        # Inner cutout
-        # -----------------------------------------------------
-
         painter.setBrush(
             QColor(
                 246,
@@ -406,10 +391,6 @@ class SettingsButton(QPushButton):
             3.4,
             3.4,
         )
-
-        # -----------------------------------------------------
-        # Fine inner ring
-        # -----------------------------------------------------
 
         painter.setPen(
             QColor(
@@ -440,8 +421,21 @@ class GlassHeader(QWidget):
     """
     Floating navigation layer for eShokFix.
 
-    The header itself has no visible background surface.
-    Navigation controls float directly over AppCanvas.
+    Layout:
+
+        eShokFix        Inicio | Servicios | POS | Buscar        ⚙ Usuario
+
+    The navigation/search group is mathematically centered
+    relative to the complete header.
+
+    Internal navigation indices remain compatible with MainWindow:
+
+        0 = Inicio
+        1 = Clientes
+        2 = Servicios
+        3 = Inventario
+        4 = Caja / POS
+        5 = Reportes
     """
 
     def __init__(
@@ -464,6 +458,19 @@ class GlassHeader(QWidget):
     def _build_ui(
         self,
     ):
+        # =====================================================
+        # ROOT
+        #
+        # Three equal conceptual zones:
+        #
+        #   LEFT          CENTER             RIGHT
+        #   Brand         Navigation         User
+        #
+        # The side zones expand equally.
+        # Their internal content is aligned to their own edge.
+        # This keeps CENTER mathematically centered.
+        # =====================================================
+
         root = QHBoxLayout(
             self
         )
@@ -476,15 +483,39 @@ class GlassHeader(QWidget):
         )
 
         root.setSpacing(
-            10
+            0
         )
 
-        # ---------------------------------------------------------
-        # Brand
-        # ---------------------------------------------------------
+        # =====================================================
+        # LEFT ZONE
+        # =====================================================
+
+        left_zone = QWidget(
+            self
+        )
+
+        left_zone.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+
+        left_layout = QHBoxLayout(
+            left_zone
+        )
+
+        left_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        left_layout.setSpacing(
+            0
+        )
 
         brand = QWidget(
-            self
+            left_zone
         )
 
         brand.setAttribute(
@@ -497,9 +528,9 @@ class GlassHeader(QWidget):
         )
 
         brand_layout.setContentsMargins(
-            4,
             0,
-            8,
+            0,
+            0,
             0,
         )
 
@@ -565,18 +596,47 @@ class GlassHeader(QWidget):
             brand_text
         )
 
-        root.addWidget(
+        left_layout.addWidget(
             brand,
             0,
-            Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter,
         )
 
-        # ---------------------------------------------------------
+        # =====================================================
+        # CENTER ZONE
+        # =====================================================
+
+        center_zone = QWidget(
+            self
+        )
+
+        center_zone.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+
+        center_layout = QHBoxLayout(
+            center_zone
+        )
+
+        center_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        center_layout.setSpacing(
+            5
+        )
+
+        # -----------------------------------------------------
         # Navigation
-        # ---------------------------------------------------------
+        # -----------------------------------------------------
 
         navigation = QWidget(
-            self
+            center_zone
         )
 
         navigation.setAttribute(
@@ -589,9 +649,9 @@ class GlassHeader(QWidget):
         )
 
         nav_layout.setContentsMargins(
-            4,
             0,
-            4,
+            0,
+            0,
             0,
         )
 
@@ -600,17 +660,17 @@ class GlassHeader(QWidget):
         )
 
         items = [
-            ("Inicio", True),
-            ("Clientes", False),
-            ("Servicios", False),
-            ("Inventario", False),
-            ("Caja", False),
-            ("Reportes", False),
+            ("Inicio", True, True),
+            ("Clientes", False, False),
+            ("Servicios", False, True),
+            ("Inventario", False, False),
+            ("POS", False, True),
+            ("Reportes", False, False),
         ]
 
         self.nav_items = []
 
-        for text, active in items:
+        for text, active, visible in items:
             item = GlassNavItem(
                 text,
                 navigation,
@@ -629,25 +689,24 @@ class GlassHeader(QWidget):
                 item
             )
 
-            nav_layout.addWidget(
-                item,
-                0,
-                Qt.AlignmentFlag.AlignVCenter,
-            )
+            if visible:
+                nav_layout.addWidget(
+                    item,
+                    0,
+                    Qt.AlignmentFlag.AlignVCenter,
+                )
+            else:
+                item.hide()
 
-        root.addWidget(
+        center_layout.addWidget(
             navigation,
             0,
             Qt.AlignmentFlag.AlignVCenter,
         )
 
-        root.addStretch(
-            1
-        )
-
-        # ---------------------------------------------------------
+        # -----------------------------------------------------
         # Search
-        # ---------------------------------------------------------
+        # -----------------------------------------------------
 
         search = QPushButton(
             "⌕  Buscar"
@@ -694,32 +753,60 @@ class GlassHeader(QWidget):
             """
         )
 
-        root.addWidget(
+        center_layout.addWidget(
             search,
             0,
             Qt.AlignmentFlag.AlignVCenter,
         )
 
-        # ---------------------------------------------------------
-        # Settings
-        # ---------------------------------------------------------
+        # =====================================================
+        # RIGHT ZONE
+        # =====================================================
 
-        settings = SettingsButton(
+        right_zone = QWidget(
             self
         )
 
-        root.addWidget(
+        right_zone.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+
+        right_layout = QHBoxLayout(
+            right_zone
+        )
+
+        right_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        right_layout.setSpacing(
+            8
+        )
+
+        # -----------------------------------------------------
+        # Settings
+        # -----------------------------------------------------
+
+        settings = SettingsButton(
+            right_zone
+        )
+
+        right_layout.addWidget(
             settings,
             0,
             Qt.AlignmentFlag.AlignVCenter,
         )
 
-        # ---------------------------------------------------------
+        # -----------------------------------------------------
         # User
-        # ---------------------------------------------------------
+        # -----------------------------------------------------
 
         user = QWidget(
-            self
+            right_zone
         )
 
         user.setAttribute(
@@ -734,7 +821,7 @@ class GlassHeader(QWidget):
         user_layout.setContentsMargins(
             8,
             0,
-            2,
+            0,
             0,
         )
 
@@ -830,8 +917,49 @@ class GlassHeader(QWidget):
             avatar
         )
 
+        right_layout.addWidget(
+            user
+        )
+
+        # =====================================================
+        # FINAL DISTRIBUTION
+        # =====================================================
+
+        # Left content hugs the left edge.
+        left_layout.setAlignment(
+            Qt.AlignmentFlag.AlignLeft
+            | Qt.AlignmentFlag.AlignVCenter
+        )
+
+        # Right content hugs the RIGHT edge.
+        right_layout.setAlignment(
+            Qt.AlignmentFlag.AlignRight
+            | Qt.AlignmentFlag.AlignVCenter
+        )
+
+        # The side zones receive equal stretch.
+        # The center group has fixed natural width.
+        #
+        # Therefore:
+        #
+        #     left space == right space
+        #
+        # and the navigation/search group stays centered.
+
         root.addWidget(
-            user,
+            left_zone,
+            1,
+        )
+
+        root.addWidget(
+            center_zone,
             0,
-            Qt.AlignmentFlag.AlignVCenter,
+            Qt.AlignmentFlag.AlignCenter,
+        )
+
+        root.addWidget(
+            right_zone,
+            1,
+            Qt.AlignmentFlag.AlignRight
+            | Qt.AlignmentFlag.AlignVCenter,
         )
