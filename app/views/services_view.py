@@ -19,6 +19,7 @@ from app.services.search_service import search
 from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
 from app.views.evidence_view import EvidenceView
+from app.ui.components.search_control import SearchControl
 
 
 class ServicesView(QWidget):
@@ -49,13 +50,13 @@ class ServicesView(QWidget):
         self.new_button.setCursor(Qt.PointingHandCursor); self.new_button.setMinimumHeight(42)
         self.new_button.clicked.connect(self.open_new_service); header.addWidget(self.new_button)
         self.services_layout.addLayout(header)
-        search_frame = QFrame(); search_frame.setObjectName("searchFrame")
-        search_layout = QHBoxLayout(search_frame); search_layout.setContentsMargins(14, 8, 14, 8); search_layout.setSpacing(10)
-        search_icon = QLabel("🔎"); search_icon.setObjectName("searchIcon")
-        self.search_input = QLineEdit(); self.search_input.setObjectName("serviceSearch")
+        self.search_control = SearchControl()
+        self.search_control.setMinimumWidth(520)
+        self.search_control.setMaximumWidth(760)
+        self.search_input = self.search_control.search_input()
         self.search_input.setPlaceholderText("Buscar folio, cliente, teléfono, IMEI, serie o servicio...")
-        self.search_input.setClearButtonEnabled(True); self.search_input.textChanged.connect(self.on_search_changed)
-        search_layout.addWidget(search_icon); search_layout.addWidget(self.search_input); self.services_layout.addWidget(search_frame)
+        self.search_input.textChanged.connect(self.on_search_changed)
+        self.services_layout.addWidget(self.search_control)
         filters_layout = QHBoxLayout(); filters_layout.setSpacing(8); self.filter_buttons = []
         filters = [("Todos", ""), ("Registrados", STATUS_REGISTRADO), ("Diagnóstico", STATUS_DIAGNOSTICO), ("Esperando autorización", STATUS_ESPERANDO_AUTORIZACION), ("En reparación", STATUS_EN_REPARACION), ("Listos", STATUS_LISTO), ("Entregados", STATUS_ENTREGADO), ("Cancelados", STATUS_CANCELADO)]
         for text, status in filters:
