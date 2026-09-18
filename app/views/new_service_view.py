@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, QPoint, Signal
+frfrom app.ui.components.glass_button import GlassButton\nfrom app.ui.components.glass_input import GlassInput\nfrom app.ui.components.glass_combo_box import GlassComboBox\n\nom PySide6.QtCore import Qt, QPoint, Signal
 from PySide6.QtGui import QPainter, QPen, QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton,
@@ -321,7 +321,7 @@ class ConfirmDialog(QDialog):
 
         buttons_layout.addStretch()
 
-        cancel_button = QPushButton("Cancelar")
+        cancel_button = GlassButton("Cancelar", variant=GlassButton.GHOST)
         cancel_button.setObjectName("CancelButton")
         cancel_button.clicked.connect(
             self.reject
@@ -575,7 +575,7 @@ class NewServiceView(QWidget):
         header.addLayout(title_box)
         header.addStretch()
 
-        self.back_services_button = QPushButton("← Servicios")
+        self.back_services_button = GlassButton("← Servicios", variant=GlassButton.GHOST)
         self.back_services_button.setObjectName("Secondary")
         self.back_services_button.clicked.connect(self.cancel)
 
@@ -605,23 +605,23 @@ class NewServiceView(QWidget):
         footer.addWidget(self.footer_hint)
         footer.addStretch()
 
-        self.previous_button = QPushButton("← Anterior")
+        self.previous_button = GlassButton("← Anterior", variant=GlassButton.GHOST)
         self.previous_button.setObjectName("Secondary")
         self.previous_button.clicked.connect(self.previous_page)
         self.previous_button.hide()
 
-        self.next_button = QPushButton("Siguiente →")
+        self.next_button = GlassButton("Siguiente →", variant=GlassButton.PRIMARY)
         self.next_button.setObjectName("Primary")
         self.next_button.setMinimumWidth(150)
         self.next_button.clicked.connect(self.next_page)
 
-        self.create_button = QPushButton("Crear expediente")
+        self.create_button = GlassButton("Crear expediente", variant=GlassButton.PRIMARY)
         self.create_button.setObjectName("Primary")
         self.create_button.setMinimumWidth(165)
         self.create_button.clicked.connect(self.create_service)
         self.create_button.hide()
 
-        self.cancel_button = QPushButton("Cancelar")
+        self.cancel_button = GlassButton("Cancelar", variant=GlassButton.GHOST)
         self.cancel_button.setObjectName("Secondary")
         self.cancel_button.clicked.connect(self.cancel)
 
@@ -706,10 +706,10 @@ class NewServiceView(QWidget):
         occ_layout.setContentsMargins(0, 0, 0, 0)
         occ_layout.setSpacing(8)
 
-        self.client_name = QLineEdit()
+        self.client_name = GlassInput()
         self.client_name.setPlaceholderText("Nombre del cliente")
 
-        self.client_phone = QLineEdit()
+        self.client_phone = GlassInput()
         self.client_phone.setPlaceholderText("Teléfono")
 
         occ_layout.addWidget(self.client_name)
@@ -725,7 +725,7 @@ class NewServiceView(QWidget):
         exist_layout.setContentsMargins(0, 0, 0, 0)
         exist_layout.setSpacing(8)
 
-        self.client_search = QLineEdit()
+        self.client_search = GlassInput()
         self.client_search.setPlaceholderText(
             "Buscar por nombre o ID y presiona Enter..."
         )
@@ -735,7 +735,7 @@ class NewServiceView(QWidget):
 
         exist_layout.addWidget(self.client_search)
 
-        self.client_results_combo = QComboBox()
+        self.client_results_combo = GlassComboBox()
         self.client_results_combo.hide()
         self.client_results_combo.currentIndexChanged.connect(
             self.on_client_result_selected
@@ -796,7 +796,7 @@ class NewServiceView(QWidget):
         prev_layout.setContentsMargins(0, 0, 0, 0)
         prev_layout.setSpacing(8)
 
-        self.prev_equipment_combo = QComboBox()
+        self.prev_equipment_combo = GlassComboBox()
         self.prev_equipment_combo.currentIndexChanged.connect(
             self.on_prev_equipment_selected
         )
@@ -806,7 +806,7 @@ class NewServiceView(QWidget):
             1,
         )
 
-        self.more_button = QPushButton("Más")
+        self.more_button = GlassButton("Más", variant=GlassButton.GHOST)
         self.more_button.setObjectName("SmallMore")
         self.more_button.clicked.connect(
             self.open_equipment_history
@@ -824,10 +824,10 @@ class NewServiceView(QWidget):
         equipment_fields = QHBoxLayout()
         equipment_fields.setSpacing(8)
 
-        self.brand_input = QLineEdit()
+        self.brand_input = GlassInput()
         self.brand_input.setPlaceholderText("Marca")
 
-        self.model_input = QLineEdit()
+        self.model_input = GlassInput()
         self.model_input.setPlaceholderText("Modelo")
 
         equipment_fields.addWidget(self.brand_input)
@@ -844,18 +844,18 @@ class NewServiceView(QWidget):
         extra_layout.setHorizontalSpacing(8)
         extra_layout.setVerticalSpacing(8)
 
-        self.imei_input = QLineEdit()
+        self.imei_input = GlassInput()
         self.imei_input.setPlaceholderText("IMEI")
 
-        self.imei2_input = QLineEdit()
+        self.imei2_input = GlassInput()
         self.imei2_input.setPlaceholderText("IMEI 2")
 
-        self.serial_input = QLineEdit()
+        self.serial_input = GlassInput()
         self.serial_input.setPlaceholderText(
             "Número de serie"
         )
 
-        self.color_input = QLineEdit()
+        self.color_input = GlassInput()
         self.color_input.setPlaceholderText("Color")
 
         extra_layout.addWidget(
@@ -922,7 +922,7 @@ class NewServiceView(QWidget):
 
         service_layout.addLayout(service_header)
 
-        self.service_combo = QComboBox()
+        self.service_combo = GlassComboBox()
         self.service_combo.addItems([
             "Cambio de pantalla",
             "Cambio de batería",
@@ -971,7 +971,7 @@ class NewServiceView(QWidget):
 
         security_layout.addLayout(security_header)
 
-        self.security_combo = QComboBox()
+        self.security_combo = GlassComboBox()
         self.security_combo.addItems([
             "No",
             "PIN",
@@ -986,7 +986,7 @@ class NewServiceView(QWidget):
             self.security_combo
         )
 
-        self.security_input = QLineEdit()
+        self.security_input = GlassInput()
         self.security_input.setPlaceholderText(
             "PIN o contraseña"
         )
@@ -1027,7 +1027,7 @@ class NewServiceView(QWidget):
         clear_row = QHBoxLayout()
         clear_row.addStretch()
 
-        clear_pattern = QPushButton("Limpiar")
+        clear_pattern = GlassButton("Limpiar", variant=GlassButton.GHOST)
         clear_pattern.setObjectName("Link")
         clear_pattern.clicked.connect(
             self.pattern_widget.clear
@@ -1172,7 +1172,7 @@ class NewServiceView(QWidget):
 
         payment_layout.addWidget(pago_label)
 
-        self.payment_combo = QComboBox()
+        self.payment_combo = GlassComboBox()
         self.payment_combo.addItems([
             "Efectivo",
             "Tarjeta",
@@ -1224,7 +1224,7 @@ class NewServiceView(QWidget):
             currency_label
         )
 
-        self.currency_combo = QComboBox()
+        self.currency_combo = GlassComboBox()
         self.currency_combo.addItems([
             "Pesos mexicanos (MXN)",
             "Dólares (USD)",
@@ -1316,7 +1316,7 @@ class NewServiceView(QWidget):
 
         ref_layout.addWidget(ref_label)
 
-        self.reference_input = QLineEdit()
+        self.reference_input = GlassInput()
         self.reference_input.setPlaceholderText(
             "Folio o número de referencia"
         )
