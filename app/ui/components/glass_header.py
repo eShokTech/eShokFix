@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.components.glass_nav_item import GlassNavItem
+from app.ui.components.search_control import SearchControl
 
 
 class SettingsButton(QPushButton):
@@ -122,9 +123,9 @@ class SettingsButton(QPushButton):
             QEasingCurve.Type.OutCubic
         )
 
-    # ---------------------------------------------------------
-    # Properties
-    # ---------------------------------------------------------
+    # =========================================================
+    # PROPERTIES
+    # =========================================================
 
     def get_rotation(
         self,
@@ -162,9 +163,9 @@ class SettingsButton(QPushButton):
         set_hover_progress,
     )
 
-    # ---------------------------------------------------------
-    # Mouse
-    # ---------------------------------------------------------
+    # =========================================================
+    # MOUSE
+    # =========================================================
 
     def enterEvent(
         self,
@@ -239,9 +240,9 @@ class SettingsButton(QPushButton):
             event
         )
 
-    # ---------------------------------------------------------
-    # Gear geometry
-    # ---------------------------------------------------------
+    # =========================================================
+    # GEAR GEOMETRY
+    # =========================================================
 
     def _gear_path(
         self,
@@ -288,9 +289,9 @@ class SettingsButton(QPushButton):
 
         return path
 
-    # ---------------------------------------------------------
-    # Painting
-    # ---------------------------------------------------------
+    # =========================================================
+    # PAINTING
+    # =========================================================
 
     def paintEvent(
         self,
@@ -423,7 +424,7 @@ class GlassHeader(QWidget):
 
     Layout:
 
-        eShokFix        Inicio | Servicios | POS | Buscar        ⚙ Usuario
+        eShokFix      Inicio | Servicios | POS | Emme/Search      ⚙ Usuario
 
     The navigation/search group is mathematically centered
     relative to the complete header.
@@ -461,14 +462,11 @@ class GlassHeader(QWidget):
         # =====================================================
         # ROOT
         #
-        # Three equal conceptual zones:
+        # LEFT          CENTER                    RIGHT
+        # Brand         Navigation + Emme         User
         #
-        #   LEFT          CENTER             RIGHT
-        #   Brand         Navigation         User
-        #
-        # The side zones expand equally.
-        # Their internal content is aligned to their own edge.
-        # This keeps CENTER mathematically centered.
+        # The side zones expand equally, keeping the center
+        # group mathematically centered.
         # =====================================================
 
         root = QHBoxLayout(
@@ -628,12 +626,12 @@ class GlassHeader(QWidget):
         )
 
         center_layout.setSpacing(
-            5
+            8
         )
 
-        # -----------------------------------------------------
-        # Navigation
-        # -----------------------------------------------------
+        # =====================================================
+        # NAVIGATION
+        # =====================================================
 
         navigation = QWidget(
             center_zone
@@ -704,53 +702,27 @@ class GlassHeader(QWidget):
             Qt.AlignmentFlag.AlignVCenter,
         )
 
-        # -----------------------------------------------------
-        # Search
-        # -----------------------------------------------------
+        # =====================================================
+        # GLOBAL EMME + SEARCH
+        #
+        # This is the main eShokFix search.
+        # It belongs to navigation, not Services.
+        # =====================================================
 
-        search = QPushButton(
-            "⌕  Buscar"
+        search = SearchControl(
+            center_zone
         )
 
-        search.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-
-        search.setFocusPolicy(
-            Qt.FocusPolicy.NoFocus
+        search.setFixedWidth(
+            390
         )
 
         search.setFixedHeight(
-            38
+            42
         )
 
-        search.setMinimumWidth(
-            108
-        )
-
-        search.setStyleSheet(
-            """
-            QPushButton {
-                background: rgba(255, 255, 255, 118);
-                color: #6F6879;
-                border: 1px solid rgba(255, 255, 255, 180);
-                border-radius: 19px;
-                padding: 0 14px;
-                font-family: "Segoe UI";
-                font-size: 11px;
-                font-weight: 500;
-            }
-
-            QPushButton:hover {
-                background: rgba(255, 255, 255, 185);
-                color: #503383;
-                border: 1px solid rgba(185, 157, 223, 120);
-            }
-
-            QPushButton:pressed {
-                background: rgba(233, 223, 247, 210);
-            }
-            """
+        search.search_input().setPlaceholderText(
+            "⌕   Buscar en eShokFix..."
         )
 
         center_layout.addWidget(
@@ -788,7 +760,7 @@ class GlassHeader(QWidget):
         )
 
         # -----------------------------------------------------
-        # Settings
+        # SETTINGS
         # -----------------------------------------------------
 
         settings = SettingsButton(
@@ -802,7 +774,7 @@ class GlassHeader(QWidget):
         )
 
         # -----------------------------------------------------
-        # User
+        # USER
         # -----------------------------------------------------
 
         user = QWidget(
@@ -925,26 +897,15 @@ class GlassHeader(QWidget):
         # FINAL DISTRIBUTION
         # =====================================================
 
-        # Left content hugs the left edge.
         left_layout.setAlignment(
             Qt.AlignmentFlag.AlignLeft
             | Qt.AlignmentFlag.AlignVCenter
         )
 
-        # Right content hugs the RIGHT edge.
         right_layout.setAlignment(
             Qt.AlignmentFlag.AlignRight
             | Qt.AlignmentFlag.AlignVCenter
         )
-
-        # The side zones receive equal stretch.
-        # The center group has fixed natural width.
-        #
-        # Therefore:
-        #
-        #     left space == right space
-        #
-        # and the navigation/search group stays centered.
 
         root.addWidget(
             left_zone,
