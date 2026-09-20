@@ -1522,7 +1522,7 @@ class ExpedienteView(QWidget):
         if order.client_id is not None:
             client = get_client(order.client_id)
             if client is not None:
-                phone = client.whatsapp or client.phone or ""
+                phone = client.whatsapp or ""
 
         phone = "".join(
             character for character in phone
@@ -1533,7 +1533,7 @@ class ExpedienteView(QWidget):
             GlassMessageBox.warning(
                 self,
                 "WhatsApp",
-                "Este cliente no tiene teléfono o WhatsApp registrado.",
+                "Este cliente no tiene un número de WhatsApp registrado.",
             )
             return
 
