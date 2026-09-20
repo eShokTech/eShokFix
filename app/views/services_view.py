@@ -1066,6 +1066,8 @@ class ServicesView(QWidget):
         for action in get_available_actions(
             status
         ):
+            if action == "CANCELAR":
+                continue
             button = QPushButton(
                 self.get_action_button_text(
                     action
