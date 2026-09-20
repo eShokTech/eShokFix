@@ -42,8 +42,7 @@ class GlassButton(QPushButton):
 
         self._mouse_position = QPointF(-1000, -1000)
 
-        # Tiny independent twinkle clock used only by the special
-        # Estado button while the pointer remains over it.
+        # Tiny animation clock used by special glass buttons.
         self._sparkle_phase = 0.0
         self._sparkle_timer = QTimer(self)
         self._sparkle_timer.setInterval(70)
@@ -180,7 +179,10 @@ class GlassButton(QPushButton):
     # =============================================================
 
     def _advance_sparkles(self):
-        if self.objectName() != "stateGlassButton":
+        if self.objectName() not in (
+            "stateGlassButton",
+            "timelineGlassButton",
+        ):
             return
 
         self._sparkle_phase += 0.22
@@ -202,7 +204,10 @@ class GlassButton(QPushButton):
         self._hover_animation.start()
 
         if (
-            self.objectName() == "stateGlassButton"
+            self.objectName() in (
+                "stateGlassButton",
+                "timelineGlassButton",
+            )
             and self.isEnabled()
         ):
             self._sparkle_timer.start()
@@ -210,7 +215,10 @@ class GlassButton(QPushButton):
         super().enterEvent(event)
 
     def leaveEvent(self, event):
-        if self.objectName() == "stateGlassButton":
+        if self.objectName() in (
+            "stateGlassButton",
+            "timelineGlassButton",
+        ):
             self._sparkle_timer.stop()
 
         self._hover_animation.stop()
@@ -764,6 +772,71 @@ class GlassButton(QPushButton):
                         point.x(),
                         point.y() + size,
                     ),
+                )
+
+        # ---------------------------------------------------------
+        # Timeline-button animation.
+        # A tiny vertical glass rail travels inside the button,
+        # making the purpose readable even before the label is read.
+        # ---------------------------------------------------------
+
+        if self.objectName() == "timelineGlassButton":
+            rail_x = body.left() + 15
+            rail_top = body.top() + 9
+            rail_bottom = body.bottom() - 9
+
+            painter.setPen(
+                QColor(
+                    139,
+                    88,
+                    199,
+                    int(105 + 75 * hover),
+                )
+            )
+            painter.drawLine(
+                QPointF(rail_x, rail_top),
+                QPointF(rail_x, rail_bottom),
+            )
+
+            for index, fraction in enumerate((0.0, 0.5, 1.0)):
+                y = (
+                    rail_top
+                    + fraction
+                    * (rail_bottom - rail_top)
+                )
+
+                wave = (
+                    0.5
+                    + 0.5
+                    * math.sin(
+                        self._sparkle_phase
+                        + index * 1.8
+                    )
+                )
+
+                pulse = hover * wave
+                radius = 2.1 + 1.5 * pulse
+
+                painter.setPen(
+                    QColor(
+                        139,
+                        88,
+                        199,
+                        int(145 + 80 * pulse),
+                    )
+                )
+                painter.setBrush(
+                    QColor(
+                        205,
+                        171,
+                        236,
+                        int(105 + 90 * pulse),
+                    )
+                )
+                painter.drawEllipse(
+                    QPointF(rail_x, y),
+                    radius,
+                    radius,
                 )
 
         # ---------------------------------------------------------
