@@ -1,10 +1,12 @@
 import os
+import shutil
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
+    QInputDialog,
     QMessageBox,
     QFrame,
     QHBoxLayout,
@@ -19,7 +21,10 @@ from PySide6.QtWidgets import (
 from app.models.evidence import ServiceOrderEvidence
 from app.services.evidence_service import (
     create_evidence,
+    delete_evidence,
+    get_evidence,
     get_service_order_evidence,
+    update_evidence,
 )
 from app.services.evidence_storage_service import (
     delete_stored_evidence,
@@ -367,6 +372,10 @@ class EvidenceView(QWidget):
         self.open_folder_button.setMinimumWidth(135)
         self.open_folder_button.setMinimumHeight(44)
 
+        self.open_folder_button.clicked.connect(
+            self.open_evidence_folder
+        )
+
         toolbar_layout.addWidget(
             self.open_folder_button
         )
@@ -379,6 +388,10 @@ class EvidenceView(QWidget):
         )
         self.export_button.setMinimumWidth(135)
         self.export_button.setMinimumHeight(44)
+
+        self.export_button.clicked.connect(
+            self.export_evidence
+        )
 
         toolbar_layout.addWidget(
             self.export_button
@@ -696,6 +709,14 @@ class EvidenceView(QWidget):
 
         self.open_button.clicked.connect(
             self.open_evidence
+        )
+
+        self.edit_button.clicked.connect(
+            self.edit_evidence
+        )
+
+        self.delete_button.clicked.connect(
+            self.delete_selected_evidence
         )
 
         details_layout.addLayout(
@@ -1238,6 +1259,210 @@ class EvidenceView(QWidget):
                     "Windows no pudo abrir el archivo.\n\n"
                     f"{exc}"
                 ),
+            )
+
+    # ================================================================
+    # FOLDER / EXPORT
+    # ================================================================
+
+    def open_evidence_folder(self):
+        """Abre la carpeta física de evidencias del expediente."""
+
+        try:
+            directory = self.get_service_order_directory()
+            directory.mkdir(parents=True, exist_ok=True)
+            os.startfile(str(directory))
+
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudo abrir la carpeta",
+                f"No fue posible abrir la carpeta de evidencias.\n\n{exc}",
+            )
+
+    def export_evidence(self):
+        """Exporta una copia de todas las evidencias del expediente."""
+
+        try:
+            evidences = get_service_order_evidence(self.order_id)
+
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudieron cargar las evidencias",
+                f"No fue posible preparar la exportación.\n\n{exc}",
+            )
+            return
+
+        existing = [
+            evidence
+            for evidence in evidences
+            if Path(evidence.file_path).is_file()
+        ]
+
+        if not existing:
+            GlassMessageBox.warning(
+                self,
+                "Sin evidencias para exportar",
+                "Este expediente no tiene archivos de evidencia disponibles para exportar.",
+            )
+            return
+
+        destination = QFileDialog.getExistingDirectory(
+            self,
+            "Seleccionar carpeta de destino",
+        )
+
+        if not destination:
+            return
+
+        destination_path = Path(destination)
+        exported = 0
+        failed = []
+
+        for evidence in existing:
+            source = Path(evidence.file_path)
+            target = destination_path / source.name
+
+            if target.exists():
+                stem = source.stem
+                suffix = source.suffix
+                counter = 2
+                while target.exists():
+                    target = destination_path / f"{stem} ({counter}){suffix}"
+                    counter += 1
+
+            try:
+                shutil.copy2(source, target)
+                exported += 1
+            except Exception as exc:
+                failed.append(f"{source.name}: {exc}")
+
+        if failed:
+            details = "\n".join(f"• {item}" for item in failed)
+            GlassMessageBox.warning(
+                self,
+                "Exportación parcial",
+                (
+                    f"Se exportaron {exported} de {len(existing)} evidencias.\n\n"
+                    f"No se pudieron exportar:\n{details}"
+                ),
+            )
+        else:
+            GlassMessageBox.information(
+                self,
+                "Exportación completada",
+                f"Se exportaron correctamente {exported} evidencias.",
+            )
+
+    # ================================================================
+    # EDIT / DELETE EVIDENCE
+    # ================================================================
+
+    def edit_evidence(self):
+        """Edita el tipo y la descripción de la evidencia seleccionada."""
+
+        if self.selected_evidence is None:
+            return
+
+        current = self.selected_evidence
+
+        evidence_type, accepted = QInputDialog.getText(
+            self,
+            "Editar evidencia",
+            "Tipo de evidencia:",
+            text=current.evidence_type or "Fotografía",
+        )
+
+        if not accepted:
+            return
+
+        description, accepted = QInputDialog.getMultiLineText(
+            self,
+            "Editar evidencia",
+            "Descripción:",
+            current.description or "",
+        )
+
+        if not accepted:
+            return
+
+        try:
+            fresh = get_evidence(current.id)
+            if fresh is None:
+                raise ValueError("La evidencia ya no existe.")
+
+            fresh.evidence_type = evidence_type.strip() or "Fotografía"
+            fresh.description = description.strip()
+            update_evidence(fresh)
+
+            self.load_evidence()
+
+            GlassMessageBox.information(
+                self,
+                "Evidencia actualizada",
+                "Los datos de la evidencia se actualizaron correctamente.",
+            )
+
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudo actualizar",
+                f"No fue posible actualizar la evidencia.\n\n{exc}",
+            )
+
+    def delete_selected_evidence(self):
+        """Elimina la evidencia seleccionada de la BD y del almacenamiento."""
+
+        if self.selected_evidence is None:
+            return
+
+        evidence = self.selected_evidence
+
+        confirmation = GlassMessageBox.question(
+            self,
+            "Eliminar evidencia",
+            (
+                "¿Seguro que deseas eliminar esta evidencia?\n\n"
+                "El registro y el archivo físico serán eliminados."
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+
+        if confirmation != QMessageBox.Yes:
+            return
+
+        try:
+            file_path = Path(evidence.file_path)
+            delete_evidence(evidence.id)
+
+            if file_path.exists() and file_path.is_file():
+                try:
+                    delete_stored_evidence(file_path)
+                except Exception as exc:
+                    GlassMessageBox.warning(
+                        self,
+                        "Evidencia eliminada con advertencia",
+                        (
+                            "El registro fue eliminado correctamente, pero no se pudo borrar "
+                            f"el archivo físico.\n\n{exc}"
+                        ),
+                    )
+
+            self.load_evidence()
+
+            GlassMessageBox.information(
+                self,
+                "Evidencia eliminada",
+                "La evidencia fue eliminada correctamente.",
+            )
+
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudo eliminar",
+                f"No fue posible eliminar la evidencia.\n\n{exc}",
             )
 
     # ================================================================
