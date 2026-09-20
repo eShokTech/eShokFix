@@ -869,7 +869,7 @@ class EvidenceView(QWidget):
         )
 
         if order is None:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Expediente no encontrado",
                 "No se encontró el expediente asociado.",
@@ -954,7 +954,7 @@ class EvidenceView(QWidget):
             )
 
             if stored_files:
-                QMessageBox.warning(
+                GlassMessageBox.warning(
                     self,
                     "Evidencias agregadas parcialmente",
                     (
@@ -966,7 +966,7 @@ class EvidenceView(QWidget):
                 )
 
             else:
-                QMessageBox.critical(
+                GlassMessageBox.critical(
                     self,
                     "No se pudieron agregar las evidencias",
                     (
@@ -976,7 +976,7 @@ class EvidenceView(QWidget):
                 )
 
         elif stored_files:
-            QMessageBox.information(
+            GlassMessageBox.information(
                 self,
                 "Evidencias agregadas",
                 (
@@ -1256,7 +1256,7 @@ class EvidenceView(QWidget):
         )
 
         if not file_path.exists() or not file_path.is_file():
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Archivo no encontrado",
                 "El archivo de la evidencia ya no existe en la ubicación registrada.",
@@ -1270,7 +1270,7 @@ class EvidenceView(QWidget):
             )
 
         except Exception as exc:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "No se pudo abrir la evidencia",
                 (
