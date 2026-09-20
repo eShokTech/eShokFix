@@ -1,5 +1,7 @@
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor
+from urllib.parse import quote
+
+from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
     QHeaderView,
@@ -1068,10 +1070,30 @@ class ServicesView(QWidget):
         ):
             if action == "CANCELAR":
                 continue
-            button = QPushButton(
+
+            if status == STATUS_LISTO and action == "INICIAR REPARACIÓN":
+                button = GlassButton(
+                    "📲 Avisar por WhatsApp",
+                    variant=GlassButton.SUCCESS,
+                )
+                button.setToolTip(
+                    "Enviar al cliente un mensaje por WhatsApp avisando que su equipo está listo"
+                )
+                button.clicked.connect(
+                    self.notify_ready_by_whatsapp
+                )
+                self.detail_status_actions_layout.addWidget(
+                    button
+                )
+                continue
+
+            button = GlassButton(
                 self.get_action_button_text(
                     action
-                )
+                ),
+                variant=self.get_action_button_variant(
+                    action
+                ),
             )
 
             button.setObjectName(
@@ -1126,6 +1148,81 @@ class ServicesView(QWidget):
             return "repairActionButton"
 
         return "statusActionButton"
+
+    def get_action_button_variant(self, action):
+        if action == "CANCELAR":
+            return GlassButton.DANGER
+
+        if action in ("MARCAR LISTO", "ENTREGAR"):
+            return GlassButton.SUCCESS
+
+        return GlassButton.SECONDARY
+
+    def notify_ready_by_whatsapp(self):
+        if self.selected_order_id is None:
+            return
+
+        selected_order = next(
+            (
+                order
+                for order in get_service_orders()
+                if order.id == self.selected_order_id
+            ),
+            None,
+        )
+
+        if selected_order is None:
+            return
+
+        phone = ""
+        if selected_order.client_id is not None:
+            client = get_client(selected_order.client_id)
+            if client is not None:
+                phone = (
+                    client.whatsapp
+                    or client.phone
+                    or ""
+                )
+
+        phone = "".join(
+            character
+            for character in phone
+            if character.isdigit()
+        )
+
+        if not phone:
+            GlassMessageBox.warning(
+                self,
+                "WhatsApp",
+                "Este cliente no tiene teléfono o WhatsApp registrado.",
+            )
+            return
+
+        if len(phone) == 10:
+            phone = "52" + phone
+
+        device = self.get_device_label(
+            selected_order.device_id
+        )
+
+        message = (
+            f"Hola {self.get_client_label(selected_order.client_id, selected_order.customer_name).split(' · ', 1)[-1]}, "
+            f"te avisamos de eShokFix que tu equipo {device} "
+            f"ya está listo para entrega. "
+            f"Tu expediente es {format_order_code(selected_order.folio)}. "
+            f"¡Gracias!"
+        )
+
+        url = QUrl(
+            f"https://wa.me/{phone}?text={quote(message)}"
+        )
+
+        if not QDesktopServices.openUrl(url):
+            GlassMessageBox.warning(
+                self,
+                "WhatsApp",
+                "No se pudo abrir WhatsApp en este equipo.",
+            )
 
     # =========================================================
     # STATUS ACTIONS
