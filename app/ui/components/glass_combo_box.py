@@ -15,11 +15,12 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QApplication,
-    QListWidget,
     QListWidgetItem,
     QSizePolicy,
     QWidget,
 )
+
+from app.ui.components.glass_list import GlassList
 
 
 class GlassComboSurface(QWidget):
@@ -172,15 +173,11 @@ class GlassComboBox(QWidget):
 
         self._hover_progress = 0.0
 
-        self._surface = GlassComboSurface(
-            self.parentWidget()
-        )
+        self._surface = GlassComboSurface()
 
         self._surface.hide()
 
-        self._list = QListWidget(
-            self.parentWidget()
-        )
+        self._list = GlassList()
 
         self._list.setFrameShape(
             QListWidget.Shape.NoFrame
@@ -222,18 +219,6 @@ class GlassComboBox(QWidget):
                 padding: 0px 12px;
                 margin: 0px;
                 min-height: 36px;
-            }
-
-            QListWidget::item:hover {
-                background: #F0E9F9;
-                color: #633FA0;
-                border-radius: 9px;
-            }
-
-            QListWidget::item:selected {
-                background: #EDE5FA;
-                color: #633FA0;
-                border-radius: 9px;
             }
             """
         )
@@ -517,7 +502,7 @@ class GlassComboBox(QWidget):
         if expanded == self._expanded:
             return
 
-        parent = self.parentWidget()
+        parent = self.window()
 
         if parent is None:
             return
@@ -593,8 +578,13 @@ class GlassComboBox(QWidget):
             * self._progress
         )
 
-        x = self.x()
-        y = self.y()
+        top_left = self.mapTo(
+            parent,
+            self.rect().topLeft(),
+        )
+
+        x = top_left.x()
+        y = top_left.y()
 
         if self._progress <= 0.001:
             self._surface.hide()
@@ -627,6 +617,8 @@ class GlassComboBox(QWidget):
             self.width(),
             list_height,
         )
+
+        self._list.raise_()
 
         self._surface.show()
         self._list.show()
