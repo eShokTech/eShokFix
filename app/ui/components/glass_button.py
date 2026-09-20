@@ -1,8 +1,11 @@
+import math
+
 from PySide6.QtCore import (
     QEasingCurve,
     QPointF,
     Property,
     QPropertyAnimation,
+    QTimer,
     Qt,
 )
 from PySide6.QtGui import (
@@ -36,6 +39,15 @@ class GlassButton(QPushButton):
         self._glow_progress = 0.0
 
         self._mouse_position = QPointF(-1000, -1000)
+
+        # Tiny independent twinkle clock used only by the special
+        # Estado button while the pointer remains over it.
+        self._sparkle_phase = 0.0
+        self._sparkle_timer = QTimer(self)
+        self._sparkle_timer.setInterval(70)
+        self._sparkle_timer.timeout.connect(
+            self._advance_sparkles
+        )
 
         self.setCursor(
             Qt.CursorShape.PointingHandCursor
@@ -162,6 +174,17 @@ class GlassButton(QPushButton):
         return self._variant
 
     # =============================================================
+    # Special Estado-button sparkle animation
+    # =============================================================
+
+    def _advance_sparkles(self):
+        if self.objectName() != "stateGlassButton":
+            return
+
+        self._sparkle_phase += 0.22
+        self.update()
+
+    # =============================================================
     # Interaction
     # =============================================================
 
@@ -176,9 +199,18 @@ class GlassButton(QPushButton):
 
         self._hover_animation.start()
 
+        if (
+            self.objectName() == "stateGlassButton"
+            and self.isEnabled()
+        ):
+            self._sparkle_timer.start()
+
         super().enterEvent(event)
 
     def leaveEvent(self, event):
+        if self.objectName() == "stateGlassButton":
+            self._sparkle_timer.stop()
+
         self._hover_animation.stop()
 
         self._hover_animation.setStartValue(
@@ -625,25 +657,6 @@ class GlassButton(QPushButton):
         # ---------------------------------------------------------
 
         if self.objectName() == "stateGlassButton":
-            sparkle_alpha = int(65 + 175 * hover)
-
-            sparkle_pen = QColor(
-                139,
-                88,
-                199,
-                sparkle_alpha,
-            )
-
-            painter.setPen(sparkle_pen)
-            painter.setBrush(
-                QColor(
-                    255,
-                    255,
-                    255,
-                    0,
-                )
-            )
-
             sparkle_points = (
                 QPointF(body.left() + 14, body.top() + 8),
                 QPointF(body.right() - 14, body.bottom() - 8),
@@ -651,15 +664,70 @@ class GlassButton(QPushButton):
                 QPointF(body.left() + 23, body.bottom() - 10),
             )
 
-            for point in sparkle_points:
-                size = 1.5 + (1.8 * hover)
+            for index, point in enumerate(sparkle_points):
+                # Each light has its own phase, so they twinkle
+                # independently like tiny tree lights.
+                wave = (
+                    0.5
+                    + 0.5
+                    * math.sin(
+                        self._sparkle_phase
+                        + index * 1.65
+                    )
+                )
+
+                brightness = hover * wave
+                sparkle_alpha = int(
+                    48 + 205 * brightness
+                )
+
+                sparkle_pen = QColor(
+                    139,
+                    88,
+                    199,
+                    sparkle_alpha,
+                )
+
+                painter.setPen(sparkle_pen)
+                painter.setBrush(
+                    QColor(
+                        190,
+                        145,
+                        232,
+                        int(45 * brightness),
+                    )
+                )
+
+                size = (
+                    1.2
+                    + 2.7 * brightness
+                )
+
+                painter.drawEllipse(
+                    point,
+                    max(0.8, size * 0.34),
+                    max(0.8, size * 0.34),
+                )
+
                 painter.drawLine(
-                    QPointF(point.x() - size, point.y()),
-                    QPointF(point.x() + size, point.y()),
+                    QPointF(
+                        point.x() - size,
+                        point.y(),
+                    ),
+                    QPointF(
+                        point.x() + size,
+                        point.y(),
+                    ),
                 )
                 painter.drawLine(
-                    QPointF(point.x(), point.y() - size),
-                    QPointF(point.x(), point.y() + size),
+                    QPointF(
+                        point.x(),
+                        point.y() - size,
+                    ),
+                    QPointF(
+                        point.x(),
+                        point.y() + size,
+                    ),
                 )
 
         # ---------------------------------------------------------
