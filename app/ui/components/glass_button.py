@@ -23,6 +23,8 @@ class GlassButton(QPushButton):
     PRIMARY = "primary"
     SECONDARY = "secondary"
     GHOST = "ghost"
+    SUCCESS = "success"
+    DANGER = "danger"
 
     def __init__(
         self,
@@ -284,6 +286,26 @@ class GlassButton(QPushButton):
                 "text": QColor(255, 255, 255, 255),
             }
 
+        if self._variant == self.SUCCESS:
+            return {
+                "top": QColor(226, 250, 235, 190),
+                "middle": QColor(199, 240, 214, 175),
+                "bottom": QColor(168, 226, 188, 160),
+                "border": QColor(255, 255, 255, 185),
+                "inner": QColor(255, 255, 255, 82),
+                "text": QColor(38, 111, 67, 255),
+            }
+
+        if self._variant == self.DANGER:
+            return {
+                "top": QColor(156, 73, 91, 190),
+                "middle": QColor(132, 54, 73, 178),
+                "bottom": QColor(105, 39, 56, 165),
+                "border": QColor(255, 255, 255, 145),
+                "inner": QColor(255, 255, 255, 70),
+                "text": QColor(255, 244, 247, 255),
+            }
+
         if self._variant == self.GHOST:
             return {
                 "top": QColor(255, 255, 255, 120),
@@ -458,6 +480,20 @@ class GlassButton(QPushButton):
                     255,
                     255,
                     int(72 * hover),
+                )
+            elif self._variant == self.SUCCESS:
+                glow_color = QColor(
+                    145,
+                    232,
+                    173,
+                    int(92 * hover),
+                )
+            elif self._variant == self.DANGER:
+                glow_color = QColor(
+                    215,
+                    119,
+                    141,
+                    int(92 * hover),
                 )
             else:
                 glow_color = QColor(
