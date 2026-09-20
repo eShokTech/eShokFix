@@ -1396,7 +1396,7 @@ class ExpedienteView(QWidget):
         )
 
         self.edit_button.setText(
-            "Editar" if not self.edit_mode else "Editar activo"
+            "Editar" if not self.edit_mode else "Editando..."
         )
 
         order = get_service_order(self.order_id)
@@ -1569,9 +1569,23 @@ class ExpedienteView(QWidget):
                 self.edit_currency.currentData()
                 or "MXN"
             )
-            order.notes = (
-                self.edit_notes.text().strip()
+            edited_notes = self.edit_notes.text().strip()
+
+            if edited_notes == "Sin notas registradas.":
+                edited_notes = ""
+
+            security_value = self.extract_note_value(
+                order.notes,
+                "Seguridad",
             )
+
+            if security_value != "-":
+                order.notes = (
+                    f"Seguridad: {security_value}"
+                    + (f"\n{edited_notes}" if edited_notes else "")
+                )
+            else:
+                order.notes = edited_notes
 
             update_service_order(order)
 
