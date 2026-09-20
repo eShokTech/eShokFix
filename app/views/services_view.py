@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QFrame,
@@ -44,6 +44,8 @@ from app.ui.components.glass_button import GlassButton
 
 
 class ServicesView(QWidget):
+    clients_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
 
@@ -105,6 +107,27 @@ class ServicesView(QWidget):
         )
 
         header.addStretch()
+
+        self.clients_button = GlassButton(
+            "Clientes",
+            variant=GlassButton.SECONDARY,
+        )
+
+        self.clients_button.setObjectName(
+            "secondaryButton"
+        )
+
+        self.clients_button.setCursor(
+            Qt.CursorShape.PointingHandCursor
+        )
+
+        self.clients_button.clicked.connect(
+            self.clients_requested.emit
+        )
+
+        header.addWidget(
+            self.clients_button
+        )
 
         self.new_button = GlassButton(
             "+ Nuevo expediente",
