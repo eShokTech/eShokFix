@@ -16,6 +16,7 @@ from app.services.service_order_service import (
     update_service_order,
     get_available_actions,
     apply_service_order_action,
+    reopen_delivered_service_order,
     STATUS_REGISTRADO,
     STATUS_DIAGNOSTICO,
     STATUS_ESPERANDO_AUTORIZACION,
@@ -1290,11 +1291,8 @@ class ExpedienteView(QWidget):
 
         can_change_status = (
             self.edit_mode
-            and status not in {
-                STATUS_ENTREGADO,
-                STATUS_CANCELADO,
-            }
-            and bool(get_available_actions(status))
+            and status != STATUS_CANCELADO
+            and bool(self.get_status_options(status))
         )
 
         self.change_status_button.setEnabled(
@@ -1405,11 +1403,8 @@ class ExpedienteView(QWidget):
             status = order.status or STATUS_REGISTRADO
             can_change_status = (
                 self.edit_mode
-                and status not in {
-                    STATUS_ENTREGADO,
-                    STATUS_CANCELADO,
-                }
-                and bool(get_available_actions(status))
+                and status != STATUS_CANCELADO
+                and bool(self.get_status_options(status))
             )
             self.change_status_button.setEnabled(
                 can_change_status
@@ -1437,10 +1432,7 @@ class ExpedienteView(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
-        for action in get_available_actions(status):
-            if action == "CANCELAR":
-                continue
-
+        for action in self.get_status_options(status):
             button = GlassButton(
                 self.get_action_button_text(action),
                 variant=GlassButton.SECONDARY,
@@ -1454,6 +1446,22 @@ class ExpedienteView(QWidget):
 
         self.status_actions_layout.addStretch()
 
+    def get_status_options(self, status):
+        if status == STATUS_ENTREGADO:
+            return [
+                STATUS_REGISTRADO,
+                STATUS_DIAGNOSTICO,
+                STATUS_ESPERANDO_AUTORIZACION,
+                STATUS_EN_REPARACION,
+                STATUS_LISTO,
+            ]
+
+        return [
+            action
+            for action in get_available_actions(status)
+            if action != "CANCELAR"
+        ]
+
     def get_action_button_text(self, action):
         return {
             "INICIAR DIAGNÓSTICO": "🔎 Diagnóstico",
@@ -1462,6 +1470,11 @@ class ExpedienteView(QWidget):
             "MARCAR LISTO": "✓ Listo",
             "ENTREGAR": "✓ Entregar",
             "CANCELAR": "✕ Cancelar",
+            STATUS_REGISTRADO: "↩ Registrado",
+            STATUS_DIAGNOSTICO: "↩ Diagnóstico",
+            STATUS_ESPERANDO_AUTORIZACION: "↩ Autorización",
+            STATUS_EN_REPARACION: "↩ Reparación",
+            STATUS_LISTO: "↩ Listo",
         }.get(action, action)
 
     def get_action_target_label(self, action):
@@ -1472,6 +1485,11 @@ class ExpedienteView(QWidget):
             "MARCAR LISTO": STATUS_LISTO,
             "ENTREGAR": STATUS_ENTREGADO,
             "CANCELAR": STATUS_CANCELADO,
+            STATUS_REGISTRADO: STATUS_REGISTRADO,
+            STATUS_DIAGNOSTICO: STATUS_DIAGNOSTICO,
+            STATUS_ESPERANDO_AUTORIZACION: STATUS_ESPERANDO_AUTORIZACION,
+            STATUS_EN_REPARACION: STATUS_EN_REPARACION,
+            STATUS_LISTO: STATUS_LISTO,
         }.get(action, action)
 
     def execute_status_action(self, action):
@@ -1498,10 +1516,16 @@ class ExpedienteView(QWidget):
             return
 
         try:
-            apply_service_order_action(
-                self.order_id,
-                action,
-            )
+            if order.status == STATUS_ENTREGADO:
+                reopen_delivered_service_order(
+                    self.order_id,
+                    action,
+                )
+            else:
+                apply_service_order_action(
+                    self.order_id,
+                    action,
+                )
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
