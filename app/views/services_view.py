@@ -117,6 +117,14 @@ class ServicesView(QWidget):
             "secondaryButton"
         )
 
+        self.clients_button.setMinimumWidth(
+            140
+        )
+
+        self.clients_button.setMinimumHeight(
+            42
+        )
+
         self.clients_button.setCursor(
             Qt.CursorShape.PointingHandCursor
         )
