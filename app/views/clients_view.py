@@ -286,8 +286,6 @@ class ClientsView(QWidget):
     expediente_requested = Signal(int)
 
     def __init__(self, parent=None):
-
-    def __init__(self, parent=None):
         super().__init__(parent)
 
         self.selected_client_id = None
