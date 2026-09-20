@@ -33,7 +33,7 @@ from app.services.diagnosis_service import (
     save_service_diagnosis,
     DIAGNOSIS_EDITABLE_STATUSES,
 )
-from app.services.client_service import get_client
+from app.services.client_service import get_client, update_client
 from app.services.device_service import get_device
 from app.utils.identifiers import (
     format_client_code,
@@ -602,6 +602,16 @@ class ExpedienteView(QWidget):
             edit_grid, 2, 2, "Notas / observaciones"
         )
 
+        self.edit_phone = self.create_edit_field(
+            edit_grid, 3, 0, "Teléfono (llamadas)"
+        )
+        self.edit_whatsapp = self.create_edit_field(
+            edit_grid, 3, 1, "WhatsApp (mensajes)"
+        )
+        self.edit_email = self.create_edit_field(
+            edit_grid, 3, 2, "Correo"
+        )
+
         edit_grid.setColumnStretch(0, 1)
         edit_grid.setColumnStretch(1, 1)
         edit_grid.setColumnStretch(2, 1)
@@ -674,6 +684,11 @@ class ExpedienteView(QWidget):
             "Teléfono",
         )
 
+        self.client_whatsapp = self.create_field(
+            client_layout,
+            "WhatsApp",
+        )
+
         self.client_email = self.create_field(
             client_layout,
             "Correo",
@@ -684,6 +699,7 @@ class ExpedienteView(QWidget):
 
         client_row.addLayout(self.client_name[0], 2)
         client_row.addLayout(self.client_phone[0], 1)
+        client_row.addLayout(self.client_whatsapp[0], 1)
         client_row.addLayout(self.client_email[0], 2)
 
         self.clear_layout(client_layout)
@@ -1185,6 +1201,11 @@ class ExpedienteView(QWidget):
                 or "Sin teléfono"
             )
 
+            self.client_whatsapp[1].setText(
+                client.whatsapp
+                or "Sin WhatsApp"
+            )
+
             self.client_email[1].setText(
                 getattr(client, "email", "")
                 or "Sin correo"
@@ -1195,6 +1216,7 @@ class ExpedienteView(QWidget):
                 "Sin cliente"
             )
             self.client_phone[1].setText("-")
+            self.client_whatsapp[1].setText("-")
             self.client_email[1].setText("-")
 
         if device:
@@ -1383,6 +1405,11 @@ class ExpedienteView(QWidget):
             if order.notes
             else ""
         )
+
+        client = get_client(order.client_id) if order.client_id is not None else None
+        self.edit_phone.setText(client.phone if client is not None else "")
+        self.edit_whatsapp.setText(client.whatsapp if client is not None else "")
+        self.edit_email.setText(client.email if client is not None else "")
 
     def toggle_edit_mode(self):
         self.set_edit_mode(
@@ -1703,6 +1730,22 @@ class ExpedienteView(QWidget):
                 order.notes = edited_notes
 
             update_service_order(order)
+
+            client = (
+                get_client(order.client_id)
+                if order.client_id is not None
+                else None
+            )
+
+            if client is not None:
+                client.phone = self.edit_phone.text().strip()
+                client.whatsapp = self.edit_whatsapp.text().strip()
+                client.email = self.edit_email.text().strip()
+
+                if not update_client(client):
+                    raise ValueError(
+                        "No se pudieron actualizar los datos de contacto del cliente."
+                    )
 
         except ValueError as exc:
             GlassMessageBox.warning(
