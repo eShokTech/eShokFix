@@ -65,11 +65,6 @@ class EvidenceView(QWidget):
                 background: #f7f7fb;
             }
 
-            QFrame#headerFrame {
-                background: white;
-                border-bottom: 1px solid #e5e5eb;
-            }
-
             QPushButton#backButton {
                 background: transparent;
                 border: none;
@@ -102,12 +97,6 @@ class EvidenceView(QWidget):
                 font-weight: 800;
             }
 
-            QFrame#toolbarFrame {
-                background: white;
-                border: 1px solid #e4e4eb;
-                border-radius: 12px;
-            }
-
             QPushButton#primaryButton {
                 background: #6b46c1;
                 color: white;
@@ -134,13 +123,6 @@ class EvidenceView(QWidget):
 
             QPushButton#secondaryButton:hover {
                 background: #e4dcf9;
-            }
-
-            QFrame#galleryCard,
-            QFrame#detailsCard {
-                background: white;
-                border: 1px solid #e4e4eb;
-                border-radius: 12px;
             }
 
             QLabel#sectionTitle {
@@ -237,7 +219,7 @@ class EvidenceView(QWidget):
         # HEADER
         # ============================================================
 
-        header = QFrame()
+        header = GlassCard(radius=20, shadow=True, tint="soft")
 
         header.setObjectName(
             "headerFrame"
@@ -339,7 +321,7 @@ class EvidenceView(QWidget):
         # TOOLBAR
         # ============================================================
 
-        toolbar = QFrame()
+        toolbar = GlassCard(radius=18, shadow=True, tint="soft")
 
         toolbar.setObjectName(
             "toolbarFrame"
@@ -417,7 +399,7 @@ class EvidenceView(QWidget):
         # GALLERY
         # ------------------------------------------------------------
 
-        gallery_card = QFrame()
+        gallery_card = GlassCard(radius=22, shadow=True, tint="soft")
 
         gallery_card.setObjectName(
             "galleryCard"
@@ -522,7 +504,7 @@ class EvidenceView(QWidget):
         # DETAILS
         # ------------------------------------------------------------
 
-        details_card = QFrame()
+        details_card = GlassCard(radius=22, shadow=True, tint="soft")
 
         details_card.setObjectName(
             "detailsCard"
