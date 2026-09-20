@@ -5,7 +5,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QGridLayout,
     QLabel,
-    QPushButton,
     QFrame,
     QSizePolicy,
     QTextEdit,
@@ -308,9 +307,12 @@ class ExpedienteView(QWidget):
         header_layout = QGridLayout(header)
         header_layout.setContentsMargins(24, 0, 24, 0)
 
-        self.back_button = QPushButton("←  Servicios")
-        self.back_button.setObjectName("backButton")
-        self.back_button.setCursor(Qt.PointingHandCursor)
+        self.back_button = GlassButton(
+            "←  Servicios",
+            variant=GlassButton.GHOST,
+        )
+        self.back_button.setMinimumWidth(135)
+        self.back_button.setMinimumHeight(44)
         self.back_button.clicked.connect(self.back_requested.emit)
 
         header_layout.addWidget(
@@ -700,15 +702,12 @@ class ExpedienteView(QWidget):
         diagnosis_top.addWidget(self.diagnosis_hint)
         diagnosis_top.addStretch()
 
-        self.diagnosis_save_button = QPushButton(
-            "Guardar diagnóstico"
+        self.diagnosis_save_button = GlassButton(
+            "Guardar diagnóstico",
+            variant=GlassButton.PRIMARY,
         )
-        self.diagnosis_save_button.setObjectName(
-            "diagnosisSaveButton"
-        )
-        self.diagnosis_save_button.setCursor(
-            Qt.PointingHandCursor
-        )
+        self.diagnosis_save_button.setMinimumWidth(170)
+        self.diagnosis_save_button.setMinimumHeight(44)
         self.diagnosis_save_button.clicked.connect(
             self.save_diagnosis
         )
