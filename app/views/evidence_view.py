@@ -29,6 +29,9 @@ from app.services.evidence_storage_service import (
 from app.services.service_order_service import (
     get_service_order,
 )
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_message_box import GlassMessageBox
 
 
 class EvidenceView(QWidget):
@@ -906,7 +909,8 @@ class EvidenceView(QWidget):
         self.load_evidence()
 
         if failed_files:
-            failed_names = "\n".join(
+            failed_names = "
+".join(
                 f"• {name}: {error}"
                 for name, error in failed_files
             )
@@ -917,8 +921,11 @@ class EvidenceView(QWidget):
                     "Evidencias agregadas parcialmente",
                     (
                         f"Se agregaron {len(stored_files)} "
-                        f"de {len(file_paths)} evidencias.\n\n"
-                        f"No se pudieron agregar:\n"
+                        f"de {len(file_paths)} evidencias.
+
+"
+                        f"No se pudieron agregar:
+"
                         f"{failed_names}"
                     ),
                 )
@@ -928,7 +935,9 @@ class EvidenceView(QWidget):
                     self,
                     "No se pudieron agregar las evidencias",
                     (
-                        "Ninguna evidencia pudo registrarse.\n\n"
+                        "Ninguna evidencia pudo registrarse.
+
+"
                         f"{failed_names}"
                     ),
                 )
@@ -1232,7 +1241,9 @@ class EvidenceView(QWidget):
                 self,
                 "No se pudo abrir la evidencia",
                 (
-                    "Windows no pudo abrir el archivo.\n\n"
+                    "Windows no pudo abrir el archivo.
+
+"
                     f"{exc}"
                 ),
             )
