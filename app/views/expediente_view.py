@@ -1351,7 +1351,7 @@ class ExpedienteView(QWidget):
 
     def populate_edit_fields(self, order):
         self.edit_service.setText(
-            self.extract_service_name(order.failure_description)
+            order.failure_description or ""
         )
         self.edit_technician.setText(
             order.technician or ""
@@ -1438,6 +1438,9 @@ class ExpedienteView(QWidget):
                 widget.deleteLater()
 
         for action in get_available_actions(status):
+            if action == "CANCELAR":
+                continue
+
             button = GlassButton(
                 self.get_action_button_text(action),
                 variant=GlassButton.SECONDARY,
