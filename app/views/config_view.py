@@ -437,7 +437,7 @@ class ConfigView(QWidget):
         )
 
         if not path_text:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Ruta obligatoria",
                 "Debes seleccionar una carpeta para almacenar las evidencias.",
@@ -473,7 +473,7 @@ class ConfigView(QWidget):
             )
 
         except Exception as exc:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "No se pudo guardar",
                 (
@@ -495,7 +495,7 @@ class ConfigView(QWidget):
             "Ruta de almacenamiento guardada correctamente."
         )
 
-        QMessageBox.information(
+        GlassMessageBox.information(
             self,
             "Configuración guardada",
             (
