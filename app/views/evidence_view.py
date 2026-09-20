@@ -1235,9 +1235,7 @@ class EvidenceView(QWidget):
                 self,
                 "No se pudo abrir la evidencia",
                 (
-                    "Windows no pudo abrir el archivo.
-
-"
+                    "Windows no pudo abrir el archivo.\n\n"
                     f"{exc}"
                 ),
             )
