@@ -25,6 +25,7 @@ from app.utils.identifiers import (
     format_device_code,
     format_order_code,
 )
+from app.ui.components.glass_button import GlassButton
 
 
 class ExpedienteView(QWidget):
@@ -334,7 +335,10 @@ class ExpedienteView(QWidget):
 
         header_layout.addLayout(title_layout, 0, 1)
 
-        self.edit_button = QPushButton("Editar")
+        self.edit_button = GlassButton(
+            "Editar",
+            variant=GlassButton.SECONDARY,
+        )
         self.edit_button.setObjectName("editButton")
         self.edit_button.setEnabled(False)
 
@@ -761,8 +765,9 @@ class ExpedienteView(QWidget):
         evidence_container.setContentsMargins(0, 0, 0, 0)
         evidence_container.setSpacing(0)
 
-        self.evidence_button = QPushButton(
-            "📷  Evidencias"
+        self.evidence_button = GlassButton(
+            "📷  Evidencias",
+            variant=GlassButton.PRIMARY,
         )
         self.evidence_button.setObjectName(
             "evidenceButton"
