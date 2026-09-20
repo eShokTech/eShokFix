@@ -10,18 +10,28 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QTableWidget,
     QTableWidgetItem,
+    QListWidget,
+    QListWidgetItem,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
 
 from app.models.client import Client
+from app.models.device import Device
 from app.services.client_service import (
     create_client,
     delete_client,
     get_client,
     search_clients,
     update_client,
+)
+from app.services.device_service import (
+    create_device,
+    get_devices_by_client,
+)
+from app.services.service_order_service import (
+    get_latest_service_order_by_device,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_dialog import GlassDialog
@@ -183,15 +193,105 @@ class ClientDialog(GlassDialog):
         self.accept()
 
 
+class DeviceDialog(GlassDialog):
+    """Formulario Glass para registrar un equipo dentro de un cliente."""
+
+    def __init__(self, client, parent=None):
+        super().__init__(parent=parent, title="Agregar equipo")
+        self.client = client
+        self.setWindowTitle("Agregar equipo")
+        self.setMinimumSize(520, 520)
+        self.resize(580, 570)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(34, 30, 34, 30)
+        layout.setSpacing(14)
+
+        title = QLabel(f"Equipo de {client.name}")
+        title.setObjectName("dialogTitle")
+        layout.addWidget(title)
+
+        form = QFormLayout()
+        form.setSpacing(11)
+
+        self.brand_input = GlassInput(); self.brand_input.setPlaceholderText("Marca")
+        self.model_input = GlassInput(); self.model_input.setPlaceholderText("Modelo")
+        self.imei_input = GlassInput(); self.imei_input.setPlaceholderText("IMEI")
+        self.imei2_input = GlassInput(); self.imei2_input.setPlaceholderText("IMEI 2")
+        self.serial_input = GlassInput(); self.serial_input.setPlaceholderText("Número de serie")
+        self.color_input = GlassInput(); self.color_input.setPlaceholderText("Color")
+        self.password_input = GlassInput(); self.password_input.setPlaceholderText("Referencia de seguridad / acceso")
+        self.notes_input = GlassInput(); self.notes_input.setPlaceholderText("Notas del equipo")
+
+        form.addRow("Marca *", self.brand_input)
+        form.addRow("Modelo *", self.model_input)
+        form.addRow("IMEI", self.imei_input)
+        form.addRow("IMEI 2", self.imei2_input)
+        form.addRow("Serie", self.serial_input)
+        form.addRow("Color", self.color_input)
+        form.addRow("Seguridad", self.password_input)
+        form.addRow("Notas", self.notes_input)
+        layout.addLayout(form)
+        layout.addStretch()
+
+        buttons = QHBoxLayout(); buttons.addStretch(); buttons.setSpacing(10)
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        save = GlassButton("Guardar equipo", variant=GlassButton.PRIMARY)
+        cancel.setMinimumWidth(125); save.setMinimumWidth(145)
+        cancel.clicked.connect(self.reject); save.clicked.connect(self.save)
+        buttons.addWidget(cancel); buttons.addWidget(save)
+        layout.addLayout(buttons)
+
+        self.setStyleSheet("""
+            #dialogTitle { color: #292631; font-size: 22px; font-weight: 800; }
+            QLabel { color: #625C6B; font-size: 13px; font-weight: 600; }
+        """)
+
+    def save(self):
+        brand = self.brand_input.text().strip()
+        model = self.model_input.text().strip()
+        if not brand or not model:
+            GlassMessageBox.warning(self, "Dato requerido", "Marca y modelo son obligatorios.")
+            return
+
+        device = Device(
+            client_id=self.client.id,
+            brand=brand,
+            model=model,
+            imei=self.imei_input.text().strip(),
+            imei2=self.imei2_input.text().strip(),
+            serial_number=self.serial_input.text().strip(),
+            color=self.color_input.text().strip(),
+            password_note=self.password_input.text().strip(),
+            notes=self.notes_input.text().strip(),
+        )
+
+        try:
+            device_id = create_device(device)
+        except Exception as exc:
+            GlassMessageBox.critical(self, "Equipo", f"No se pudo registrar el equipo.\\n\\n{exc}")
+            return
+
+        if not device_id:
+            GlassMessageBox.critical(self, "Equipo", "No se pudo registrar el equipo.")
+            return
+
+        self.accept()
+
+
 class ClientsView(QWidget):
     """Vista principal del módulo de clientes."""
 
     back_requested = Signal()
+    expediente_requested = Signal(int)
+
+    def __init__(self, parent=None):
 
     def __init__(self, parent=None):
         super().__init__(parent)
 
         self.selected_client_id = None
+        self.selected_device_id = None
 
         self.build_ui()
         self.load_clients()
@@ -410,27 +510,41 @@ class ClientsView(QWidget):
         devices_title.setObjectName("sectionTitle")
         devices_layout.addWidget(devices_title)
 
-        devices_text = QLabel(
-            "Aquí aparecerán los equipos asociados "
-            "a este cliente."
+        self.devices_list = QListWidget()
+        self.devices_list.setObjectName("devicesList")
+        self.devices_list.setSelectionMode(
+            QAbstractItemView.SingleSelection
         )
-        devices_text.setObjectName("detailsText")
-        devices_text.setWordWrap(True)
+        self.devices_list.setMinimumHeight(120)
+        self.devices_list.itemSelectionChanged.connect(
+            self.device_selected
+        )
+        devices_layout.addWidget(self.devices_list, 1)
 
-        devices_layout.addWidget(devices_text)
-        devices_layout.addStretch()
+        device_actions = QHBoxLayout()
+        device_actions.setSpacing(8)
+
+        self.view_expediente_button = GlassButton(
+            "Ver expediente",
+            variant=GlassButton.PRIMARY,
+        )
+        self.view_expediente_button.setEnabled(False)
+        self.view_expediente_button.clicked.connect(
+            self.view_selected_expediente
+        )
 
         self.add_device_button = GlassButton(
             "+ Agregar equipo",
             variant=GlassButton.SECONDARY,
         )
         self.add_device_button.setEnabled(False)
-
-        devices_layout.addWidget(
-            self.add_device_button,
-            0,
-            Qt.AlignmentFlag.AlignLeft,
+        self.add_device_button.clicked.connect(
+            self.add_device
         )
+
+        device_actions.addWidget(self.view_expediente_button)
+        device_actions.addWidget(self.add_device_button)
+        devices_layout.addLayout(device_actions)
 
         bottom_layout.addWidget(devices, 1)
         main_layout.addLayout(bottom_layout)
@@ -493,6 +607,25 @@ class ClientsView(QWidget):
             #detailsText {
                 color: #77717F;
                 font-size: 13px;
+            }
+
+            #devicesList {
+                background: rgba(250, 248, 253, 180);
+                border: 1px solid rgba(220, 214, 230, 150);
+                border-radius: 12px;
+                color: #4F4A58;
+                padding: 5px;
+                outline: none;
+            }
+
+            #devicesList::item {
+                padding: 9px 10px;
+                border-radius: 8px;
+            }
+
+            #devicesList::item:selected {
+                background: rgba(139, 88, 199, 38);
+                color: #292631;
             }
 
             QScrollBar:vertical {
@@ -562,6 +695,10 @@ class ClientsView(QWidget):
 
         self.edit_button.setEnabled(False)
         self.delete_button.setEnabled(False)
+        self.devices_list.clear()
+        self.selected_device_id = None
+        self.view_expediente_button.setEnabled(False)
+        self.add_device_button.setEnabled(False)
 
     def client_selected(self):
         row = self.table.currentRow()
@@ -597,6 +734,96 @@ class ClientsView(QWidget):
 
         self.edit_button.setEnabled(True)
         self.delete_button.setEnabled(True)
+        self.add_device_button.setEnabled(True)
+        self.load_devices()
+
+    def load_devices(self):
+        self.devices_list.clear()
+        self.selected_device_id = None
+        self.view_expediente_button.setEnabled(False)
+
+        if self.selected_client_id is None:
+            return
+
+        for device in get_devices_by_client(self.selected_client_id):
+            label = " ".join(
+                part for part in [
+                    device.brand,
+                    device.model,
+                ] if part
+            ) or "Equipo sin identificar"
+
+            item = QListWidgetItem(
+                f"Equipo {device.client_device_number or '-'} · {label}"
+            )
+            item.setData(Qt.UserRole, device.id)
+            item.setToolTip(
+                f"IMEI: {device.imei or 'No registrado'}\\n"
+                f"Serie: {device.serial_number or 'No registrado'}"
+            )
+            self.devices_list.addItem(item)
+
+        if self.devices_list.count() == 0:
+            item = QListWidgetItem("Este cliente aún no tiene equipos registrados.")
+            item.setFlags(Qt.ItemIsEnabled)
+            self.devices_list.addItem(item)
+
+    def device_selected(self):
+        items = self.devices_list.selectedItems()
+
+        if not items:
+            self.selected_device_id = None
+            self.view_expediente_button.setEnabled(False)
+            return
+
+        device_id = items[0].data(Qt.UserRole)
+
+        if device_id is None:
+            self.selected_device_id = None
+            self.view_expediente_button.setEnabled(False)
+            return
+
+        self.selected_device_id = int(device_id)
+        self.view_expediente_button.setEnabled(
+            get_latest_service_order_by_device(self.selected_device_id) is not None
+        )
+
+    def add_device(self):
+        if self.selected_client_id is None:
+            return
+
+        client = get_client(self.selected_client_id)
+
+        if client is None:
+            return
+
+        dialog = DeviceDialog(client, parent=self)
+
+        if dialog.exec() == QDialog.Accepted:
+            self.load_devices()
+            GlassMessageBox.information(
+                self,
+                "Equipo agregado",
+                "El equipo fue agregado correctamente al cliente.",
+            )
+
+    def view_selected_expediente(self):
+        if self.selected_device_id is None:
+            return
+
+        order = get_latest_service_order_by_device(
+            self.selected_device_id
+        )
+
+        if order is None:
+            GlassMessageBox.information(
+                self,
+                "Expediente",
+                "Este equipo todavía no tiene un expediente registrado.",
+            )
+            return
+
+        self.expediente_requested.emit(order.id)
 
     def new_client(self):
         dialog = ClientDialog(parent=self)
