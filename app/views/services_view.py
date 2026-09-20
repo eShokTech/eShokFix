@@ -41,6 +41,7 @@ from app.services.search_service import search
 from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
 from app.views.evidence_view import EvidenceView
+from app.views.timeline_view import TimelineView
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -56,6 +57,7 @@ class ServicesView(QWidget):
         self._service_form = None
         self._expediente_view = None
         self._evidence_view = None
+        self._timeline_view = None
 
         self.build_ui()
         self.load_orders()
@@ -624,6 +626,23 @@ class ServicesView(QWidget):
             0
         )
 
+        self.timeline_page = QWidget()
+
+        self.timeline_layout = QVBoxLayout(
+            self.timeline_page
+        )
+
+        self.timeline_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
+
+        self.timeline_layout.setSpacing(
+            0
+        )
+
         self.pages.addWidget(
             self.services_page
         )
@@ -638,6 +657,10 @@ class ServicesView(QWidget):
 
         self.pages.addWidget(
             self.evidence_page
+        )
+
+        self.pages.addWidget(
+            self.timeline_page
         )
 
         self.pages.setCurrentWidget(
@@ -1398,6 +1421,9 @@ class ServicesView(QWidget):
         self._expediente_view.evidence_requested.connect(
             self.open_evidence
         )
+        self._expediente_view.timeline_requested.connect(
+            self.open_timeline
+        )
 
         self.pages.setCurrentWidget(
             self.expediente_page
@@ -1435,6 +1461,9 @@ class ServicesView(QWidget):
         self._expediente_view.evidence_requested.connect(
             self.open_evidence
         )
+        self._expediente_view.timeline_requested.connect(
+            self.open_timeline
+        )
 
         self.pages.setCurrentWidget(
             self.expediente_page
@@ -1458,6 +1487,55 @@ class ServicesView(QWidget):
         )
 
         self.load_orders()
+
+    # =========================================================
+    # LÍNEA DE TIEMPO
+    # =========================================================
+
+    def open_timeline(self):
+        if self.selected_order_id is None:
+            return
+
+        if self._evidence_view is not None:
+            self.close_evidence()
+
+        if self._timeline_view is not None:
+            self.timeline_layout.removeWidget(
+                self._timeline_view
+            )
+
+            self._timeline_view.deleteLater()
+            self._timeline_view = None
+
+        self._timeline_view = TimelineView(
+            self.selected_order_id,
+            self.timeline_page,
+        )
+
+        self.timeline_layout.addWidget(
+            self._timeline_view
+        )
+
+        self._timeline_view.back_requested.connect(
+            self.close_timeline
+        )
+
+        self.pages.setCurrentWidget(
+            self.timeline_page
+        )
+
+    def close_timeline(self):
+        if self._timeline_view is not None:
+            self.timeline_layout.removeWidget(
+                self._timeline_view
+            )
+
+            self._timeline_view.deleteLater()
+            self._timeline_view = None
+
+        self.pages.setCurrentWidget(
+            self.expediente_page
+        )
 
     # =========================================================
     # EVIDENCIA
