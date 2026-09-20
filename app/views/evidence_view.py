@@ -11,7 +11,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QListWidget,
     QListWidgetItem,
-    QPushButton,
     QSizePolicy,
     QVBoxLayout,
     QWidget,
@@ -259,17 +258,12 @@ class EvidenceView(QWidget):
             0,
         )
 
-        self.back_button = QPushButton(
-            "←  Expediente"
+        self.back_button = GlassButton(
+            "←  Expediente",
+            variant=GlassButton.GHOST,
         )
-
-        self.back_button.setObjectName(
-            "backButton"
-        )
-
-        self.back_button.setCursor(
-            Qt.PointingHandCursor
-        )
+        self.back_button.setMinimumWidth(145)
+        self.back_button.setMinimumHeight(44)
 
         self.back_button.clicked.connect(
             self.back_requested.emit
@@ -366,17 +360,12 @@ class EvidenceView(QWidget):
             8
         )
 
-        self.add_button = QPushButton(
-            "+ Agregar evidencia"
+        self.add_button = GlassButton(
+            "+ Agregar evidencia",
+            variant=GlassButton.PRIMARY,
         )
-
-        self.add_button.setObjectName(
-            "primaryButton"
-        )
-
-        self.add_button.setCursor(
-            Qt.PointingHandCursor
-        )
+        self.add_button.setMinimumWidth(165)
+        self.add_button.setMinimumHeight(44)
 
         self.add_button.clicked.connect(
             self.add_evidence
@@ -386,17 +375,12 @@ class EvidenceView(QWidget):
             self.add_button
         )
 
-        self.open_folder_button = QPushButton(
-            "Abrir carpeta"
+        self.open_folder_button = GlassButton(
+            "Abrir carpeta",
+            variant=GlassButton.SECONDARY,
         )
-
-        self.open_folder_button.setObjectName(
-            "secondaryButton"
-        )
-
-        self.open_folder_button.setCursor(
-            Qt.PointingHandCursor
-        )
+        self.open_folder_button.setMinimumWidth(135)
+        self.open_folder_button.setMinimumHeight(44)
 
         toolbar_layout.addWidget(
             self.open_folder_button
@@ -404,17 +388,12 @@ class EvidenceView(QWidget):
 
         toolbar_layout.addStretch()
 
-        self.export_button = QPushButton(
-            "Exportar fotos"
+        self.export_button = GlassButton(
+            "Exportar fotos",
+            variant=GlassButton.SECONDARY,
         )
-
-        self.export_button.setObjectName(
-            "secondaryButton"
-        )
-
-        self.export_button.setCursor(
-            Qt.PointingHandCursor
-        )
+        self.export_button.setMinimumWidth(135)
+        self.export_button.setMinimumHeight(44)
 
         toolbar_layout.addWidget(
             self.export_button
@@ -696,29 +675,26 @@ class EvidenceView(QWidget):
             6
         )
 
-        self.open_button = QPushButton(
-            "Abrir"
+        self.open_button = GlassButton(
+            "Abrir",
+            variant=GlassButton.SECONDARY,
         )
+        self.open_button.setMinimumWidth(82)
+        self.open_button.setMinimumHeight(40)
 
-        self.open_button.setObjectName(
-            "disabledActionButton"
+        self.edit_button = GlassButton(
+            "Editar",
+            variant=GlassButton.SECONDARY,
         )
+        self.edit_button.setMinimumWidth(82)
+        self.edit_button.setMinimumHeight(40)
 
-        self.edit_button = QPushButton(
-            "Editar"
+        self.delete_button = GlassButton(
+            "Eliminar",
+            variant=GlassButton.SECONDARY,
         )
-
-        self.edit_button.setObjectName(
-            "disabledActionButton"
-        )
-
-        self.delete_button = QPushButton(
-            "Eliminar"
-        )
-
-        self.delete_button.setObjectName(
-            "disabledActionButton"
-        )
+        self.delete_button.setMinimumWidth(90)
+        self.delete_button.setMinimumHeight(40)
 
         for button in (
             self.open_button,
