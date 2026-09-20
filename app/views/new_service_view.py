@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QDialog, QSizePolicy, QScrollArea, QRadioButton, QButtonGroup,
 )
 
+from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_input import GlassInput
@@ -1965,7 +1966,7 @@ class NewServiceView(QWidget):
         if not self.selected_device_id:
             return
 
-        QMessageBox.information(
+        GlassMessageBox.information(
             self,
             "Historial del equipo",
             "Aquí se abrirá el Expediente completo:\n\n"
@@ -2017,7 +2018,7 @@ class NewServiceView(QWidget):
 
     def validate_first_page(self):
         if not self.brand_input.text().strip():
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Equipo",
                 "Indica la marca del equipo.",
@@ -2026,7 +2027,7 @@ class NewServiceView(QWidget):
             return False
 
         if not self.model_input.text().strip():
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Equipo",
                 "Indica el modelo del equipo.",
@@ -2035,7 +2036,7 @@ class NewServiceView(QWidget):
             return False
 
         if not self.failure_input.toPlainText().strip():
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Servicio solicitado",
                 "Describe la falla o solicitud.",
@@ -2049,7 +2050,7 @@ class NewServiceView(QWidget):
             security in ("PIN", "Contraseña")
             and not self.security_input.text().strip()
         ):
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Seguridad",
                 f"Escribe el {security.lower()}.",
@@ -2061,7 +2062,7 @@ class NewServiceView(QWidget):
             security == "Patrón"
             and len(self.pattern_widget.selected) < 4
         ):
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Patrón",
                 "Dibuja un patrón con al menos 4 puntos.",
@@ -2072,7 +2073,7 @@ class NewServiceView(QWidget):
 
     def validate_payment(self):
         if self.price_input.value() <= 0:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Cobro",
                 "Indica la cotización.",
@@ -2084,7 +2085,7 @@ class NewServiceView(QWidget):
             self.advance_input.value()
             > self.price_input.value()
         ):
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Cobro",
                 "El anticipo no puede ser mayor que la cotización.",
@@ -2257,7 +2258,7 @@ class NewServiceView(QWidget):
             created = create_service_order(order)
 
             if created:
-                QMessageBox.information(
+                GlassMessageBox.information(
                     self,
                     "Expediente creado",
                     f"El expediente {created.folio} se creó correctamente.",
@@ -2266,7 +2267,7 @@ class NewServiceView(QWidget):
                 self.finished.emit()
 
         except Exception as e:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "Error",
                 f"No fue posible crear el expediente.\n\n{e}",
