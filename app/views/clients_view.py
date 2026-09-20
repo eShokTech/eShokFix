@@ -77,10 +77,10 @@ class ClientDialog(GlassDialog):
         self.name_input.setPlaceholderText("Nombre completo")
 
         self.phone_input = GlassInput()
-        self.phone_input.setPlaceholderText("Teléfono")
+        self.phone_input.setPlaceholderText("Número para llamadas")
 
         self.whatsapp_input = GlassInput()
-        self.whatsapp_input.setPlaceholderText("WhatsApp")
+        self.whatsapp_input.setPlaceholderText("Número exclusivo para WhatsApp")
 
         self.email_input = GlassInput()
         self.email_input.setPlaceholderText("Correo electrónico")
@@ -89,8 +89,8 @@ class ClientDialog(GlassDialog):
         self.notes_input.setPlaceholderText("Notas")
 
         form.addRow("Nombre *", self.name_input)
-        form.addRow("Teléfono", self.phone_input)
-        form.addRow("WhatsApp", self.whatsapp_input)
+        form.addRow("Teléfono (llamadas)", self.phone_input)
+        form.addRow("WhatsApp (mensajes)", self.whatsapp_input)
         form.addRow("Correo", self.email_input)
         form.addRow("Notas", self.notes_input)
 
@@ -724,8 +724,8 @@ class ClientsView(QWidget):
 
         self.details_label.setText(
             f"<b>{client.name}</b><br><br>"
-            f"Teléfono: {client.phone or 'No registrado'}<br>"
-            f"WhatsApp: {client.whatsapp or 'No registrado'}<br>"
+            f"Teléfono (llamadas): {client.phone or 'No registrado'}<br>"
+            f"WhatsApp (mensajes): {client.whatsapp or 'No registrado'}<br>"
             f"Email: {client.email or 'No registrado'}<br><br>"
             f"Notas: {client.notes or 'Sin notas'}"
         )
