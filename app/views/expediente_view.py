@@ -25,6 +25,7 @@ from app.utils.identifiers import (
     format_device_code,
     format_order_code,
 )
+from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_button import GlassButton
 
 
@@ -1148,14 +1149,14 @@ class ExpedienteView(QWidget):
             )
 
         except ValueError as exc:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Diagnóstico",
                 str(exc),
             )
 
         except Exception as exc:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "Diagnóstico",
                 f"No se pudo guardar el diagnóstico.\n\n{exc}",
