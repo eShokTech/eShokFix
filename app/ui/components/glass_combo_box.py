@@ -552,7 +552,7 @@ class GlassComboBox(QWidget):
     # =====================================================
 
     def _position_layers(self):
-        parent = self.parentWidget()
+        parent = self.window()
 
         if parent is None:
             return
