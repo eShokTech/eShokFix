@@ -1,5 +1,5 @@
 from PySide6.QtCore import QTimer, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -16,6 +16,7 @@ from app.services.service_order_service import (
     STATUS_REGISTRADO,
 )
 from app.services.service_order_status_visual import get_status_visual
+from app.services.device_service import get_device
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.utils.identifiers import format_order_code
@@ -65,15 +66,18 @@ class TimelineRail(QWidget):
                 self.height(),
             )
 
-        # Pulso de luz que recorre el riel.
         pulse_y = (
             dot_y
             + 10
             + self._phase
-            * max(1.0, self.height() - dot_y - 18)
+            * max(
+                1.0,
+                self.height() - dot_y - 18,
+            )
         )
 
         painter.setPen(Qt.PenStyle.NoPen)
+
         painter.setBrush(
             QColor(139, 88, 199, 65)
         )
@@ -235,7 +239,9 @@ class TimelineView(QWidget):
         self.title_label.setObjectName("timelineTitle")
         self.title_label.setAlignment(Qt.AlignCenter)
 
-        self.subtitle_label = QLabel("Historial de movimientos del expediente")
+        self.subtitle_label = QLabel(
+            "Historial de movimientos del expediente"
+        )
         self.subtitle_label.setObjectName("timelineSubtitle")
         self.subtitle_label.setAlignment(Qt.AlignCenter)
 
@@ -261,56 +267,92 @@ class TimelineView(QWidget):
         )
 
         self.content = QWidget()
+
         content_layout = QVBoxLayout(self.content)
-        content_layout.setContentsMargins(0, 0, 0, 0)
+        content_layout.setContentsMargins(
+            0,
+            0,
+            0,
+            0,
+        )
         content_layout.setSpacing(14)
 
         self.hero = QFrame()
         self.hero.setObjectName("timelineHero")
+
         hero_layout = QHBoxLayout(self.hero)
-        hero_layout.setContentsMargins(18, 14, 18, 14)
+        hero_layout.setContentsMargins(
+            18,
+            14,
+            18,
+            14,
+        )
         hero_layout.setSpacing(28)
 
         self.folio_caption = QLabel("EXPEDIENTE")
-        self.folio_caption.setObjectName("timelineHeroCaption")
+        self.folio_caption.setObjectName(
+            "timelineHeroCaption"
+        )
 
         self.folio_value = QLabel("-")
-        self.folio_value.setObjectName("timelineHeroValue")
+        self.folio_value.setObjectName(
+            "timelineHeroValue"
+        )
 
         folio_box = QVBoxLayout()
         folio_box.setSpacing(2)
         folio_box.addWidget(self.folio_caption)
         folio_box.addWidget(self.folio_value)
+
         hero_layout.addLayout(folio_box)
 
         self.device_caption = QLabel("EQUIPO")
-        self.device_caption.setObjectName("timelineHeroCaption")
+        self.device_caption.setObjectName(
+            "timelineHeroCaption"
+        )
 
         self.device_value = QLabel("-")
-        self.device_value.setObjectName("timelineHeroValue")
+        self.device_value.setObjectName(
+            "timelineHeroValue"
+        )
         self.device_value.setWordWrap(True)
 
         device_box = QVBoxLayout()
         device_box.setSpacing(2)
         device_box.addWidget(self.device_caption)
         device_box.addWidget(self.device_value)
-        hero_layout.addLayout(device_box, 1)
+
+        hero_layout.addLayout(
+            device_box,
+            1,
+        )
 
         self.service_caption = QLabel("SERVICIO")
-        self.service_caption.setObjectName("timelineHeroCaption")
+        self.service_caption.setObjectName(
+            "timelineHeroCaption"
+        )
 
         self.service_value = QLabel("-")
-        self.service_value.setObjectName("timelineHeroValue")
+        self.service_value.setObjectName(
+            "timelineHeroValue"
+        )
         self.service_value.setWordWrap(True)
 
         service_box = QVBoxLayout()
         service_box.setSpacing(2)
         service_box.addWidget(self.service_caption)
         service_box.addWidget(self.service_value)
-        hero_layout.addLayout(service_box, 1)
+
+        hero_layout.addLayout(
+            service_box,
+            1,
+        )
 
         self.count_label = QLabel("")
-        self.count_label.setObjectName("timelineCount")
+        self.count_label.setObjectName(
+            "timelineCount"
+        )
+
         hero_layout.addWidget(
             self.count_label,
             0,
@@ -320,34 +362,76 @@ class TimelineView(QWidget):
         content_layout.addWidget(self.hero)
 
         self.events_layout = QVBoxLayout()
-        self.events_layout.setContentsMargins(8, 2, 8, 8)
+        self.events_layout.setContentsMargins(
+            8,
+            2,
+            8,
+            8,
+        )
         self.events_layout.setSpacing(0)
 
-        content_layout.addLayout(self.events_layout)
+        content_layout.addLayout(
+            self.events_layout
+        )
         content_layout.addStretch()
 
-        self.scroll.setWidget(self.content)
-        root.addWidget(self.scroll, 1)
+        self.scroll.setWidget(
+            self.content
+        )
+
+        root.addWidget(
+            self.scroll,
+            1,
+        )
 
     def load_data(self):
-        order = get_service_order(self.order_id)
+        order = get_service_order(
+            self.order_id
+        )
 
         if order is None:
-            self.folio_value.setText("No encontrado")
+            self.folio_value.setText(
+                "No encontrado"
+            )
             self.device_value.setText("-")
             self.service_value.setText("-")
-            self.count_label.setText("Sin eventos")
+            self.count_label.setText(
+                "Sin eventos"
+            )
             self.clear_events()
             return
 
         self.folio_value.setText(
-            format_order_code(order.folio)
+            format_order_code(
+                order.folio
+            )
         )
 
-        self.device_value.setText(
-            f"{order.brand or ''} {order.model or ''}".strip()
-            or "Equipo no disponible"
-        )
+        device = None
+
+        if order.device_id is not None:
+            device = get_device(
+                order.device_id
+            )
+
+        if device is not None:
+            device_name = " ".join(
+                part
+                for part in (
+                    device.brand or "",
+                    device.model or "",
+                )
+                if part
+            ).strip()
+
+            self.device_value.setText(
+                device_name
+                or "Equipo no disponible"
+            )
+        else:
+            self.device_value.setText(
+                "Equipo no disponible"
+            )
 
         self.service_value.setText(
             self.extract_service_name(
@@ -355,8 +439,10 @@ class TimelineView(QWidget):
             )
         )
 
-        history = get_service_order_status_history(
-            self.order_id
+        history = (
+            get_service_order_status_history(
+                self.order_id
+            )
         )
 
         self.count_label.setText(
@@ -384,28 +470,54 @@ class TimelineView(QWidget):
                 radius=20,
                 shadow=True,
             )
-            empty_layout = QVBoxLayout(empty_card)
-            empty_layout.setContentsMargins(18, 18, 18, 18)
+
+            empty_layout = QVBoxLayout(
+                empty_card
+            )
+            empty_layout.setContentsMargins(
+                18,
+                18,
+                18,
+                18,
+            )
 
             empty = QLabel(
                 "Todavía no hay movimientos registrados."
             )
-            empty.setObjectName("timelineEmpty")
-            empty.setAlignment(Qt.AlignCenter)
-            empty_layout.addWidget(empty)
+            empty.setObjectName(
+                "timelineEmpty"
+            )
+            empty.setAlignment(
+                Qt.AlignCenter
+            )
 
-            self.events_layout.addWidget(empty_card)
+            empty_layout.addWidget(
+                empty
+            )
+
+            self.events_layout.addWidget(
+                empty_card
+            )
             return
 
         for index, event in enumerate(history):
             row = QWidget()
+
             row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setContentsMargins(
+                0,
+                0,
+                0,
+                0,
+            )
             row_layout.setSpacing(10)
 
             rail = TimelineRail(
-                is_last=index == len(history) - 1,
+                is_last=(
+                    index == len(history) - 1
+                )
             )
+
             row_layout.addWidget(
                 rail,
                 0,
@@ -417,67 +529,118 @@ class TimelineView(QWidget):
                 radius=18,
                 shadow=True,
             )
+
             card.setSizePolicy(
                 QSizePolicy.Expanding,
                 QSizePolicy.Minimum,
             )
 
             card_layout = QVBoxLayout(card)
-            card_layout.setContentsMargins(16, 13, 16, 13)
+            card_layout.setContentsMargins(
+                16,
+                13,
+                16,
+                13,
+            )
             card_layout.setSpacing(3)
 
             status = (
                 event.get("status")
                 or STATUS_REGISTRADO
             )
-            visual = get_status_visual(status)
+
+            visual = get_status_visual(
+                status
+            )
 
             status_label = QLabel(
-                visual.get("label", status)
+                visual.get(
+                    "label",
+                    status,
+                )
             )
-            status_label.setObjectName("timelineStatus")
+
+            status_label.setObjectName(
+                "timelineStatus"
+            )
+
             status_label.setStyleSheet(
                 f"color: {visual.get('color', '#6b46c1')};"
             )
-            card_layout.addWidget(status_label)
+
+            card_layout.addWidget(
+                status_label
+            )
 
             date_label = QLabel(
                 self.format_date(
                     event.get("created_at")
                 )
             )
-            date_label.setObjectName("timelineDate")
-            card_layout.addWidget(date_label)
+
+            date_label.setObjectName(
+                "timelineDate"
+            )
+
+            card_layout.addWidget(
+                date_label
+            )
 
             note = (
-                event.get("notes") or ""
+                event.get("notes")
+                or ""
             ).strip()
 
             if note:
-                note_label = QLabel(note)
-                note_label.setObjectName("timelineNote")
-                note_label.setWordWrap(True)
-                card_layout.addWidget(note_label)
+                note_label = QLabel(
+                    note
+                )
+                note_label.setObjectName(
+                    "timelineNote"
+                )
+                note_label.setWordWrap(
+                    True
+                )
 
-            changed_by = event.get("changed_by")
+                card_layout.addWidget(
+                    note_label
+                )
+
+            changed_by = event.get(
+                "changed_by"
+            )
 
             if changed_by:
                 user_label = QLabel(
                     f"Usuario #{changed_by}"
                 )
-                user_label.setObjectName("timelineUser")
-                card_layout.addWidget(user_label)
 
-            row_layout.addWidget(card, 1)
+                user_label.setObjectName(
+                    "timelineUser"
+                )
 
-            self.events_layout.addWidget(row)
+                card_layout.addWidget(
+                    user_label
+                )
+
+            row_layout.addWidget(
+                card,
+                1,
+            )
+
+            self.events_layout.addWidget(
+                row
+            )
 
     def extract_service_name(self, text):
         if not text:
             return "Sin servicio especificado"
 
         return (
-            text.split("\n", 1)[0].strip()
+            text.split(
+                "\n",
+                1,
+            )[0].strip()
             or "Sin servicio especificado"
         )
 
@@ -488,9 +651,19 @@ class TimelineView(QWidget):
         text = str(value).strip()
 
         if "T" in text:
-            date_part, time_part = text.split("T", 1)
+            date_part, time_part = (
+                text.split(
+                    "T",
+                    1,
+                )
+            )
         elif " " in text:
-            date_part, time_part = text.split(" ", 1)
+            date_part, time_part = (
+                text.split(
+                    " ",
+                    1,
+                )
+            )
         else:
             return text
 
@@ -499,12 +672,18 @@ class TimelineView(QWidget):
         try:
             year, month, day = (
                 int(part)
-                for part in date_part.split("-")
+                for part in date_part.split(
+                    "-"
+                )
             )
 
             return (
                 f"{day:02d}/{month:02d}/{year:04d}"
                 f" • {time_part}"
             )
-        except (TypeError, ValueError):
+
+        except (
+            TypeError,
+            ValueError,
+        ):
             return text

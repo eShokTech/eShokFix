@@ -50,6 +50,7 @@ from app.ui.components.glass_combo_box import GlassComboBox
 class ExpedienteView(QWidget):
     back_requested = Signal()
     evidence_requested = Signal()
+    timeline_requested = Signal()
 
     def __init__(self, order_id: int, parent=None):
         super().__init__(parent)
