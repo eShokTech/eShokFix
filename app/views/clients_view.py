@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -6,12 +6,14 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QSizePolicy,
     QVBoxLayout,
     QWidget,
 )
@@ -24,6 +26,8 @@ from app.services.client_service import (
     search_clients,
     update_client,
 )
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_input import GlassInput
 
 
 class ClientDialog(QDialog):
@@ -195,6 +199,8 @@ class ClientDialog(QDialog):
 class ClientsView(QWidget):
     """Vista principal del módulo de clientes."""
 
+    back_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
 
@@ -213,6 +219,18 @@ class ClientsView(QWidget):
         # ============================================================
 
         header = QHBoxLayout()
+        header.setSpacing(12)
+
+        self.back_button = GlassButton(
+            "←  Servicios",
+            variant=GlassButton.GHOST,
+        )
+        self.back_button.setObjectName("ghostButton")
+        self.back_button.clicked.connect(
+            self.back_requested.emit
+        )
+
+        header.addWidget(self.back_button)
 
         title = QLabel("Clientes")
         title.setObjectName("pageTitle")
@@ -220,9 +238,11 @@ class ClientsView(QWidget):
         header.addWidget(title)
         header.addStretch()
 
-        self.new_button = QPushButton("+ Nuevo cliente")
+        self.new_button = GlassButton(
+            "+ Nuevo cliente",
+            variant=GlassButton.PRIMARY,
+        )
         self.new_button.setObjectName("primaryButton")
-        self.new_button.setCursor(Qt.PointingHandCursor)
         self.new_button.clicked.connect(self.new_client)
 
         header.addWidget(self.new_button)
@@ -233,34 +253,48 @@ class ClientsView(QWidget):
         # BUSCADOR
         # ============================================================
 
-        search_frame = QFrame()
-        search_frame.setObjectName("searchFrame")
+        search_row = QHBoxLayout()
+        search_row.setSpacing(10)
 
-        search_layout = QHBoxLayout(search_frame)
-        search_layout.setContentsMargins(15, 10, 15, 10)
-
-        self.search_input = QLineEdit()
+        self.search_input = GlassInput()
         self.search_input.setPlaceholderText(
-            "Buscar por nombre, teléfono, WhatsApp o email..."
+            "⌕   Buscar por nombre, teléfono, WhatsApp o email..."
         )
-        self.search_input.setClearButtonEnabled(True)
-        self.search_input.textChanged.connect(self.search_clients)
+        self.search_input.setSizePolicy(
+            QSizePolicy.Policy.Expanding,
+            QSizePolicy.Policy.Fixed,
+        )
+        self.search_input.textChanged.connect(
+            self.search_clients
+        )
 
-        search_layout.addWidget(self.search_input)
+        search_row.addWidget(self.search_input)
 
-        self.refresh_button = QPushButton("Actualizar")
-        self.refresh_button.setCursor(Qt.PointingHandCursor)
-        self.refresh_button.clicked.connect(self.load_clients)
+        self.refresh_button = GlassButton(
+            "Actualizar",
+            variant=GlassButton.SECONDARY,
+        )
+        self.refresh_button.setObjectName("secondaryButton")
+        self.refresh_button.clicked.connect(
+            self.load_clients
+        )
 
-        search_layout.addWidget(self.refresh_button)
+        search_row.addWidget(self.refresh_button)
 
-        main_layout.addWidget(search_frame)
+        main_layout.addLayout(search_row)
 
         # ============================================================
         # TABLA
         # ============================================================
 
+        table_frame = QFrame()
+        table_frame.setObjectName("clientsTableFrame")
+
+        table_layout = QVBoxLayout(table_frame)
+        table_layout.setContentsMargins(8, 8, 8, 8)
+
         self.table = QTableWidget()
+        self.table.setObjectName("clientsTable")
         self.table.setColumnCount(5)
         self.table.setHorizontalHeaderLabels(
             [
@@ -283,37 +317,56 @@ class ClientsView(QWidget):
         )
         self.table.setAlternatingRowColors(False)
         self.table.setSortingEnabled(True)
+        self.table.setShowGrid(False)
+        self.table.verticalHeader().setVisible(False)
 
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.horizontalHeader().setDefaultSectionSize(120)
+        header_view = self.table.horizontalHeader()
+        header_view.setStretchLastSection(True)
+        header_view.setDefaultSectionSize(120)
+        header_view.setSectionResizeMode(
+            0,
+            QHeaderView.ResizeMode.ResizeToContents,
+        )
+        header_view.setSectionResizeMode(
+            1,
+            QHeaderView.ResizeMode.Stretch,
+        )
+        header_view.setSectionResizeMode(
+            2,
+            QHeaderView.ResizeMode.ResizeToContents,
+        )
+        header_view.setSectionResizeMode(
+            3,
+            QHeaderView.ResizeMode.ResizeToContents,
+        )
+        header_view.setSectionResizeMode(
+            4,
+            QHeaderView.ResizeMode.Stretch,
+        )
 
         self.table.itemSelectionChanged.connect(
             self.client_selected
         )
 
-        main_layout.addWidget(self.table, 1)
+        table_layout.addWidget(self.table)
+        main_layout.addWidget(table_frame, 1)
 
         # ============================================================
         # PANEL INFERIOR
         # ============================================================
 
         bottom_layout = QHBoxLayout()
-        bottom_layout.setSpacing(18)
-
-        # ------------------------------------------------------------
-        # DATOS DEL CLIENTE
-        # ------------------------------------------------------------
+        bottom_layout.setSpacing(14)
 
         details = QFrame()
         details.setObjectName("detailsCard")
 
         details_layout = QVBoxLayout(details)
         details_layout.setContentsMargins(20, 18, 20, 18)
-        details_layout.setSpacing(8)
+        details_layout.setSpacing(10)
 
         details_title = QLabel("Datos del cliente")
         details_title.setObjectName("sectionTitle")
-
         details_layout.addWidget(details_title)
 
         self.details_label = QLabel(
@@ -323,43 +376,45 @@ class ClientsView(QWidget):
         self.details_label.setWordWrap(True)
 
         details_layout.addWidget(self.details_label)
-
         details_layout.addStretch()
 
         actions = QHBoxLayout()
+        actions.setSpacing(8)
 
-        self.edit_button = QPushButton("Editar")
+        self.edit_button = GlassButton(
+            "Editar",
+            variant=GlassButton.SECONDARY,
+        )
         self.edit_button.setEnabled(False)
-        self.edit_button.setCursor(Qt.PointingHandCursor)
-        self.edit_button.clicked.connect(self.edit_client)
+        self.edit_button.clicked.connect(
+            self.edit_client
+        )
 
-        self.delete_button = QPushButton("Eliminar")
+        self.delete_button = GlassButton(
+            "Eliminar",
+            variant=GlassButton.SECONDARY,
+        )
         self.delete_button.setEnabled(False)
-        self.delete_button.setCursor(Qt.PointingHandCursor)
-        self.delete_button.clicked.connect(self.remove_client)
+        self.delete_button.clicked.connect(
+            self.remove_client
+        )
 
         actions.addWidget(self.edit_button)
         actions.addWidget(self.delete_button)
         actions.addStretch()
 
         details_layout.addLayout(actions)
-
         bottom_layout.addWidget(details, 1)
-
-        # ------------------------------------------------------------
-        # EQUIPOS
-        # ------------------------------------------------------------
 
         devices = QFrame()
         devices.setObjectName("detailsCard")
 
         devices_layout = QVBoxLayout(devices)
         devices_layout.setContentsMargins(20, 18, 20, 18)
-        devices_layout.setSpacing(8)
+        devices_layout.setSpacing(10)
 
         devices_title = QLabel("Equipos")
         devices_title.setObjectName("sectionTitle")
-
         devices_layout.addWidget(devices_title)
 
         devices_text = QLabel(
@@ -370,21 +425,25 @@ class ClientsView(QWidget):
         devices_text.setWordWrap(True)
 
         devices_layout.addWidget(devices_text)
-
         devices_layout.addStretch()
 
-        add_device_button = QPushButton("+ Agregar equipo")
-        add_device_button.setEnabled(False)
-        add_device_button.setCursor(Qt.PointingHandCursor)
+        self.add_device_button = GlassButton(
+            "+ Agregar equipo",
+            variant=GlassButton.SECONDARY,
+        )
+        self.add_device_button.setEnabled(False)
 
-        devices_layout.addWidget(add_device_button)
+        devices_layout.addWidget(
+            self.add_device_button,
+            0,
+            Qt.AlignmentFlag.AlignLeft,
+        )
 
         bottom_layout.addWidget(devices, 1)
-
         main_layout.addLayout(bottom_layout)
 
         # ============================================================
-        # ESTILO
+        # ESTILO GLASS
         # ============================================================
 
         self.setStyleSheet(
@@ -392,76 +451,50 @@ class ClientsView(QWidget):
             #pageTitle {
                 color: #292631;
                 font-size: 26px;
-                font-weight: 700;
+                font-weight: 800;
             }
 
-            #primaryButton {
-                background-color: #6C4AB6;
-                color: #FFFFFF;
+            #clientsTableFrame,
+            #detailsCard {
+                background: rgba(255, 255, 255, 185);
+                border: 1px solid rgba(255, 255, 255, 205);
+                border-radius: 18px;
+            }
+
+            #clientsTable {
+                background: transparent;
                 border: none;
-                border-radius: 9px;
-                padding: 10px 18px;
+                color: #4F4A58;
+                selection-background-color: rgba(139, 88, 199, 45);
+                selection-color: #292631;
                 font-size: 13px;
-                font-weight: 600;
+                outline: none;
             }
 
-            #primaryButton:hover {
-                background-color: #5E3FA4;
+            #clientsTable::item {
+                padding: 10px 8px;
+                border-bottom: 1px solid rgba(220, 214, 230, 90);
             }
 
-            #searchFrame {
-                background-color: #FFFFFF;
-                border: 1px solid #E7E4ED;
-                border-radius: 11px;
-            }
-
-            QLineEdit {
-                background-color: #FFFFFF;
-                border: 1px solid #E4E1EA;
-                border-radius: 8px;
-                padding: 9px 12px;
+            #clientsTable::item:selected {
+                background: rgba(139, 88, 199, 38);
                 color: #292631;
             }
 
-            QLineEdit:focus {
-                border: 1px solid #6C4AB6;
-            }
-
-            QTableWidget {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 12px;
-                gridline-color: #F0EEF3;
-                color: #4F4A58;
-                selection-background-color: #F0EAF9;
-                selection-color: #292631;
-                font-size: 13px;
-            }
-
-            QTableWidget::item {
-                padding: 8px;
-            }
-
             QHeaderView::section {
-                background-color: #FAF9FC;
+                background: rgba(250, 248, 253, 210);
                 color: #6A6572;
                 border: none;
-                border-bottom: 1px solid #ECEAF0;
-                padding: 10px;
+                border-bottom: 1px solid rgba(220, 214, 230, 120);
+                padding: 10px 8px;
                 font-size: 12px;
-                font-weight: 600;
-            }
-
-            #detailsCard {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 12px;
+                font-weight: 700;
             }
 
             #sectionTitle {
                 color: #292631;
                 font-size: 16px;
-                font-weight: 600;
+                font-weight: 750;
             }
 
             #detailsText {
@@ -469,23 +502,26 @@ class ClientsView(QWidget):
                 font-size: 13px;
             }
 
-            QPushButton {
-                background-color: #FFFFFF;
-                border: 1px solid #DED9E7;
-                border-radius: 8px;
-                padding: 8px 14px;
-                color: #5F5A68;
-                font-size: 13px;
+            QScrollBar:vertical {
+                background: transparent;
+                width: 9px;
+                margin: 4px 2px;
             }
 
-            QPushButton:hover {
-                background-color: #F3EFFB;
-                color: #6C4AB6;
+            QScrollBar::handle:vertical {
+                background: rgba(180, 168, 205, 150);
+                border-radius: 5px;
+                min-height: 30px;
             }
 
-            QPushButton:disabled {
-                color: #B7B2BE;
-                background-color: #F7F6F9;
+            QScrollBar::add-line:vertical,
+            QScrollBar::sub-line:vertical {
+                height: 0px;
+            }
+
+            QScrollBar::add-page:vertical,
+            QScrollBar::sub-page:vertical {
+                background: transparent;
             }
             """
         )
