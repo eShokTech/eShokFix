@@ -452,6 +452,31 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
         connection.close()
 
 
+def get_latest_service_order_by_device(device_id: int) -> ServiceOrder | None:
+    """Obtiene el expediente más reciente asociado a un equipo."""
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT id
+            FROM service_orders
+            WHERE device_id = ?
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (device_id,),
+        ).fetchone()
+
+        if row is None:
+            return None
+
+        return get_service_order(row[0], connection)
+
+    finally:
+        connection.close()
+
+
 def get_service_order(order_id: int, connection=None) -> ServiceOrder | None:
     """Obtiene un expediente por ID."""
 
