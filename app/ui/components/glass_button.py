@@ -418,10 +418,10 @@ class GlassButton(QPushButton):
                 )
             else:
                 glow_color = QColor(
-                    255,
-                    255,
-                    255,
-                    int(62 * hover),
+                    184,
+                    137,
+                    224,
+                    int(92 * hover),
                 )
 
             hover_glow.setColorAt(
@@ -454,6 +454,18 @@ class GlassButton(QPushButton):
                 hover_glow,
             )
 
+            # Purple hover edge so white buttons have a clear
+            # visual state even on the light glass canvas.
+            painter.setPen(
+                QColor(
+                    154,
+                    105,
+                    205,
+                    int(115 * hover),
+                )
+            )
+            painter.drawPath(body_path)
+
         # ---------------------------------------------------------
         # Click illumination.
         # A short internal flash replaces the old "button drops".
@@ -476,20 +488,20 @@ class GlassButton(QPushButton):
             press_glow.setColorAt(
                 0.0,
                 QColor(
-                    255,
-                    255,
-                    255,
-                    int(92 * glow),
+                    214,
+                    181,
+                    240,
+                    int(155 * glow),
                 ),
             )
 
             press_glow.setColorAt(
                 0.32,
                 QColor(
-                    255,
-                    255,
-                    255,
-                    int(38 * glow),
+                    181,
+                    132,
+                    220,
+                    int(72 * glow),
                 ),
             )
 
@@ -507,6 +519,16 @@ class GlassButton(QPushButton):
                 body_path,
                 press_glow,
             )
+
+            painter.setPen(
+                QColor(
+                    139,
+                    88,
+                    199,
+                    int(145 * glow),
+                )
+            )
+            painter.drawPath(body_path)
 
         # ---------------------------------------------------------
         # Top glass reflection.
