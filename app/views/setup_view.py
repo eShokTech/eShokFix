@@ -1900,7 +1900,7 @@ class SetupDialog(QDialog):
     def cancel_setup(self):
         from PySide6.QtWidgets import QMessageBox
 
-        result = QMessageBox.question(
+        result = GlassMessageBox.question(
             self,
             "Cancelar configuración",
             "¿Seguro que quieres cancelar la configuración inicial?",
