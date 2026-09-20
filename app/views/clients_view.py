@@ -2,15 +2,12 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
-    QDialogButtonBox,
     QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QMessageBox,
-    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QSizePolicy,
@@ -27,69 +24,92 @@ from app.services.client_service import (
     update_client,
 )
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_input import GlassInput
+from app.ui.components.glass_message_box import GlassMessageBox
 
 
-class ClientDialog(QDialog):
-    """Formulario para crear o editar un cliente."""
+class ClientDialog(GlassDialog):
+    """Formulario Glass para crear o editar un cliente."""
 
     def __init__(self, client=None, parent=None):
-        super().__init__(parent)
+        super().__init__(
+            parent=parent,
+            title="Editar cliente" if client else "Nuevo cliente",
+        )
 
         self.client = client
 
-        if client:
-            self.setWindowTitle("Editar cliente")
-        else:
-            self.setWindowTitle("Nuevo cliente")
-
-        self.setMinimumWidth(450)
+        self.setWindowTitle(
+            "Editar cliente" if client else "Nuevo cliente"
+        )
+        self.setMinimumSize(500, 430)
+        self.resize(560, 500)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(25, 25, 25, 25)
-        layout.setSpacing(18)
+        layout.setContentsMargins(34, 30, 34, 30)
+        layout.setSpacing(16)
 
         title = QLabel(
             "Editar cliente" if client else "Nuevo cliente"
         )
         title.setObjectName("dialogTitle")
-
         layout.addWidget(title)
 
         form = QFormLayout()
         form.setSpacing(12)
+        form.setLabelAlignment(
+            Qt.AlignmentFlag.AlignRight
+            | Qt.AlignmentFlag.AlignVCenter
+        )
 
-        self.name_input = QLineEdit()
+        self.name_input = GlassInput()
         self.name_input.setPlaceholderText("Nombre completo")
 
-        self.phone_input = QLineEdit()
+        self.phone_input = GlassInput()
         self.phone_input.setPlaceholderText("Teléfono")
 
-        self.whatsapp_input = QLineEdit()
+        self.whatsapp_input = GlassInput()
         self.whatsapp_input.setPlaceholderText("WhatsApp")
 
-        self.email_input = QLineEdit()
+        self.email_input = GlassInput()
         self.email_input.setPlaceholderText("Correo electrónico")
 
-        self.notes_input = QLineEdit()
+        self.notes_input = GlassInput()
         self.notes_input.setPlaceholderText("Notas")
 
         form.addRow("Nombre *", self.name_input)
         form.addRow("Teléfono", self.phone_input)
         form.addRow("WhatsApp", self.whatsapp_input)
-        form.addRow("Email", self.email_input)
+        form.addRow("Correo", self.email_input)
         form.addRow("Notas", self.notes_input)
 
         layout.addLayout(form)
+        layout.addStretch()
 
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.Save | QDialogButtonBox.Cancel
+        buttons = QHBoxLayout()
+        buttons.setSpacing(10)
+        buttons.addStretch()
+
+        cancel_button = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
         )
+        cancel_button.setMinimumWidth(120)
+        cancel_button.setMinimumHeight(44)
+        cancel_button.clicked.connect(self.reject)
 
-        buttons.accepted.connect(self.save)
-        buttons.rejected.connect(self.reject)
+        save_button = GlassButton(
+            "Guardar",
+            variant=GlassButton.PRIMARY,
+        )
+        save_button.setMinimumWidth(120)
+        save_button.setMinimumHeight(44)
+        save_button.clicked.connect(self.save)
 
-        layout.addWidget(buttons)
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(save_button)
+        layout.addLayout(buttons)
 
         if client:
             self.name_input.setText(client.name)
@@ -100,49 +120,16 @@ class ClientDialog(QDialog):
 
         self.setStyleSheet(
             """
-            QDialog {
-                background-color: #F7F7FA;
-            }
-
             #dialogTitle {
                 color: #292631;
-                font-size: 20px;
-                font-weight: 700;
+                font-size: 22px;
+                font-weight: 800;
             }
 
             QLabel {
-                color: #5F5A68;
+                color: #625C6B;
                 font-size: 13px;
-            }
-
-            QLineEdit {
-                background-color: #FFFFFF;
-                border: 1px solid #E4E1EA;
-                border-radius: 8px;
-                padding: 9px 11px;
-                color: #292631;
-            }
-
-            QLineEdit:focus {
-                border: 1px solid #6C4AB6;
-            }
-
-            QPushButton {
-                background-color: #FFFFFF;
-                border: 1px solid #DED9E7;
-                border-radius: 8px;
-                padding: 8px 18px;
-                color: #5F5A68;
-            }
-
-            QPushButton:hover {
-                background-color: #F3EFFB;
-            }
-
-            QDialogButtonBox QPushButton[text="Save"] {
-                background-color: #6C4AB6;
-                color: #FFFFFF;
-                border: none;
+                font-weight: 600;
             }
             """
         )
@@ -151,7 +138,7 @@ class ClientDialog(QDialog):
         name = self.name_input.text().strip()
 
         if not name:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Dato requerido",
                 "El nombre del cliente es obligatorio.",
@@ -167,7 +154,7 @@ class ClientDialog(QDialog):
             self.client.notes = self.notes_input.text().strip()
 
             if not update_client(self.client):
-                QMessageBox.critical(
+                GlassMessageBox.critical(
                     self,
                     "Error",
                     "No se pudo actualizar el cliente.",
@@ -186,7 +173,7 @@ class ClientDialog(QDialog):
             client_id = create_client(client)
 
             if not client_id:
-                QMessageBox.critical(
+                GlassMessageBox.critical(
                     self,
                     "Error",
                     "No se pudo crear el cliente.",
@@ -225,6 +212,8 @@ class ClientsView(QWidget):
             "←  Servicios",
             variant=GlassButton.GHOST,
         )
+        self.back_button.setMinimumWidth(135)
+        self.back_button.setMinimumHeight(44)
         self.back_button.setObjectName("ghostButton")
         self.back_button.clicked.connect(
             self.back_requested.emit
@@ -242,6 +231,8 @@ class ClientsView(QWidget):
             "+ Nuevo cliente",
             variant=GlassButton.PRIMARY,
         )
+        self.new_button.setMinimumWidth(165)
+        self.new_button.setMinimumHeight(44)
         self.new_button.setObjectName("primaryButton")
         self.new_button.clicked.connect(self.new_client)
 
@@ -274,6 +265,8 @@ class ClientsView(QWidget):
             "Actualizar",
             variant=GlassButton.SECONDARY,
         )
+        self.refresh_button.setMinimumWidth(125)
+        self.refresh_button.setMinimumHeight(44)
         self.refresh_button.setObjectName("secondaryButton")
         self.refresh_button.clicked.connect(
             self.load_clients
@@ -618,7 +611,7 @@ class ClientsView(QWidget):
         client = get_client(self.selected_client_id)
 
         if client is None:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "Cliente no encontrado",
                 "El cliente ya no existe.",
@@ -641,7 +634,7 @@ class ClientsView(QWidget):
             self.load_clients()
             return
 
-        confirmation = QMessageBox.question(
+        confirmation = GlassMessageBox.question(
             self,
             "Eliminar cliente",
             (
@@ -659,14 +652,14 @@ class ClientsView(QWidget):
         if delete_client(self.selected_client_id):
             self.load_clients()
 
-            QMessageBox.information(
+            GlassMessageBox.information(
                 self,
                 "Cliente eliminado",
                 "El cliente fue eliminado correctamente.",
             )
 
         else:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "Error",
                 "No se pudo eliminar el cliente.",
