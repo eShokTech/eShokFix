@@ -40,6 +40,7 @@ from app.views.new_service_view import NewServiceView
 from app.views.expediente_view import ExpedienteView
 from app.views.evidence_view import EvidenceView
 from app.ui.components.glass_input import GlassInput
+from app.ui.components.glass_button import GlassButton
 
 
 class ServicesView(QWidget):
@@ -105,8 +106,9 @@ class ServicesView(QWidget):
 
         header.addStretch()
 
-        self.new_button = QPushButton(
-            "+ Nuevo expediente"
+        self.new_button = GlassButton(
+            "+ Nuevo expediente",
+            variant=GlassButton.PRIMARY,
         )
 
         self.new_button.setObjectName(
@@ -460,8 +462,9 @@ class ServicesView(QWidget):
         detail_actions = QHBoxLayout()
         detail_actions.addStretch()
 
-        self.open_expediente_button = QPushButton(
-            "Abrir expediente"
+        self.open_expediente_button = GlassButton(
+            "Abrir expediente",
+            variant=GlassButton.PRIMARY,
         )
 
         self.open_expediente_button.setObjectName(
@@ -480,8 +483,9 @@ class ServicesView(QWidget):
             self.open_expediente_button
         )
 
-        self.detail_close_button = QPushButton(
-            "Cerrar detalle"
+        self.detail_close_button = GlassButton(
+            "Cerrar detalle",
+            variant=GlassButton.SECONDARY,
         )
 
         self.detail_close_button.setObjectName(
