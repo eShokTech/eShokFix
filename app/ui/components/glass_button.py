@@ -608,6 +608,50 @@ class GlassButton(QPushButton):
         )
 
         # ---------------------------------------------------------
+        # State-button sparkles.
+        # A white glass button gets a small purple constellation
+        # that wakes up on hover without changing the base system.
+        # ---------------------------------------------------------
+
+        if self.objectName() == "stateGlassButton":
+            sparkle_alpha = int(65 + 175 * hover)
+
+            sparkle_pen = QColor(
+                139,
+                88,
+                199,
+                sparkle_alpha,
+            )
+
+            painter.setPen(sparkle_pen)
+            painter.setBrush(
+                QColor(
+                    255,
+                    255,
+                    255,
+                    0,
+                )
+            )
+
+            sparkle_points = (
+                QPointF(body.left() + 14, body.top() + 8),
+                QPointF(body.right() - 14, body.bottom() - 8),
+                QPointF(body.right() - 23, body.top() + 10),
+                QPointF(body.left() + 23, body.bottom() - 10),
+            )
+
+            for point in sparkle_points:
+                size = 1.5 + (1.8 * hover)
+                painter.drawLine(
+                    QPointF(point.x() - size, point.y()),
+                    QPointF(point.x() + size, point.y()),
+                )
+                painter.drawLine(
+                    QPointF(point.x(), point.y() - size),
+                    QPointF(point.x(), point.y() + size),
+                )
+
+        # ---------------------------------------------------------
         # Text.
         # ---------------------------------------------------------
 
