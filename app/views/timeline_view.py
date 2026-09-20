@@ -16,6 +16,7 @@ from app.services.service_order_service import (
     STATUS_REGISTRADO,
 )
 from app.services.service_order_status_visual import get_status_visual
+from app.services.device_service import get_device
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.utils.identifiers import format_order_code
@@ -344,10 +345,31 @@ class TimelineView(QWidget):
             format_order_code(order.folio)
         )
 
-        self.device_value.setText(
-            f"{order.brand or ''} {order.model or ''}".strip()
-            or "Equipo no disponible"
-        )
+        device = None
+
+        if order.device_id is not None:
+            device = get_device(
+                order.device_id
+            )
+
+        if device is not None:
+            device_name = " ".join(
+                part
+                for part in (
+                    device.brand or "",
+                    device.model or "",
+                )
+                if part
+            ).strip()
+
+            self.device_value.setText(
+                device_name
+                or "Equipo no disponible"
+            )
+        else:
+            self.device_value.setText(
+                "Equipo no disponible"
+            )
 
         self.service_value.setText(
             self.extract_service_name(
