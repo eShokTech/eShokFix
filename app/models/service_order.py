@@ -29,6 +29,7 @@ class ServiceOrder:
 
     received_at: str = ""
     estimated_delivery_at: str = ""
+    warranty_days: int = 0
     completed_at: str = ""
     delivered_at: str = ""
 
