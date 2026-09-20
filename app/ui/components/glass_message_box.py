@@ -1,3 +1,5 @@
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -25,19 +27,22 @@ class GlassMessageBox(GlassDialog):
 
         title_label = QLabel(str(title))
         title_label.setObjectName("messageTitle")
+        title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title_label.setWordWrap(True)
         layout.addWidget(title_label)
 
         message_label = QLabel(str(message))
         message_label.setObjectName("messageText")
+        message_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         message_label.setWordWrap(True)
         layout.addWidget(message_label, 1)
 
         button_row = QHBoxLayout()
         button_row.setSpacing(10)
-        button_row.addStretch()
 
         self._standard_result = None
+
+        message_buttons = []
 
         for standard_button in buttons:
             label, variant = self._button_config(standard_button)
@@ -47,7 +52,27 @@ class GlassMessageBox(GlassDialog):
             button.clicked.connect(
                 lambda checked=False, value=standard_button: self._finish(value)
             )
-            button_row.addWidget(button)
+            message_buttons.append(button)
+
+        if len(message_buttons) == 1:
+            button_row.addStretch(1)
+            button_row.addWidget(message_buttons[0])
+            button_row.addStretch(1)
+
+        elif len(message_buttons) == 2:
+            button_row.addWidget(message_buttons[0])
+            button_row.addStretch(1)
+            button_row.addWidget(message_buttons[1])
+
+        else:
+            button_row.addWidget(message_buttons[0])
+            button_row.addStretch(1)
+
+            for button in message_buttons[1:-1]:
+                button_row.addWidget(button)
+
+            button_row.addStretch(1)
+            button_row.addWidget(message_buttons[-1])
 
         layout.addLayout(button_row)
 
@@ -86,9 +111,27 @@ class GlassMessageBox(GlassDialog):
         self._standard_result = result
         self.accept()
 
+    def _center_on_parent_or_screen(self):
+        if self.parentWidget() is not None:
+            parent_window = self.parentWidget().window()
+            center = parent_window.frameGeometry().center()
+            frame = self.frameGeometry()
+            frame.moveCenter(center)
+            self.move(frame.topLeft())
+            return
+
+        screen = QGuiApplication.primaryScreen()
+
+        if screen is not None:
+            available = screen.availableGeometry()
+            frame = self.frameGeometry()
+            frame.moveCenter(available.center())
+            self.move(frame.topLeft())
+
     @classmethod
     def _show(cls, parent, title, message, buttons):
         dialog = cls(title, message, buttons, parent=parent)
+        dialog._center_on_parent_or_screen()
         dialog.exec()
         return dialog._standard_result
 
@@ -122,6 +165,7 @@ class GlassMessageBox(GlassDialog):
             cls._ordered_buttons(buttons, defaultButton),
             parent=parent,
         )
+        dialog._center_on_parent_or_screen()
         dialog.exec()
         return dialog._standard_result
 

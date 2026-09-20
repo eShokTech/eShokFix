@@ -41,6 +41,7 @@ from app.views.expediente_view import ExpedienteView
 from app.views.evidence_view import EvidenceView
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_message_box import GlassMessageBox
 
 
 class ServicesView(QWidget):
@@ -1120,7 +1121,7 @@ class ServicesView(QWidget):
             action
         )
 
-        confirmation = QMessageBox.question(
+        confirmation = GlassMessageBox.question(
             self,
             "Confirmar cambio de estado",
             (
@@ -1128,9 +1129,8 @@ class ServicesView(QWidget):
                 f"{format_order_code(selected_order.folio)} "
                 f"de {visual['label']} a {target_visual}?"
             ),
-            QMessageBox.StandardButton.Yes
-            | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.Yes,
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
         )
 
         if confirmation != QMessageBox.StandardButton.Yes:
@@ -1143,7 +1143,7 @@ class ServicesView(QWidget):
             )
 
         except Exception as error:
-            QMessageBox.critical(
+            GlassMessageBox.critical(
                 self,
                 "No se pudo actualizar",
                 (
@@ -1156,7 +1156,7 @@ class ServicesView(QWidget):
             return
 
         if updated_order is None:
-            QMessageBox.warning(
+            GlassMessageBox.warning(
                 self,
                 "No se pudo actualizar",
                 "El servicio no pudo ser actualizado.",

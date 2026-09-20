@@ -187,165 +187,6 @@ class PatternWidget(QWidget):
         )
 
 
-class ConfirmDialog(QDialog):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-
-        self.setWindowTitle("Confirmar expediente")
-        self.setModal(True)
-        self.setFixedSize(430, 250)
-
-        self.setStyleSheet("""
-            QDialog {
-                background: #FFFFFF;
-                border: 1px solid #E2D8EF;
-                border-radius: 16px;
-            }
-
-            QLabel#WarningIcon {
-                background: #F3ECFA;
-                color: #6C4AB6;
-                border: 1px solid #E1D3F1;
-                border-radius: 28px;
-                font-size: 25px;
-                font-weight: 700;
-            }
-
-            QLabel#DialogTitle {
-                color: #292631;
-                font-size: 19px;
-                font-weight: 700;
-            }
-
-            QLabel#DialogText {
-                color: #625A6B;
-                font-size: 12px;
-            }
-
-            QLabel#DialogHint {
-                color: #8A8193;
-                font-size: 11px;
-            }
-
-            QPushButton {
-                min-width: 105px;
-                min-height: 36px;
-                padding: 7px 15px;
-                border-radius: 8px;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            QPushButton#CancelButton {
-                background: #FFFFFF;
-                color: #6C4AB6;
-                border: 1px solid #D8C9ED;
-            }
-
-            QPushButton#CancelButton:hover {
-                background: #F7F1FD;
-                border: 1px solid #C9B5E5;
-            }
-
-            QPushButton#ConfirmButton {
-                background: #6C4AB6;
-                color: #FFFFFF;
-                border: 1px solid #6C4AB6;
-            }
-
-            QPushButton#ConfirmButton:hover {
-                background: #5F40A5;
-                border: 1px solid #5F40A5;
-            }
-
-            QPushButton#ConfirmButton:pressed {
-                background: #533790;
-            }
-        """)
-
-        main_layout = QVBoxLayout(self)
-        main_layout.setContentsMargins(
-            28,
-            24,
-            28,
-            22,
-        )
-        main_layout.setSpacing(0)
-
-        icon = QLabel("!")
-        icon.setObjectName("WarningIcon")
-        icon.setFixedSize(56, 56)
-        icon.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        main_layout.addWidget(
-            icon,
-            0,
-            Qt.AlignmentFlag.AlignHCenter,
-        )
-
-        main_layout.addSpacing(13)
-
-        title = QLabel("Confirmar expediente")
-        title.setObjectName("DialogTitle")
-        title.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        main_layout.addWidget(title)
-
-        main_layout.addSpacing(7)
-
-        message = QLabel(
-            "¿Estás seguro de que los datos son correctos?"
-        )
-        message.setObjectName("DialogText")
-        message.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        main_layout.addWidget(message)
-
-        main_layout.addSpacing(4)
-
-        hint = QLabel(
-            "Al confirmar se creará el expediente con los datos capturados."
-        )
-        hint.setObjectName("DialogHint")
-        hint.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-        hint.setWordWrap(True)
-
-        main_layout.addWidget(hint)
-
-        main_layout.addStretch()
-
-        buttons_layout = QHBoxLayout()
-        buttons_layout.setSpacing(10)
-
-        buttons_layout.addStretch()
-
-        cancel_button = QPushButton("Cancelar")
-        cancel_button.setObjectName("CancelButton")
-        cancel_button.clicked.connect(
-            self.reject
-        )
-
-        confirm_button = QPushButton("Confirmar")
-        confirm_button.setObjectName("ConfirmButton")
-        confirm_button.clicked.connect(
-            self.accept
-        )
-        confirm_button.setDefault(True)
-
-        buttons_layout.addWidget(cancel_button)
-        buttons_layout.addWidget(confirm_button)
-
-        main_layout.addLayout(buttons_layout)
-
-
 class NewServiceView(QWidget):
     finished = Signal()
     cancelled = Signal()
@@ -2118,12 +1959,18 @@ class NewServiceView(QWidget):
         if not self.validate_payment():
             return
 
-        confirmation = ConfirmDialog(self)
+        confirmation = GlassMessageBox.question(
+            self,
+            "Confirmar expediente",
+            (
+                "¿Estás seguro de que los datos son correctos?\n\n"
+                "Al confirmar se creará el expediente con los datos capturados."
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
 
-        if (
-            confirmation.exec()
-            != QDialog.DialogCode.Accepted
-        ):
+        if confirmation != QMessageBox.Yes:
             return
 
         try:
