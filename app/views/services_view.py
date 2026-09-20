@@ -1371,6 +1371,42 @@ class ServicesView(QWidget):
     # EXPEDIENTE
     # =========================================================
 
+    def open_expediente_by_id(self, order_id):
+        """Abre directamente un expediente desde otro módulo."""
+        if order_id is None:
+            return
+
+        self.selected_order_id = int(order_id)
+
+        if self._evidence_view is not None:
+            self.close_evidence()
+
+        if self._expediente_view is not None:
+            self.expediente_layout.removeWidget(
+                self._expediente_view
+            )
+            self._expediente_view.deleteLater()
+            self._expediente_view = None
+
+        self._expediente_view = ExpedienteView(
+            self.selected_order_id,
+            self.expediente_page,
+        )
+        self.expediente_layout.addWidget(
+            self._expediente_view
+        )
+
+        self._expediente_view.back_requested.connect(
+            self.close_expediente
+        )
+        self._expediente_view.evidence_requested.connect(
+            self.open_evidence_from_expediente
+        )
+
+        self.pages.setCurrentWidget(
+            self.expediente_page
+        )
+
     def open_expediente(self):
         if self.selected_order_id is None:
             return
