@@ -452,6 +452,43 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
         connection.close()
 
 
+
+def get_service_order_status_history(order_id: int) -> list[dict]:
+    """Obtiene la línea de tiempo de estados de un expediente."""
+    connection = get_connection()
+
+    try:
+        rows = connection.execute(
+            """
+            SELECT
+                id,
+                status,
+                changed_by,
+                notes,
+                created_at
+            FROM service_order_status_history
+            WHERE service_order_id = ?
+            ORDER BY id ASC
+            """,
+            (order_id,),
+        ).fetchall()
+
+        return [
+            {
+                "id": row[0],
+                "status": row[1],
+                "changed_by": row[2],
+                "notes": row[3] or "",
+                "created_at": row[4] or "",
+            }
+            for row in rows
+        ]
+
+    finally:
+        connection.close()
+
+
+
 def get_latest_service_order_by_device(device_id: int) -> ServiceOrder | None:
     """Obtiene el expediente más reciente asociado a un equipo."""
     connection = get_connection()
