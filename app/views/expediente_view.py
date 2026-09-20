@@ -11,7 +11,19 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QScrollArea,
 )
-from app.services.service_order_service import get_service_order
+from app.services.service_order_service import (
+    get_service_order,
+    update_service_order,
+    get_available_actions,
+    apply_service_order_action,
+    STATUS_REGISTRADO,
+    STATUS_DIAGNOSTICO,
+    STATUS_ESPERANDO_AUTORIZACION,
+    STATUS_EN_REPARACION,
+    STATUS_LISTO,
+    STATUS_ENTREGADO,
+    STATUS_CANCELADO,
+)
 from app.services.service_order_status_visual import get_status_visual
 from app.services.diagnosis_service import (
     save_service_diagnosis,
@@ -26,6 +38,8 @@ from app.utils.identifiers import (
 )
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_input import GlassInput
+from app.ui.components.glass_combo_box import GlassComboBox
 
 
 class ExpedienteView(QWidget):
@@ -35,6 +49,8 @@ class ExpedienteView(QWidget):
     def __init__(self, order_id: int, parent=None):
         super().__init__(parent)
         self.order_id = order_id
+        self.edit_mode = False
+        self.current_order = None
         self.setObjectName("expedienteView")
         self.setup_ui()
         self.load_data()
@@ -261,7 +277,13 @@ class ExpedienteView(QWidget):
                 border: none;
             }
 
-            QScrollArea#expedienteScroll > QWidget > QWidget {
+            #statusActionsFrame {
+                background: #FAF9FC;
+                border: 1px solid #E7E0F0;
+                border-radius: 11px;
+            }
+
+                        QScrollArea#expedienteScroll > QWidget > QWidget {
                 background: transparent;
             }
 
@@ -343,7 +365,8 @@ class ExpedienteView(QWidget):
             variant=GlassButton.SECONDARY,
         )
         self.edit_button.setObjectName("editButton")
-        self.edit_button.setEnabled(False)
+        self.edit_button.setEnabled(True)
+        self.edit_button.clicked.connect(self.toggle_edit_mode)
 
         header_layout.addWidget(
             self.edit_button,
@@ -471,14 +494,145 @@ class ExpedienteView(QWidget):
 
         hero_layout.addLayout(service_layout, 2)
 
+        status_container = QHBoxLayout()
+        status_container.setContentsMargins(0, 0, 0, 0)
+        status_container.setSpacing(8)
+
         self.status_label = QLabel("-")
         self.status_label.setObjectName("statusBadge")
         self.status_label.setAlignment(Qt.AlignCenter)
         self.status_label.setMinimumWidth(145)
 
-        hero_layout.addWidget(self.status_label)
+        self.change_status_button = GlassButton(
+            "✦ Estado",
+            variant=GlassButton.SECONDARY,
+        )
+        self.change_status_button.setObjectName(
+            "stateGlassButton"
+        )
+        self.change_status_button.setToolTip(
+            "Cambiar estado del expediente"
+        )
+        self.change_status_button.setEnabled(False)
+        self.change_status_button.clicked.connect(
+            self.toggle_status_actions
+        )
+
+        status_container.addWidget(
+            self.status_label
+        )
+        status_container.addWidget(
+            self.change_status_button
+        )
+
+        hero_layout.addLayout(status_container)
 
         root.addWidget(self.hero_card)
+
+        self.status_actions_frame = QFrame()
+        self.status_actions_frame.setObjectName(
+            "statusActionsFrame"
+        )
+        self.status_actions_layout = QHBoxLayout(
+            self.status_actions_frame
+        )
+        self.status_actions_layout.setContentsMargins(
+            10, 8, 10, 8
+        )
+        self.status_actions_layout.setSpacing(8)
+        self.status_actions_frame.setVisible(False)
+
+        root.addWidget(self.status_actions_frame)
+
+        # ==========================================================
+        # EDICIÓN DEL EXPEDIENTE
+        # ==========================================================
+
+        self.edit_card = self.create_card(
+            "EDITAR EXPEDIENTE"
+        )
+        self.edit_card.setVisible(False)
+
+        edit_layout = self.edit_card.layout()
+
+        edit_grid = QGridLayout()
+        edit_grid.setHorizontalSpacing(14)
+        edit_grid.setVerticalSpacing(10)
+
+        self.edit_service = self.create_edit_field(
+            edit_grid, 0, 0, "Servicio solicitado"
+        )
+        self.edit_technician = self.create_edit_field(
+            edit_grid, 0, 1, "Técnico asignado"
+        )
+        self.edit_delivery = self.create_edit_field(
+            edit_grid, 0, 2, "Fecha de entrega"
+        )
+
+        self.edit_warranty = self.create_edit_field(
+            edit_grid, 1, 0, "Garantía (días)"
+        )
+        self.edit_price = self.create_edit_field(
+            edit_grid, 1, 1, "Cotización"
+        )
+        self.edit_advance = self.create_edit_field(
+            edit_grid, 1, 2, "Anticipo"
+        )
+
+        self.edit_payment = self.create_edit_field(
+            edit_grid, 2, 0, "Método de pago"
+        )
+        self.edit_currency = GlassComboBox()
+        self.edit_currency.addItems([
+            ("MXN", "MXN"),
+            ("USD", "USD"),
+        ])
+        self.edit_currency.setPlaceholderText("Moneda")
+        currency_container = self.create_edit_container(
+            "Moneda",
+            self.edit_currency,
+        )
+        edit_grid.addWidget(currency_container, 2, 1)
+
+        self.edit_notes = self.create_edit_field(
+            edit_grid, 2, 2, "Notas / observaciones"
+        )
+
+        edit_grid.setColumnStretch(0, 1)
+        edit_grid.setColumnStretch(1, 1)
+        edit_grid.setColumnStretch(2, 1)
+
+        edit_layout.addLayout(edit_grid)
+
+        edit_buttons = QHBoxLayout()
+        edit_buttons.addStretch()
+
+        self.cancel_edit_button = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        self.cancel_edit_button.clicked.connect(
+            lambda: self.set_edit_mode(False)
+        )
+
+        self.save_edit_button = GlassButton(
+            "Guardar cambios",
+            variant=GlassButton.PRIMARY,
+        )
+        self.save_edit_button.clicked.connect(
+            self.save_expediente_changes
+        )
+
+        edit_buttons.addWidget(
+            self.cancel_edit_button
+        )
+        edit_buttons.addWidget(
+            self.save_edit_button
+        )
+
+        edit_layout.addLayout(edit_buttons)
+
+        root.addWidget(self.edit_card)
 
         # ==========================================================
         # CLIENTE / EQUIPO
@@ -609,7 +763,7 @@ class ExpedienteView(QWidget):
             service_details,
             0,
             2,
-            "Entrega estimada",
+            "Fecha de entrega",
         )
 
         self.completed = self.create_grid_field(
@@ -631,6 +785,13 @@ class ExpedienteView(QWidget):
             1,
             2,
             "Seguridad",
+        )
+
+        self.warranty = self.create_grid_field(
+            service_details,
+            2,
+            0,
+            "Garantía",
         )
 
         service_layout.addLayout(service_details)
@@ -944,6 +1105,8 @@ class ExpedienteView(QWidget):
             else None
         )
 
+        self.current_order = order
+
         self.folio_label.setText(
             format_order_code(order.folio)
         )
@@ -1074,6 +1237,12 @@ class ExpedienteView(QWidget):
             or "-"
         )
 
+        self.warranty.setText(
+            f"{int(order.warranty_days or 0)} días"
+            if int(order.warranty_days or 0) > 0
+            else "Sin garantía"
+        )
+
         self.completed.setText(
             order.completed_at
             or "-"
@@ -1117,6 +1286,21 @@ class ExpedienteView(QWidget):
             or ""
         )
 
+        self.populate_edit_fields(order)
+
+        can_change_status = (
+            self.edit_mode
+            and status not in {
+                STATUS_ENTREGADO,
+                STATUS_CANCELADO,
+            }
+            and bool(get_available_actions(status))
+        )
+
+        self.change_status_button.setEnabled(
+            can_change_status
+        )
+
         editable = status in DIAGNOSIS_EDITABLE_STATUSES
 
         self.diagnosis_editor.setReadOnly(
@@ -1135,6 +1319,288 @@ class ExpedienteView(QWidget):
             self.diagnosis_hint.setText(
                 "El diagnóstico queda en solo lectura en este estado."
             )
+
+    def create_edit_container(self, label_text, widget):
+        container = QWidget()
+
+        layout = QVBoxLayout(container)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(3)
+
+        label = QLabel(label_text)
+        label.setObjectName("fieldLabel")
+
+        layout.addWidget(label)
+        layout.addWidget(widget)
+
+        return container
+
+    def create_edit_field(self, grid, row, column, label_text):
+        editor = GlassInput()
+        editor.setPlaceholderText(label_text)
+        container = self.create_edit_container(
+            label_text,
+            editor,
+        )
+        grid.addWidget(
+            container,
+            row,
+            column,
+        )
+        return editor
+
+    def populate_edit_fields(self, order):
+        self.edit_service.setText(
+            self.extract_service_name(order.failure_description)
+        )
+        self.edit_technician.setText(
+            order.technician or ""
+        )
+        self.edit_delivery.setText(
+            order.estimated_delivery_at or ""
+        )
+        self.edit_warranty.setText(
+            str(int(order.warranty_days or 0))
+        )
+        self.edit_price.setText(
+            str(float(order.price or 0))
+        )
+        self.edit_advance.setText(
+            str(float(order.advance or 0))
+        )
+        self.edit_payment.setText(
+            order.payment_method or ""
+        )
+
+        currency = (order.currency_code or "MXN").upper()
+        self.edit_currency.setCurrentIndex(
+            0 if currency == "MXN" else 1
+        )
+
+        self.edit_notes.setText(
+            self.clean_notes(order.notes)
+            if order.notes
+            else ""
+        )
+
+    def toggle_edit_mode(self):
+        self.set_edit_mode(
+            not self.edit_mode
+        )
+
+    def set_edit_mode(self, enabled):
+        self.edit_mode = bool(enabled)
+
+        self.edit_card.setVisible(
+            self.edit_mode
+        )
+
+        self.edit_button.setText(
+            "Editar" if not self.edit_mode else "Editar activo"
+        )
+
+        order = get_service_order(self.order_id)
+
+        if order is not None:
+            status = order.status or STATUS_REGISTRADO
+            can_change_status = (
+                self.edit_mode
+                and status not in {
+                    STATUS_ENTREGADO,
+                    STATUS_CANCELADO,
+                }
+                and bool(get_available_actions(status))
+            )
+            self.change_status_button.setEnabled(
+                can_change_status
+            )
+
+        if not self.edit_mode:
+            self.status_actions_frame.setVisible(False)
+            self.load_data()
+
+    def toggle_status_actions(self):
+        if not self.edit_mode:
+            return
+
+        if not self.change_status_button.isEnabled():
+            return
+
+        self.status_actions_frame.setVisible(
+            not self.status_actions_frame.isVisible()
+        )
+
+    def rebuild_status_actions(self, status):
+        while self.status_actions_layout.count():
+            item = self.status_actions_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for action in get_available_actions(status):
+            button = GlassButton(
+                self.get_action_button_text(action),
+                variant=GlassButton.SECONDARY,
+            )
+            button.setMinimumHeight(36)
+            button.clicked.connect(
+                lambda checked=False, value=action:
+                    self.execute_status_action(value)
+            )
+            self.status_actions_layout.addWidget(button)
+
+        self.status_actions_layout.addStretch()
+
+    def get_action_button_text(self, action):
+        return {
+            "INICIAR DIAGNÓSTICO": "🔎 Diagnóstico",
+            "SOLICITAR AUTORIZACIÓN": "⏳ Autorización",
+            "INICIAR REPARACIÓN": "🔧 Reparación",
+            "MARCAR LISTO": "✓ Listo",
+            "ENTREGAR": "✓ Entregar",
+            "CANCELAR": "✕ Cancelar",
+        }.get(action, action)
+
+    def get_action_target_label(self, action):
+        return {
+            "INICIAR DIAGNÓSTICO": STATUS_DIAGNOSTICO,
+            "SOLICITAR AUTORIZACIÓN": STATUS_ESPERANDO_AUTORIZACION,
+            "INICIAR REPARACIÓN": STATUS_EN_REPARACION,
+            "MARCAR LISTO": STATUS_LISTO,
+            "ENTREGAR": STATUS_ENTREGADO,
+            "CANCELAR": STATUS_CANCELADO,
+        }.get(action, action)
+
+    def execute_status_action(self, action):
+        order = get_service_order(self.order_id)
+
+        if order is None:
+            return
+
+        visual = get_status_visual(order.status)
+        target = self.get_action_target_label(action)
+
+        confirmation = GlassMessageBox.question(
+            self,
+            "Confirmar cambio de estado",
+            (
+                f"¿Deseas cambiar {format_order_code(order.folio)} "
+                f"de {visual['label']} a {target}?"
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+
+        if confirmation != QMessageBox.Yes:
+            return
+
+        try:
+            apply_service_order_action(
+                self.order_id,
+                action,
+            )
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "Estado",
+                f"No se pudo cambiar el estado.\n\n{exc}",
+            )
+            return
+
+        self.status_actions_frame.setVisible(False)
+        self.load_data()
+
+        GlassMessageBox.information(
+            self,
+            "Estado actualizado",
+            f"El expediente ahora está en {self.get_action_target_label(action)}.",
+        )
+
+    def save_expediente_changes(self):
+        order = get_service_order(self.order_id)
+
+        if order is None:
+            GlassMessageBox.critical(
+                self,
+                "Editar expediente",
+                "No se encontró el expediente.",
+            )
+            return
+
+        try:
+            warranty_days = int(
+                self.edit_warranty.text().strip() or "0"
+            )
+
+            if warranty_days < 0:
+                raise ValueError(
+                    "La garantía no puede ser negativa."
+                )
+
+            price = float(
+                self.edit_price.text().replace(",", "").strip() or "0"
+            )
+            advance = float(
+                self.edit_advance.text().replace(",", "").strip() or "0"
+            )
+
+            if price < 0 or advance < 0:
+                raise ValueError(
+                    "La cotización y el anticipo no pueden ser negativos."
+                )
+
+            order.failure_description = (
+                self.edit_service.text().strip()
+            )
+            order.technician = (
+                self.edit_technician.text().strip()
+            )
+            order.estimated_delivery_at = (
+                self.edit_delivery.text().strip()
+            )
+            order.warranty_days = warranty_days
+            order.price = price
+            order.advance = advance
+            order.balance = max(price - advance, 0.0)
+            order.payment_method = (
+                self.edit_payment.text().strip()
+            )
+            order.currency_code = (
+                self.edit_currency.currentData()
+                or "MXN"
+            )
+            order.notes = (
+                self.edit_notes.text().strip()
+            )
+
+            update_service_order(order)
+
+        except ValueError as exc:
+            GlassMessageBox.warning(
+                self,
+                "Editar expediente",
+                str(exc),
+            )
+            return
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "Editar expediente",
+                f"No se pudieron guardar los cambios.\n\n{exc}",
+            )
+            return
+
+        self.edit_mode = False
+        self.edit_card.setVisible(False)
+        self.status_actions_frame.setVisible(False)
+        self.edit_button.setText("Editar")
+        self.load_data()
+
+        GlassMessageBox.information(
+            self,
+            "Expediente actualizado",
+            "Los cambios del expediente se guardaron correctamente.",
+        )
 
     def save_diagnosis(self):
         try:
