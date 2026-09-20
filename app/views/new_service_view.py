@@ -581,6 +581,19 @@ class NewServiceView(QWidget):
         header.addLayout(title_box)
         header.addStretch()
 
+        self.previous_button = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        self.previous_button.setObjectName("Secondary")
+        self.previous_button.setMinimumWidth(135)
+        self.previous_button.setMinimumHeight(44)
+        self.previous_button.clicked.connect(
+            self.footer_back_action
+        )
+
+        header.addWidget(self.previous_button)
+
         root.addLayout(header)
 
         self.page_container = QWidget()
@@ -603,13 +616,10 @@ class NewServiceView(QWidget):
         )
         self.footer_hint.setObjectName("Hint")
 
-        self.previous_button = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
-        self.previous_button.setObjectName("Secondary")
-        self.previous_button.setMinimumWidth(135)
-        self.previous_button.setMinimumHeight(44)
-        self.previous_button.clicked.connect(self.footer_back_action)
-
-        self.next_button = GlassButton("Siguiente →", variant=GlassButton.PRIMARY)
+        self.next_button = GlassButton(
+            "Siguiente →",
+            variant=GlassButton.PRIMARY,
+        )
         self.next_button.setObjectName("Primary")
         self.next_button.setMinimumWidth(150)
         self.next_button.setMinimumHeight(44)
@@ -622,7 +632,7 @@ class NewServiceView(QWidget):
         self.create_button.clicked.connect(self.create_service)
         self.create_button.hide()
 
-        footer.addWidget(self.previous_button)
+        footer.addWidget(self.footer_hint)
         footer.addStretch()
         footer.addWidget(self.next_button)
         footer.addWidget(self.create_button)
