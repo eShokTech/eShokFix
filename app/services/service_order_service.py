@@ -751,6 +751,110 @@ def search_service_orders(search_text: str) -> list[ServiceOrder]:
         connection.close()
 
 
+def reopen_delivered_service_order(
+    order_id: int,
+    new_status: str,
+) -> ServiceOrder:
+    """Reabre un expediente entregado desde el modo de edición.
+
+    Esta operación es deliberadamente independiente del flujo normal:
+    la lista de Servicios nunca puede usarla y la UI de Expediente
+    solo la expone después de activar Editar.
+    """
+    new_status = _normalize_status(new_status)
+
+    allowed_reopen_statuses = {
+        STATUS_REGISTRADO,
+        STATUS_DIAGNOSTICO,
+        STATUS_ESPERANDO_AUTORIZACION,
+        STATUS_EN_REPARACION,
+        STATUS_LISTO,
+    }
+
+    if new_status not in allowed_reopen_statuses:
+        raise ValueError(
+            "El estado de reapertura no es válido."
+        )
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT status
+            FROM service_orders
+            WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+
+        if row is None:
+            raise ValueError("El expediente no existe.")
+
+        previous_status = _normalize_status(row[0])
+
+        if previous_status != STATUS_ENTREGADO:
+            raise ValueError(
+                "Solo un expediente ENTREGADO puede reabrirse mediante esta acción."
+            )
+
+        now = datetime.now().isoformat(timespec="seconds")
+
+        connection.execute(
+            """
+            UPDATE service_orders
+            SET
+                status = ?,
+                updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                new_status,
+                now,
+                order_id,
+            ),
+        )
+
+        connection.execute(
+            """
+            INSERT INTO service_order_status_history (
+                service_order_id,
+                status,
+                changed_by,
+                notes
+            )
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                order_id,
+                new_status,
+                None,
+                "Expediente reabierto desde Editar.",
+            ),
+        )
+
+        connection.commit()
+
+        updated_order = get_service_order(
+            order_id,
+            connection,
+        )
+
+        if updated_order is None:
+            raise RuntimeError(
+                "El expediente fue reabierto pero no pudo recuperarse."
+            )
+
+        return updated_order
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
 def update_service_order(order: ServiceOrder) -> ServiceOrder:
     """Actualiza los datos de un expediente existente."""
 
