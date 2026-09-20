@@ -346,6 +346,17 @@ class GlassButton(QPushButton):
 
         colors = self._colors()
 
+        if not self.isEnabled():
+            hover = 0.0
+            press = 0.0
+            glow = 0.0
+
+            for key in ("top", "middle", "bottom", "border", "inner", "text"):
+                color = colors[key]
+                color.setAlpha(
+                    int(color.alpha() * 0.42)
+                )
+
         gradient = QLinearGradient(
             QPointF(
                 0,
