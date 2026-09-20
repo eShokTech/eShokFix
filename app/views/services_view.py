@@ -1178,11 +1178,7 @@ class ServicesView(QWidget):
         if selected_order.client_id is not None:
             client = get_client(selected_order.client_id)
             if client is not None:
-                phone = (
-                    client.whatsapp
-                    or client.phone
-                    or ""
-                )
+                phone = client.whatsapp or ""
 
         phone = "".join(
             character
@@ -1194,7 +1190,7 @@ class ServicesView(QWidget):
             GlassMessageBox.warning(
                 self,
                 "WhatsApp",
-                "Este cliente no tiene teléfono o WhatsApp registrado.",
+                "Este cliente no tiene un número de WhatsApp registrado.",
             )
             return
 
