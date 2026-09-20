@@ -1,4 +1,7 @@
-from PySide6.QtCore import Qt, Signal
+from urllib.parse import quote
+
+from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
@@ -1443,9 +1446,22 @@ class ExpedienteView(QWidget):
                 widget.deleteLater()
 
         for action in self.get_status_options(status):
+            if status == STATUS_LISTO and action == "INICIAR REPARACIÓN":
+                button = GlassButton(
+                    "📲 Avisar por WhatsApp",
+                    variant=GlassButton.SUCCESS,
+                )
+                button.setToolTip(
+                    "Enviar al cliente un mensaje avisando que su equipo está listo"
+                )
+                button.clicked.connect(self.notify_ready_by_whatsapp)
+                button.setMinimumHeight(36)
+                self.status_actions_layout.addWidget(button)
+                continue
+
             button = GlassButton(
                 self.get_action_button_text(action),
-                variant=GlassButton.SECONDARY,
+                variant=self.get_action_button_variant(action),
             )
             button.setMinimumHeight(36)
             button.clicked.connect(
@@ -1472,6 +1488,13 @@ class ExpedienteView(QWidget):
             if action != "CANCELAR"
         ]
 
+    def get_action_button_variant(self, action):
+        if action == "ENTREGAR":
+            return GlassButton.SUCCESS
+        if action == "CANCELAR":
+            return GlassButton.DANGER
+        return GlassButton.SECONDARY
+
     def get_action_button_text(self, action):
         return {
             "INICIAR DIAGNÓSTICO": "🔎 Diagnóstico",
@@ -1486,6 +1509,61 @@ class ExpedienteView(QWidget):
             STATUS_EN_REPARACION: "↩ Reparación",
             STATUS_LISTO: "↩ Listo",
         }.get(action, action)
+
+    def notify_ready_by_whatsapp(self):
+        order = get_service_order(self.order_id)
+
+        if order is None:
+            return
+
+        client = None
+        phone = ""
+
+        if order.client_id is not None:
+            client = get_client(order.client_id)
+            if client is not None:
+                phone = client.whatsapp or client.phone or ""
+
+        phone = "".join(
+            character for character in phone
+            if character.isdigit()
+        )
+
+        if not phone:
+            GlassMessageBox.warning(
+                self,
+                "WhatsApp",
+                "Este cliente no tiene teléfono o WhatsApp registrado.",
+            )
+            return
+
+        if len(phone) == 10:
+            phone = "52" + phone
+
+        client_name = (
+            client.name.strip()
+            if client is not None and client.name
+            else "cliente"
+        )
+
+        device = self.device_label.text().strip()
+
+        message = (
+            f"Hola {client_name}, te avisamos de eShokFix que tu equipo "
+            f"{device} ya está listo para entrega. "
+            f"Tu expediente es {format_order_code(order.folio)}. ¡Gracias!"
+        )
+
+        url = QUrl(
+            f"https://wa.me/{phone}?text={quote(message)}"
+        )
+
+        if not QDesktopServices.openUrl(url):
+            GlassMessageBox.warning(
+                self,
+                "WhatsApp",
+                "No se pudo abrir WhatsApp en este equipo.",
+            )
 
     def get_action_target_label(self, action):
         return {
