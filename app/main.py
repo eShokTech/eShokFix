@@ -1,6 +1,7 @@
 ﻿import sys
 
 from PySide6.QtCore import QTimer, Qt
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
@@ -44,10 +45,40 @@ class MainWindow(QMainWindow):
         self.user = user
 
         self.setWindowTitle("eShokFix")
-        self.resize(1280, 760)
-        self.setMinimumSize(1000, 650)
+        self._configure_window_geometry()
 
         self.build_ui()
+
+    def _configure_window_geometry(self):
+        """Ajusta tamaño y posición inicial según el monitor disponible."""
+
+        screen = QGuiApplication.primaryScreen()
+
+        if screen is None:
+            self.resize(1280, 760)
+            self.setMinimumSize(1000, 650)
+            return
+
+        available = screen.availableGeometry()
+
+        target_width = min(1280, int(available.width() * 0.90))
+        target_height = min(760, int(available.height() * 0.88))
+
+        minimum_width = min(1000, max(860, int(available.width() * 0.82)))
+        minimum_height = min(650, max(560, int(available.height() * 0.78)))
+
+        target_width = max(target_width, minimum_width)
+        target_height = max(target_height, minimum_height)
+
+        target_width = min(target_width, available.width())
+        target_height = min(target_height, available.height())
+
+        self.setMinimumSize(minimum_width, minimum_height)
+        self.resize(target_width, target_height)
+
+        frame = self.frameGeometry()
+        frame.moveCenter(available.center())
+        self.move(frame.topLeft())
 
     def build_ui(self):
         central_widget = AppCanvas()
