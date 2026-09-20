@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 from app.services.service_order_service import (
     get_service_order,
+    get_service_order_status_history,
     update_service_order,
     get_available_actions,
     apply_service_order_action,
@@ -234,6 +235,53 @@ class ExpedienteView(QWidget):
                 font-size: 15px;
                 font-weight: 750;
                 line-height: 1.35;
+            }
+
+
+            QFrame#timelineCard {
+                background: white;
+                border: 1px solid #e4e4eb;
+                border-radius: 12px;
+            }
+
+            QFrame#timelineRow {
+                background: transparent;
+            }
+
+            QFrame#timelineDot {
+                background: #8b72d6;
+                border: 2px solid #eeeafc;
+                border-radius: 7px;
+            }
+
+            QFrame#timelineLine {
+                background: #ddd6ef;
+                max-width: 2px;
+                min-width: 2px;
+            }
+
+            QLabel#timelineStatus {
+                color: #292934;
+                font-size: 14px;
+                font-weight: 800;
+            }
+
+            QLabel#timelineDate {
+                color: #858591;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            QLabel#timelineNote {
+                color: #686875;
+                font-size: 12px;
+                font-weight: 500;
+            }
+
+            QLabel#timelineUser {
+                color: #8b72d6;
+                font-size: 11px;
+                font-weight: 700;
             }
 
             QTextEdit#diagnosisEditor {
@@ -547,6 +595,40 @@ class ExpedienteView(QWidget):
         self.status_actions_frame.setVisible(False)
 
         root.addWidget(self.status_actions_frame)
+
+        # ==========================================================
+        # LÍNEA DE TIEMPO
+        # ==========================================================
+
+        self.timeline_card = QFrame()
+        self.timeline_card.setObjectName("timelineCard")
+
+        timeline_card_layout = QVBoxLayout(self.timeline_card)
+        timeline_card_layout.setContentsMargins(18, 14, 18, 16)
+        timeline_card_layout.setSpacing(10)
+
+        timeline_header = QHBoxLayout()
+        timeline_header.setSpacing(8)
+
+        timeline_header.addWidget(
+            self.section_label("LÍNEA DE TIEMPO")
+        )
+
+        self.timeline_count = QLabel("")
+        self.timeline_count.setObjectName("fieldLabel")
+
+        timeline_header.addWidget(self.timeline_count)
+        timeline_header.addStretch()
+
+        timeline_card_layout.addLayout(timeline_header)
+
+        self.timeline_container = QVBoxLayout()
+        self.timeline_container.setContentsMargins(0, 2, 0, 0)
+        self.timeline_container.setSpacing(0)
+
+        timeline_card_layout.addLayout(self.timeline_container)
+
+        root.addWidget(self.timeline_card)
 
         # ==========================================================
         # EDICIÓN DEL EXPEDIENTE
@@ -1307,6 +1389,8 @@ class ExpedienteView(QWidget):
             self.clean_notes(order.notes)
         )
 
+        self.load_timeline()
+
         self.diagnosis_editor.setPlainText(
             order.diagnosis
             or ""
@@ -1342,6 +1426,150 @@ class ExpedienteView(QWidget):
             self.diagnosis_hint.setText(
                 "El diagnóstico queda en solo lectura en este estado."
             )
+
+    def load_timeline(self):
+        """Refresca la línea de tiempo visual del expediente."""
+        while self.timeline_container.count():
+            item = self.timeline_container.takeAt(0)
+
+            widget = item.widget()
+            child_layout = item.layout()
+
+            if widget is not None:
+                widget.deleteLater()
+
+            if child_layout is not None:
+                self.clear_layout(child_layout)
+
+        history = get_service_order_status_history(self.order_id)
+
+        self.timeline_count.setText(
+            f"{len(history)} eventos"
+            if history
+            else "Sin eventos"
+        )
+
+        if not history:
+            empty = QLabel(
+                "Todavía no hay movimientos registrados."
+            )
+            empty.setObjectName("timelineNote")
+            empty.setAlignment(Qt.AlignCenter)
+            empty.setContentsMargins(0, 8, 0, 8)
+            self.timeline_container.addWidget(empty)
+            return
+
+        for index, event in enumerate(history):
+            row = QFrame()
+            row.setObjectName("timelineRow")
+
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(0, 0, 0, 0)
+            row_layout.setSpacing(12)
+
+            rail = QVBoxLayout()
+            rail.setContentsMargins(0, 0, 0, 0)
+            rail.setSpacing(0)
+
+            dot = QFrame()
+            dot.setObjectName("timelineDot")
+            dot.setFixedSize(14, 14)
+
+            rail.addWidget(
+                dot,
+                0,
+                Qt.AlignHCenter | Qt.AlignTop,
+            )
+
+            if index < len(history) - 1:
+                line = QFrame()
+                line.setObjectName("timelineLine")
+                line.setMinimumHeight(46)
+                rail.addWidget(
+                    line,
+                    1,
+                    Qt.AlignHCenter,
+                )
+            else:
+                spacer = QWidget()
+                spacer.setFixedHeight(46)
+                rail.addWidget(spacer)
+
+            row_layout.addLayout(rail)
+
+            content = QVBoxLayout()
+            content.setContentsMargins(0, 0, 0, 8)
+            content.setSpacing(2)
+
+            status = event.get("status") or STATUS_REGISTRADO
+            visual = get_status_visual(status)
+
+            status_label = QLabel(
+                visual.get("label", status)
+            )
+            status_label.setObjectName("timelineStatus")
+
+            status_label.setStyleSheet(
+                f"color: {visual.get('color', '#6b46c1')}; "
+                "font-size: 14px; "
+                "font-weight: 800;"
+            )
+
+            content.addWidget(status_label)
+
+            date_label = QLabel(
+                self.format_timeline_date(
+                    event.get("created_at")
+                )
+            )
+            date_label.setObjectName("timelineDate")
+            content.addWidget(date_label)
+
+            note = (event.get("notes") or "").strip()
+            if note:
+                note_label = QLabel(note)
+                note_label.setObjectName("timelineNote")
+                note_label.setWordWrap(True)
+                content.addWidget(note_label)
+
+            changed_by = event.get("changed_by")
+            if changed_by:
+                user_label = QLabel(
+                    f"Usuario #{changed_by}"
+                )
+                user_label.setObjectName("timelineUser")
+                content.addWidget(user_label)
+
+            row_layout.addLayout(content, 1)
+            self.timeline_container.addWidget(row)
+
+    def format_timeline_date(self, value):
+        if not value:
+            return "Fecha no disponible"
+
+        text = str(value).strip()
+
+        if "T" in text:
+            date_part, time_part = text.split("T", 1)
+        elif " " in text:
+            date_part, time_part = text.split(" ", 1)
+        else:
+            return text
+
+        time_part = time_part[:5]
+
+        try:
+            year, month, day = (
+                int(part)
+                for part in date_part.split("-")
+            )
+
+            return (
+                f"{day:02d}/{month:02d}/{year:04d} "
+                f"• {time_part}"
+            )
+        except (TypeError, ValueError):
+            return text
 
     def create_edit_container(self, label_text, widget):
         container = QWidget()
