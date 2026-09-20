@@ -327,11 +327,11 @@ class ExpedienteView(QWidget):
 
         self.page_title = QLabel("Expediente")
         self.page_title.setObjectName("pageTitle")
-        self.page_title.setAlignment(Qt.AlignCenter)
+        self.page_title.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
         self.page_subtitle = QLabel("Detalle del servicio")
         self.page_subtitle.setObjectName("pageSubtitle")
-        self.page_subtitle.setAlignment(Qt.AlignCenter)
+        self.page_subtitle.setAlignment(Qt.AlignLeft | Qt.AlignVCenter)
 
         title_layout.addWidget(self.page_title)
         title_layout.addWidget(self.page_subtitle)
@@ -352,9 +352,9 @@ class ExpedienteView(QWidget):
             Qt.AlignRight | Qt.AlignVCenter,
         )
 
-        header_layout.setColumnStretch(0, 1)
-        header_layout.setColumnStretch(1, 2)
-        header_layout.setColumnStretch(2, 1)
+        header_layout.setColumnStretch(0, 0)
+        header_layout.setColumnStretch(1, 1)
+        header_layout.setColumnStretch(2, 0)
 
         outer_layout.addWidget(header)
 
