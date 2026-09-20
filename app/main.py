@@ -91,6 +91,14 @@ class MainWindow(QMainWindow):
                 lambda checked=False, i=index: self.change_page(i)
             )
 
+        self.services_page.clients_requested.connect(
+            lambda: self.change_page(1)
+        )
+
+        self.clients_page.back_requested.connect(
+            lambda: self.change_page(2)
+        )
+
         self.stack.setCurrentIndex(0)
 
     def change_page(self, index: int):
