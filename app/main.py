@@ -5,6 +5,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
+    QMessageBox,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -14,6 +15,7 @@ from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
 from app.ui.components.app_canvas import AppCanvas
 from app.ui.components.glass_header import GlassHeader
+from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_startup import GlassStartup
 from app.views.clients_view import ClientsView
 from app.views.config_view import ConfigView
@@ -148,7 +150,18 @@ class MainWindow(QMainWindow):
             self.services_page.load_orders()
 
     def closeEvent(self, event):
-        event.accept()
+        result = GlassMessageBox.question(
+            self,
+            "Cerrar eShokFix",
+            "¿Seguro que deseas cerrar eShokFix?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.No,
+        )
+
+        if result == QMessageBox.Yes:
+            event.accept()
+        else:
+            event.ignore()
 
 
 def create_app():
@@ -198,7 +211,7 @@ def run_startup():
             )
         )
 
-        window.show()
+        window.showMaximized()
         app._main_window = window
 
     startup.finished.connect(
