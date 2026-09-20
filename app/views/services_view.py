@@ -1400,7 +1400,7 @@ class ServicesView(QWidget):
             self.close_expediente
         )
         self._expediente_view.evidence_requested.connect(
-            self.open_evidence_from_expediente
+            self.open_evidence
         )
 
         self.pages.setCurrentWidget(
