@@ -1421,9 +1421,19 @@ class ExpedienteView(QWidget):
         if not self.change_status_button.isEnabled():
             return
 
-        self.status_actions_frame.setVisible(
-            not self.status_actions_frame.isVisible()
-        )
+        if not self.status_actions_frame.isVisible():
+            order = get_service_order(self.order_id)
+
+            if order is None:
+                return
+
+            self.rebuild_status_actions(
+                order.status or STATUS_REGISTRADO
+            )
+
+            self.status_actions_frame.setVisible(True)
+        else:
+            self.status_actions_frame.setVisible(False)
 
     def rebuild_status_actions(self, status):
         while self.status_actions_layout.count():
