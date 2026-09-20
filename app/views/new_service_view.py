@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_input import GlassInput
+from app.ui.components.glass_selection import GlassRadioButton
 
 
 class PatternWidget(QWidget):
@@ -579,11 +580,6 @@ class NewServiceView(QWidget):
         header.addLayout(title_box)
         header.addStretch()
 
-        self.back_services_button = QPushButton("← Servicios")
-        self.back_services_button.setObjectName("Secondary")
-        self.back_services_button.clicked.connect(self.cancel)
-
-        header.addWidget(self.back_services_button)
         root.addLayout(header)
 
         self.page_container = QWidget()
@@ -609,10 +605,9 @@ class NewServiceView(QWidget):
         footer.addWidget(self.footer_hint)
         footer.addStretch()
 
-        self.previous_button = GlassButton("← Anterior", variant=GlassButton.SECONDARY)
+        self.previous_button = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
         self.previous_button.setObjectName("Secondary")
-        self.previous_button.clicked.connect(self.previous_page)
-        self.previous_button.hide()
+        self.previous_button.clicked.connect(self.footer_back_action)
 
         self.next_button = GlassButton("Siguiente →", variant=GlassButton.PRIMARY)
         self.next_button.setObjectName("Primary")
@@ -625,11 +620,6 @@ class NewServiceView(QWidget):
         self.create_button.clicked.connect(self.create_service)
         self.create_button.hide()
 
-        self.cancel_button = QPushButton("Cancelar")
-        self.cancel_button.setObjectName("Secondary")
-        self.cancel_button.clicked.connect(self.cancel)
-
-        footer.addWidget(self.cancel_button)
         footer.addStretch()
         footer.addWidget(self.previous_button)
         footer.addWidget(self.next_button)
@@ -676,8 +666,8 @@ class NewServiceView(QWidget):
         type_row = QHBoxLayout()
         type_row.addStretch()
 
-        self.radio_occasional = QRadioButton("Ocasional")
-        self.radio_existing = QRadioButton("Cliente existente")
+        self.radio_occasional = GlassRadioButton("Ocasional")
+        self.radio_existing = GlassRadioButton("Cliente existente")
 
         self.radio_occasional.setChecked(True)
 
@@ -1996,11 +1986,19 @@ class NewServiceView(QWidget):
 
         self.next_button.hide()
         self.previous_button.show()
+        self.previous_button.setText("← Anterior")
         self.create_button.show()
 
         self.footer_hint.setText("")
 
         self.update_balance()
+
+    def footer_back_action(self):
+        if self.current_page == 0:
+            self.cancel()
+            return
+
+        self.previous_page()
 
     def previous_page(self):
         self.current_page = 0
@@ -2008,7 +2006,8 @@ class NewServiceView(QWidget):
         self.page_two.hide()
         self.page_one.show()
 
-        self.previous_button.hide()
+        self.previous_button.show()
+        self.previous_button.setText("Cancelar")
         self.create_button.hide()
         self.next_button.show()
 
