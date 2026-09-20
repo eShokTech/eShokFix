@@ -132,7 +132,15 @@ class MainWindow(QMainWindow):
             lambda: self.change_page(2)
         )
 
+        self.clients_page.expediente_requested.connect(
+            self.open_expediente_from_clients
+        )
+
         self.stack.setCurrentIndex(0)
+
+    def open_expediente_from_clients(self, order_id):
+        self.change_page(2)
+        self.services_page.open_expediente_by_id(order_id)
 
     def change_page(self, index: int):
         if index < 0 or index >= self.stack.count():
