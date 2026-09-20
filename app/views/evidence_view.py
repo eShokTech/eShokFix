@@ -909,8 +909,7 @@ class EvidenceView(QWidget):
         self.load_evidence()
 
         if failed_files:
-            failed_names = "
-".join(
+            failed_names = "\\n".join(
                 f"• {name}: {error}"
                 for name, error in failed_files
             )
@@ -921,11 +920,8 @@ class EvidenceView(QWidget):
                     "Evidencias agregadas parcialmente",
                     (
                         f"Se agregaron {len(stored_files)} "
-                        f"de {len(file_paths)} evidencias.
-
-"
-                        f"No se pudieron agregar:
-"
+                        f"de {len(file_paths)} evidencias.\\n\\n"
+                        f"No se pudieron agregar:\\n"
                         f"{failed_names}"
                     ),
                 )
@@ -935,9 +931,7 @@ class EvidenceView(QWidget):
                     self,
                     "No se pudieron agregar las evidencias",
                     (
-                        "Ninguna evidencia pudo registrarse.
-
-"
+                        "Ninguna evidencia pudo registrarse.\\n\\n"
                         f"{failed_names}"
                     ),
                 )
