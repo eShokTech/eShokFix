@@ -160,6 +160,7 @@ class GlassComboBox(QWidget):
         )
 
         self._items = []
+        self._data = []
 
         self._current_index = -1
 
@@ -299,11 +300,15 @@ class GlassComboBox(QWidget):
     def addItem(
         self,
         text,
+        userData=None,
     ):
         text = str(text)
 
         self._items.append(
             text
+        )
+        self._data.append(
+            userData
         )
 
         self._rebuild_list()
@@ -314,13 +319,15 @@ class GlassComboBox(QWidget):
         self,
         items,
     ):
-        for text in items:
-            self.addItem(
-                text
-            )
+        for item in items:
+            if isinstance(item, (tuple, list)) and len(item) >= 2:
+                self.addItem(item[0], item[1])
+            else:
+                self.addItem(item)
 
     def clear(self):
         self._items.clear()
+        self._data.clear()
 
         self._current_index = -1
 
@@ -397,6 +404,17 @@ class GlassComboBox(QWidget):
         self.currentTextChanged.emit(
             self.currentText()
         )
+
+    def currentData(self):
+        if (
+            0 <= self._current_index
+            < len(self._data)
+        ):
+            return self._data[
+                self._current_index
+            ]
+
+        return None
 
     # =====================================================
     # LISTA VISIBLE
