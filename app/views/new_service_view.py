@@ -580,9 +580,6 @@ class NewServiceView(QWidget):
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
 
-        header.addLayout(title_box, 0, 0)
-        header.setColumnStretch(1, 1)
-
         self.previous_button = GlassButton(
             "Cancelar",
             variant=GlassButton.SECONDARY,
@@ -597,9 +594,13 @@ class NewServiceView(QWidget):
         header.addWidget(
             self.previous_button,
             0,
-            2,
-            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
+            0,
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
         )
+
+        header.addLayout(title_box, 0, 1)
+        header.setColumnStretch(0, 0)
+        header.setColumnStretch(1, 1)
 
         root.addLayout(header)
 
