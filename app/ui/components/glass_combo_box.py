@@ -234,6 +234,7 @@ class GlassComboBox(QWidget):
         )
 
         self._list.hide()
+        self._list.installEventFilter(self)
 
         self._list.itemClicked.connect(
             self._on_item_clicked
@@ -747,11 +748,21 @@ class GlassComboBox(QWidget):
         watched,
         event,
     ):
-        if not self._expanded:
-            return super().eventFilter(
-                watched,
-                event,
-            )
+        if (
+            watched is self._list
+            and event.type() == QEvent.Type.Hide
+            and self._expanded
+        ):
+            self._expanded = False
+            self._animation.stop()
+            self._animation.setStartValue(self._progress)
+            self._animation.setEndValue(0.0)
+            self._animation.start()
+
+        return super().eventFilter(
+            watched,
+            event,
+        )
 
         if (
             event.type()
