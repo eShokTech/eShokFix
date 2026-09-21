@@ -870,6 +870,106 @@ class EvidenceView(QWidget):
             order.folio
         )
 
+        category_dialog = GlassDialog(
+            parent=self,
+            title="Categoría de evidencia",
+        )
+        category_dialog.setMinimumSize(460, 240)
+        category_dialog.resize(500, 280)
+
+        category_layout = QVBoxLayout(category_dialog)
+        category_layout.setContentsMargins(28, 24, 28, 24)
+        category_layout.setSpacing(12)
+
+        category_title = QLabel(
+            "¿Qué tipo de evidencia vas a registrar?"
+        )
+        category_title.setStyleSheet(
+            """
+            QLabel {
+                color: #292631;
+                font-size: 18px;
+                font-weight: 800;
+            }
+            """
+        )
+        category_title.setAlignment(Qt.AlignCenter)
+        category_title.setWordWrap(True)
+        category_layout.addWidget(category_title)
+
+        category_box = GlassComboBox(category_dialog)
+        category_box.setPlaceholderText("Seleccionar categoría...")
+        category_box.addItems(
+            (label, label)
+            for label, _description in EVIDENCE_TYPES
+        )
+        category_layout.addWidget(category_box)
+
+        category_hint = QLabel(
+            "La categoría se aplicará a todas las imágenes seleccionadas."
+        )
+        category_hint.setStyleSheet(
+            """
+            QLabel {
+                color: #777181;
+                font-size: 12px;
+            }
+            """
+        )
+        category_hint.setAlignment(Qt.AlignCenter)
+        category_hint.setWordWrap(True)
+        category_layout.addWidget(category_hint)
+
+        category_buttons = QHBoxLayout()
+        category_buttons.setSpacing(8)
+
+        category_cancel = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        category_cancel.setMinimumHeight(42)
+
+        category_continue = GlassButton(
+            "Continuar",
+            variant=GlassButton.PRIMARY,
+        )
+        category_continue.setMinimumHeight(42)
+
+        category_buttons.addStretch()
+        category_buttons.addWidget(category_cancel)
+        category_buttons.addWidget(category_continue)
+        category_layout.addLayout(category_buttons)
+
+        category_result = {"accepted": False}
+
+        def cancel_category():
+            category_result["accepted"] = False
+            category_dialog.reject()
+
+        def continue_category():
+            if category_box.currentIndex() < 0:
+                GlassMessageBox.warning(
+                    category_dialog,
+                    "Categoría requerida",
+                    "Selecciona una categoría antes de continuar.",
+                )
+                return
+
+            category_result["accepted"] = True
+            category_dialog.accept()
+
+        category_cancel.clicked.connect(cancel_category)
+        category_continue.clicked.connect(continue_category)
+
+        category_dialog.exec()
+
+        if not category_result["accepted"]:
+            return
+
+        selected_category = normalize_evidence_type(
+            category_box.currentText()
+        )
+
         file_paths, _ = QFileDialog.getOpenFileNames(
             self,
             "Seleccionar fotografías o evidencias",
@@ -903,7 +1003,7 @@ class EvidenceView(QWidget):
                     file_path=str(
                         destination_path
                     ),
-                    evidence_type="RECEPCIÓN",
+                    evidence_type=selected_category,
                     description="",
                 )
 
@@ -990,7 +1090,7 @@ class EvidenceView(QWidget):
 
         container.setFixedSize(
             150,
-            150,
+            170,
         )
 
         layout = QVBoxLayout(
