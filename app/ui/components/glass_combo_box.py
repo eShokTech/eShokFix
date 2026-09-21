@@ -175,7 +175,7 @@ class GlassComboBox(QWidget):
 
         self._surface = GlassComboSurface()
         self._surface.setWindowFlags(
-            Qt.WindowType.Tool
+            Qt.WindowType.Popup
             | Qt.WindowType.FramelessWindowHint
         )
         self._surface.hide()
@@ -211,8 +211,9 @@ class GlassComboBox(QWidget):
         self._list.setStyleSheet(
             """
             QListWidget {
-                background: transparent;
-                border: none;
+                background: rgba(255, 255, 255, 246);
+                border: 1px solid rgba(232, 226, 238, 235);
+                border-radius: 11px;
                 outline: none;
                 padding: 0px;
                 color: #292532;
@@ -264,9 +265,6 @@ class GlassComboBox(QWidget):
             QEasingCurve.Type.OutCubic
         )
 
-        QApplication.instance().installEventFilter(
-            self
-        )
 
     def setPlaceholderText(
         self,
@@ -487,13 +485,9 @@ class GlassComboBox(QWidget):
         self._expanded = expanded
 
         if expanded:
-            self._surface.show()
-            self._list.show()
-
             self._position_layers()
 
             self.raise_()
-            self._surface.raise_()
             self._list.raise_()
 
         self._animation.stop()
@@ -631,8 +625,6 @@ class GlassComboBox(QWidget):
             list_height,
         )
 
-        self._surface.show()
-        self._surface.raise_()
         self._list.show()
         self._list.raise_()
 
