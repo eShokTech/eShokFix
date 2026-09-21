@@ -251,7 +251,7 @@ class EvidenceView(QWidget):
         header_layout.setContentsMargins(
             0,
             0,
-            0,
+            14,
             0,
         )
 
@@ -1098,7 +1098,7 @@ class EvidenceView(QWidget):
 
         container.setFixedSize(
             194,
-            178,
+            190,
         )
 
         layout = QVBoxLayout(
@@ -1200,6 +1200,20 @@ class EvidenceView(QWidget):
 
         filename.setWordWrap(
             False
+        )
+
+        filename.setFixedWidth(
+            146
+        )
+
+        filename.setStyleSheet(
+            """
+            QLabel {
+                color: #6f6a78;
+                font-size: 10px;
+                font-weight: 600;
+            }
+            """
         )
 
         layout.addWidget(
