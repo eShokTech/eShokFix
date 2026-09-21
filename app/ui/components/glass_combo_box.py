@@ -667,5 +667,3 @@ class GlassComboBox(QWidget):
         self._surface.raise_()
         self._list.show()
         self._list.raise_()
-
-)
