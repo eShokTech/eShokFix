@@ -178,10 +178,17 @@ class GlassComboBox(QWidget):
         self._opens_upward = False
 
         self._surface = GlassComboSurface()
-
+        self._surface.setWindowFlags(
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+        )
         self._surface.hide()
 
         self._list = GlassList()
+        self._list.setWindowFlags(
+            Qt.WindowType.Tool
+            | Qt.WindowType.FramelessWindowHint
+        )
 
         self._list.setFrameShape(
             QListWidget.Shape.NoFrame
@@ -506,20 +513,8 @@ class GlassComboBox(QWidget):
         if expanded == self._expanded:
             return
 
-        parent = self.window()
-
-        if parent is None:
+        if self.window() is None:
             return
-
-        if self._surface.parentWidget() is not parent:
-            self._surface.setParent(
-                parent
-            )
-
-        if self._list.parentWidget() is not parent:
-            self._list.setParent(
-                parent
-            )
 
         if expanded:
             self._rebuild_list()
@@ -556,9 +551,7 @@ class GlassComboBox(QWidget):
     # =====================================================
 
     def _position_layers(self):
-        parent = self.window()
-
-        if parent is None:
+        if self.window() is None:
             return
 
         full_height = (
@@ -587,31 +580,27 @@ class GlassComboBox(QWidget):
             * self._progress
         )
 
-        top_left = self.mapTo(
-            parent,
-            self.rect().topLeft(),
+        global_top = self.mapToGlobal(
+            self.rect().topLeft()
         )
 
-        x = top_left.x()
-        y = top_left.y()
+        global_bottom = self.mapToGlobal(
+            self.rect().bottomLeft()
+        )
 
         if self._progress <= 0.001:
             self._surface.hide()
             self._list.hide()
             return
 
-        screen = QApplication.primaryScreen()
+        screen = QApplication.screenAt(global_top)
+        if screen is None:
+            screen = QApplication.primaryScreen()
+
         available = (
             screen.availableGeometry()
             if screen is not None
             else None
-        )
-
-        global_top = self.mapToGlobal(
-            self.rect().topLeft()
-        )
-        global_bottom = self.mapToGlobal(
-            self.rect().bottomLeft()
         )
 
         space_below = (
@@ -620,6 +609,7 @@ class GlassComboBox(QWidget):
             if available is not None
             else expanded_height + 1
         )
+
         space_above = (
             global_top.y()
             - available.top()
@@ -638,456 +628,47 @@ class GlassComboBox(QWidget):
         )
 
         if self._opens_upward:
-            current_top = (
-                y
+            surface_top = int(
+                global_top.y()
                 - (
                     current_height
                     - self.CLOSED_HEIGHT
                 )
             )
-
-            self._surface.setGeometry(
-                x,
-                int(current_top),
-                self.width(),
-                int(current_height),
-            )
-
-            list_y = (
-                y
-                - list_height
-                - self.LIST_PADDING
-            )
         else:
-            self._surface.setGeometry(
-                x,
-                y,
-                self.width(),
-                int(current_height),
+            surface_top = int(
+                global_top.y()
             )
 
+        self._surface.setGeometry(
+            int(global_top.x()),
+            surface_top,
+            self.width(),
+            int(current_height),
+        )
+
+        if self._opens_upward:
+            list_y = self.LIST_PADDING
+        else:
             list_y = (
-                y
-                + self.CLOSED_HEIGHT
+                self.CLOSED_HEIGHT
                 + self.LIST_PADDING
             )
 
+        self._list.setParent(
+            self._surface
+        )
+
         self._list.setGeometry(
-            x,
+            0,
             int(list_y),
             self.width(),
             list_height,
         )
 
-        self._list.raise_()
-
         self._surface.show()
-        self._list.show()
-
         self._surface.raise_()
+        self._list.show()
         self._list.raise_()
 
-    # =====================================================
-    # ITEM CLICK
-    # =====================================================
-
-    def _on_item_clicked(
-        self,
-        item,
-    ):
-        index = item.data(
-            Qt.ItemDataRole.UserRole
-        )
-
-        if index is None:
-            return
-
-        index = int(
-            index
-        )
-
-        self.setCurrentIndex(
-            index
-        )
-
-        self.activated.emit(
-            index
-        )
-
-        self.setExpanded(
-            False
-        )
-
-        self.setFocus()
-
-    # =====================================================
-    # MOUSE
-    # =====================================================
-
-    def mousePressEvent(
-        self,
-        event,
-    ):
-        if (
-            event.button()
-            == Qt.MouseButton.LeftButton
-        ):
-            if (
-                event.position().y()
-                <= self.CLOSED_HEIGHT
-            ):
-                self.toggleExpanded()
-
-                event.accept()
-
-                return
-
-        super().mousePressEvent(
-            event
-        )
-
-    # =====================================================
-    # KEYBOARD
-    # =====================================================
-
-    def keyPressEvent(
-        self,
-        event,
-    ):
-        if (
-            event.key()
-            == Qt.Key.Key_Escape
-        ):
-            if self._expanded:
-                self.setExpanded(
-                    False
-                )
-
-                event.accept()
-
-                return
-
-        super().keyPressEvent(
-            event
-        )
-
-    # =====================================================
-    # HOVER
-    # =====================================================
-
-    def enterEvent(
-        self,
-        event,
-    ):
-        self._hover_animation.stop()
-
-        self._hover_animation.setStartValue(
-            self._hover_progress
-        )
-
-        self._hover_animation.setEndValue(
-            1.0
-        )
-
-        self._hover_animation.start()
-
-        super().enterEvent(
-            event
-        )
-
-    def leaveEvent(
-        self,
-        event,
-    ):
-        self._hover_animation.stop()
-
-        self._hover_animation.setStartValue(
-            self._hover_progress
-        )
-
-        self._hover_animation.setEndValue(
-            0.0
-        )
-
-        self._hover_animation.start()
-
-        super().leaveEvent(
-            event
-        )
-
-    # =====================================================
-    # CLICK FUERA
-    # =====================================================
-
-    def eventFilter(
-        self,
-        watched,
-        event,
-    ):
-        if not self._expanded:
-            return super().eventFilter(
-                watched,
-                event,
-            )
-
-        if (
-            event.type()
-            == QEvent.Type.MouseButtonPress
-        ):
-            if not isinstance(
-                watched,
-                QWidget,
-            ):
-                return super().eventFilter(
-                    watched,
-                    event,
-                )
-
-            inside = False
-
-            widget = watched
-
-            while widget is not None:
-
-                if widget is self._list:
-                    inside = True
-                    break
-
-                if widget is self:
-                    inside = True
-                    break
-
-                if widget is self._surface:
-                    inside = True
-                    break
-
-                widget = widget.parentWidget()
-
-            if not inside:
-                self.setExpanded(
-                    False
-                )
-
-        return super().eventFilter(
-            watched,
-            event,
-        )
-
-    # =====================================================
-    # PAINT
-    # =====================================================
-
-    def paintEvent(
-        self,
-        event,
-    ):
-        painter = QPainter(
-            self
-        )
-
-        painter.setRenderHint(
-            QPainter.RenderHint.Antialiasing
-        )
-
-        rect = self.rect().adjusted(
-            0,
-            0,
-            -1,
-            -1,
-        )
-
-        hover_alpha = int(
-            205
-            + (
-                250
-                - 205
-            )
-            * self._hover_progress
-        )
-
-        painter.setBrush(
-            QColor(
-                255,
-                255,
-                255,
-                hover_alpha,
-            )
-        )
-
-        border_alpha = int(
-            210
-            + (
-                235
-                - 210
-            )
-            * self._hover_progress
-        )
-
-        painter.setPen(
-            QColor(
-                232,
-                226,
-                238,
-                border_alpha,
-            )
-        )
-
-        path = QPainterPath()
-
-        path.addRoundedRect(
-            rect,
-            11,
-            11,
-        )
-
-        painter.drawPath(
-            path
-        )
-
-        painter.setPen(
-            QColor(
-                255,
-                255,
-                255,
-                150,
-            )
-        )
-
-        painter.drawLine(
-            12,
-            1,
-            self.width() - 12,
-            1,
-        )
-
-        painter.setPen(
-            QColor(
-                41,
-                37,
-                50,
-            )
-        )
-
-        font = QFont(
-            "Segoe UI",
-            12,
-        )
-
-        painter.setFont(
-            font
-        )
-
-        text = self.currentText()
-
-        painter.drawText(
-            13,
-            0,
-            self.width() - 45,
-            self.height(),
-            Qt.AlignmentFlag.AlignVCenter
-            | Qt.AlignmentFlag.AlignLeft,
-            text,
-        )
-
-        painter.save()
-
-        center_x = (
-            self.width()
-            - 20
-        )
-
-        center_y = (
-            self.height()
-            // 2
-        )
-
-        painter.translate(
-            center_x,
-            center_y,
-        )
-
-        angle = (
-            180
-            * self._progress
-        )
-
-        painter.rotate(
-            angle
-        )
-
-        arrow = QPainterPath()
-
-        arrow.moveTo(
-            -5,
-            -2,
-        )
-
-        arrow.lineTo(
-            0,
-            3,
-        )
-
-        arrow.lineTo(
-            5,
-            -2,
-        )
-
-        painter.setPen(
-            QColor(
-                99,
-                63,
-                160,
-            )
-        )
-
-        painter.setBrush(
-            Qt.BrushStyle.NoBrush
-        )
-
-        painter.drawPath(
-            arrow
-        )
-
-        painter.restore()
-
-        painter.end()
-
-    # =====================================================
-    # RESIZE
-    # =====================================================
-
-    def resizeEvent(
-        self,
-        event,
-    ):
-        super().resizeEvent(
-            event
-        )
-
-        if self._expanded:
-            self._rebuild_list()
-            self._position_layers()
-
-    # =====================================================
-    # FOCUS
-    # =====================================================
-
-    def focusInEvent(
-        self,
-        event,
-    ):
-        self.update()
-
-        super().focusInEvent(
-            event
-        )
-
-    def focusOutEvent(
-        self,
-        event,
-    ):
-        self.update()
-
-        super().focusOutEvent(
-            event
-        )
+)
