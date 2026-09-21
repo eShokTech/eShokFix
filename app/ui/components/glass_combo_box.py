@@ -767,11 +767,17 @@ class GlassComboBox(QWidget):
             # opción debe llegar intacto a QListWidget::itemClicked.
             # El filtro global solo debe cerrar cuando el clic ocurre
             # realmente fuera del combo y de toda su ventana/lista.
-            if (
-                watched is self._list
-                or watched is self._list.viewport()
-                or self._list.isAncestorOf(watched)
-            ):
+            if isinstance(watched, QWidget):
+                if (
+                    watched is self._list
+                    or watched is self._list.viewport()
+                    or self._list.isAncestorOf(watched)
+                ):
+                    return super().eventFilter(
+                        watched,
+                        event,
+                    )
+            elif watched is self._surface:
                 return super().eventFilter(
                     watched,
                     event,
