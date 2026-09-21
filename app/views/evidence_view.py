@@ -164,8 +164,8 @@ class EvidenceView(QWidget):
                 background: white;
                 border: 1px solid #e4e0eb;
                 border-radius: 10px;
-                margin: 5px;
-                padding: 6px;
+                margin: 0px;
+                padding: 0px;
             }
 
             QListWidget#evidenceGallery::item:hover {
@@ -482,6 +482,10 @@ class EvidenceView(QWidget):
                 194,
                 190,
             )
+        )
+
+        self.gallery.setItemAlignment(
+            Qt.AlignmentFlag.AlignHCenter
         )
 
         self.gallery.setIconSize(
@@ -1106,6 +1110,9 @@ class EvidenceView(QWidget):
             6,
             24,
             6,
+        )
+        layout.setAlignment(
+            Qt.AlignmentFlag.AlignHCenter
         )
 
         layout.setSpacing(
