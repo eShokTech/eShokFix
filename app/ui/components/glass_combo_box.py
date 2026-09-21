@@ -6,6 +6,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     Signal,
+    QRect,
 )
 from PySide6.QtGui import (
     QColor,
@@ -13,7 +14,6 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QRegion,
-    QRect,
 )
 from PySide6.QtWidgets import (
     QApplication,
