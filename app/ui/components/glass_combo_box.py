@@ -777,7 +777,18 @@ class GlassComboBox(QWidget):
                         watched,
                         event,
                     )
-            elif watched is self._surface:
+
+            # QApplication puede entregar el evento al QWindow que
+            # contiene al dropdown, no directamente al QWidget.
+            # Cuando la lista se convierte en hija de _surface,
+            # ambos comparten el mismo windowHandle().
+            surface_window = self._surface.windowHandle()
+            list_window = self._list.windowHandle()
+
+            if (
+                watched is surface_window
+                or watched is list_window
+            ):
                 return super().eventFilter(
                     watched,
                     event,
