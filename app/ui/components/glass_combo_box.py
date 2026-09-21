@@ -613,20 +613,26 @@ class GlassComboBox(QWidget):
         )
 
         if self._opens_upward:
-            list_y = self.LIST_PADDING
+            list_global_x = int(global_top.x())
+            list_global_y = int(
+                surface_top
+                + self.LIST_PADDING
+            )
         else:
-            list_y = (
-                self.CLOSED_HEIGHT
+            list_global_x = int(global_top.x())
+            list_global_y = int(
+                surface_top
+                + self.CLOSED_HEIGHT
                 + self.LIST_PADDING
             )
 
-        self._list.setParent(
-            self._surface
-        )
-
+        # La lista se mantiene como ventana independiente.
+        # No la reparentamos dentro de _surface durante cada frame
+        # de la animación, porque eso puede cambiar su windowHandle,
+        # foco y recepción de eventos del mouse.
         self._list.setGeometry(
-            0,
-            int(list_y),
+            list_global_x,
+            list_global_y,
             self.width(),
             list_height,
         )
