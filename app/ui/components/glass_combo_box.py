@@ -255,6 +255,10 @@ class GlassComboBox(QWidget):
         self._list.setAttribute(
             Qt.WidgetAttribute.WA_TranslucentBackground
         )
+        self._list.setAttribute(
+            Qt.WidgetAttribute.WA_OpaquePaintEvent,
+            False,
+        )
 
         self._list.setStyleSheet(
             """
