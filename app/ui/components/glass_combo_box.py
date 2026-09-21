@@ -422,9 +422,6 @@ class GlassComboBox(QWidget):
         for index, text in enumerate(
             self._items
         ):
-            if index == self._current_index:
-                continue
-
             item = QListWidgetItem(
                 text
             )
