@@ -12,6 +12,8 @@ from PySide6.QtGui import (
     QFont,
     QPainter,
     QPainterPath,
+    QRegion,
+    QRect,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -570,6 +572,42 @@ class GlassComboBox(QWidget):
         if not expanded:
             self._position_layers()
 
+    def _apply_rounded_mask(self, widget, radius=11):
+        width = widget.width()
+        height = widget.height()
+        if width <= 0 or height <= 0:
+            return
+
+        radius = max(1, min(radius, width // 2, height // 2))
+        diameter = radius * 2
+
+        region = QRegion(
+            QRect(0, radius, width, height - diameter),
+            QRegion.RegionType.Rectangle,
+        )
+        region = region.united(QRegion(
+            QRect(radius, 0, width - diameter, height),
+            QRegion.RegionType.Rectangle,
+        ))
+        region = region.united(QRegion(
+            QRect(0, 0, diameter, diameter),
+            QRegion.RegionType.Ellipse,
+        ))
+        region = region.united(QRegion(
+            QRect(width - diameter, 0, diameter, diameter),
+            QRegion.RegionType.Ellipse,
+        ))
+        region = region.united(QRegion(
+            QRect(0, height - diameter, diameter, diameter),
+            QRegion.RegionType.Ellipse,
+        ))
+        region = region.united(QRegion(
+            QRect(width - diameter, height - diameter, diameter, diameter),
+            QRegion.RegionType.Ellipse,
+        ))
+
+        widget.setMask(region)
+
     def _position_layers(self):
         if self.window() is None:
             return
@@ -666,6 +704,7 @@ class GlassComboBox(QWidget):
             self.width(),
             int(current_height),
         )
+        self._apply_rounded_mask(self._surface)
 
         if self._opens_upward:
             list_global_x = int(global_top.x())
@@ -693,6 +732,7 @@ class GlassComboBox(QWidget):
             self.width(),
             list_height,
         )
+        self._apply_rounded_mask(self._list)
 
         self._list.show()
         self._list.raise_()
