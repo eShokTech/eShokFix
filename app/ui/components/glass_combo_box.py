@@ -213,8 +213,8 @@ class GlassComboBox(QWidget):
         self._list.setStyleSheet(
             """
             QListWidget {
-                background: rgba(255, 255, 255, 246);
-                border: 1px solid rgba(232, 226, 238, 235);
+                background: transparent;
+                border: none;
                 border-radius: 11px;
                 outline: none;
                 padding: 0px;
@@ -622,6 +622,9 @@ class GlassComboBox(QWidget):
         # _list es una ventana Qt.Popup independiente, así que su
         # geometría debe recibir coordenadas de pantalla (globales),
         # no coordenadas relativas a _surface.
+        self._surface.show()
+        self._surface.raise_()
+
         self._list.setGeometry(
             list_global_x,
             list_global_y,
