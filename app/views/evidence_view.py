@@ -6,7 +6,6 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QFileDialog,
-    QInputDialog,
     QMessageBox,
     QFrame,
     QHBoxLayout,
@@ -16,6 +15,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
+    QTextEdit,
 )
 
 from app.models.evidence import ServiceOrderEvidence
@@ -26,6 +26,12 @@ from app.services.evidence_service import (
     get_service_order_evidence,
     update_evidence,
 )
+from app.services.evidence_types import (
+    EVIDENCE_TYPES,
+    normalize_evidence_type,
+)
+from app.ui.components.glass_combo_box import GlassComboBox
+from app.ui.components.glass_dialog import GlassDialog
 from app.services.evidence_storage_service import (
     delete_stored_evidence,
     get_service_order_directory,
@@ -813,12 +819,13 @@ class EvidenceView(QWidget):
 
             item.setToolTip(
                 evidence.description
-                or evidence.evidence_type
+                or normalize_evidence_type(evidence.evidence_type)
                 or "Evidencia"
             )
 
             thumbnail = self.create_thumbnail(
-                evidence.file_path
+                evidence.file_path,
+                evidence.evidence_type,
             )
 
             item.setSizeHint(
@@ -896,7 +903,7 @@ class EvidenceView(QWidget):
                     file_path=str(
                         destination_path
                     ),
-                    evidence_type="Fotografía",
+                    evidence_type="RECEPCIÓN",
                     description="",
                 )
 
@@ -975,6 +982,7 @@ class EvidenceView(QWidget):
     def create_thumbnail(
         self,
         file_path,
+        evidence_type="",
     ):
         """Crea el widget visual de una miniatura."""
 
@@ -1046,6 +1054,29 @@ class EvidenceView(QWidget):
                 "Archivo no encontrado"
             )
 
+        category = QLabel(
+            normalize_evidence_type(evidence_type)
+        )
+
+        category.setAlignment(
+            Qt.AlignCenter
+        )
+
+        category.setWordWrap(
+            True
+        )
+
+        category.setStyleSheet(
+            """
+            QLabel {
+                color: #6b46c1;
+                font-size: 10px;
+                font-weight: 800;
+                padding: 1px 4px;
+            }
+            """
+        )
+
         filename = QLabel(
             path.name
             if path.name
@@ -1062,6 +1093,10 @@ class EvidenceView(QWidget):
 
         layout.addWidget(
             thumbnail
+        )
+
+        layout.addWidget(
+            category
         )
 
         layout.addWidget(
@@ -1115,8 +1150,9 @@ class EvidenceView(QWidget):
         evidence = self.selected_evidence
 
         self.detail_type_value.setText(
-            evidence.evidence_type
-            or "Sin tipo"
+            normalize_evidence_type(
+                evidence.evidence_type
+            )
         )
 
         self.detail_description_value.setText(
@@ -1367,24 +1403,145 @@ class EvidenceView(QWidget):
 
         current = self.selected_evidence
 
-        evidence_type, accepted = QInputDialog.getText(
-            self,
-            "Editar evidencia",
-            "Tipo de evidencia:",
-            text=current.evidence_type or "Fotografía",
+        dialog = GlassDialog(
+            parent=self,
+            title="Editar evidencia",
+        )
+        dialog.setMinimumSize(460, 300)
+        dialog.resize(520, 340)
+
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(12)
+
+        title = QLabel("Editar evidencia")
+        title.setStyleSheet(
+            """
+            QLabel {
+                color: #292631;
+                font-size: 20px;
+                font-weight: 800;
+            }
+            """
+        )
+        title.setAlignment(Qt.AlignCenter)
+        layout.addWidget(title)
+
+        category_label = QLabel("Categoría")
+        category_label.setStyleSheet(
+            """
+            QLabel {
+                color: #66606f;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            """
+        )
+        layout.addWidget(category_label)
+
+        category_box = GlassComboBox(dialog)
+        category_box.setPlaceholderText("Seleccionar categoría...")
+        category_box.addItems(
+            (label, label)
+            for label, _description in EVIDENCE_TYPES
         )
 
-        if not accepted:
-            return
-
-        description, accepted = QInputDialog.getMultiLineText(
-            self,
-            "Editar evidencia",
-            "Descripción:",
-            current.description or "",
+        current_type = normalize_evidence_type(
+            current.evidence_type
         )
 
-        if not accepted:
+        try:
+            current_index = next(
+                index
+                for index, (label, _description) in enumerate(EVIDENCE_TYPES)
+                if label == current_type
+            )
+        except StopIteration:
+            current_index = -1
+
+        category_box.setCurrentIndex(current_index)
+        layout.addWidget(category_box)
+
+        description_label = QLabel("Descripción")
+        description_label.setStyleSheet(
+            """
+            QLabel {
+                color: #66606f;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            """
+        )
+        layout.addWidget(description_label)
+
+        description_edit = QTextEdit()
+        description_edit.setPlainText(
+            current.description or ""
+        )
+        description_edit.setMinimumHeight(90)
+        description_edit.setStyleSheet(
+            """
+            QTextEdit {
+                background: rgba(255, 255, 255, 220);
+                color: #292532;
+                border: 1px solid #e8e2ee;
+                border-radius: 10px;
+                padding: 8px;
+                font-size: 13px;
+            }
+
+            QTextEdit:focus {
+                border: 1px solid #8b72d6;
+            }
+            """
+        )
+        layout.addWidget(description_edit)
+
+        buttons = QHBoxLayout()
+        buttons.setSpacing(8)
+
+        cancel_button = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        cancel_button.setMinimumHeight(42)
+
+        save_button = GlassButton(
+            "Guardar",
+            variant=GlassButton.PRIMARY,
+        )
+        save_button.setMinimumHeight(42)
+
+        buttons.addStretch()
+        buttons.addWidget(cancel_button)
+        buttons.addWidget(save_button)
+
+        layout.addLayout(buttons)
+
+        result = {"accepted": False}
+
+        def cancel():
+            result["accepted"] = False
+            dialog.reject()
+
+        def save():
+            if category_box.currentIndex() < 0:
+                GlassMessageBox.warning(
+                    dialog,
+                    "Categoría requerida",
+                    "Selecciona una categoría para guardar la evidencia.",
+                )
+                return
+
+            result["accepted"] = True
+            dialog.accept()
+
+        cancel_button.clicked.connect(cancel)
+        save_button.clicked.connect(save)
+
+        dialog.exec()
+
+        if not result["accepted"]:
             return
 
         try:
@@ -1392,8 +1549,10 @@ class EvidenceView(QWidget):
             if fresh is None:
                 raise ValueError("La evidencia ya no existe.")
 
-            fresh.evidence_type = evidence_type.strip() or "Fotografía"
-            fresh.description = description.strip()
+            fresh.evidence_type = normalize_evidence_type(
+                category_box.currentText()
+            )
+            fresh.description = description_edit.toPlainText().strip()
             update_evidence(fresh)
 
             self.load_evidence()
