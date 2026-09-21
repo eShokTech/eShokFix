@@ -184,11 +184,11 @@ class GlassComboBox(QWidget):
         )
         self._surface.hide()
 
-        self._list = GlassList()
-        self._list.setWindowFlags(
-            Qt.WindowType.Tool
-            | Qt.WindowType.FramelessWindowHint
-        )
+        self._list = GlassList(self._surface)
+        # La lista forma parte de la misma ventana popup que la superficie.
+        # Mantenerla como hija evita perder el manejo de mouse/foco al
+        # convertirla repetidamente entre QWidget y ventana independiente.
+        self._list.setWindowFlags(Qt.WindowType.Widget)
 
         self._list.setFrameShape(
             QListWidget.Shape.NoFrame
@@ -626,13 +626,11 @@ class GlassComboBox(QWidget):
                 + self.LIST_PADDING
             )
 
-        # La lista se mantiene como ventana independiente.
-        # No la reparentamos dentro de _surface durante cada frame
-        # de la animación, porque eso puede cambiar su windowHandle,
-        # foco y recepción de eventos del mouse.
+        # La lista es hija permanente de _surface. Solo movemos
+        # su geometría dentro del popup durante la animación.
         self._list.setGeometry(
-            list_global_x,
-            list_global_y,
+            0,
+            int(list_global_y - surface_top),
             self.width(),
             list_height,
         )
@@ -783,22 +781,6 @@ class GlassComboBox(QWidget):
                         watched,
                         event,
                     )
-
-            # QApplication puede entregar el evento al QWindow que
-            # contiene al dropdown, no directamente al QWidget.
-            # Cuando la lista se convierte en hija de _surface,
-            # ambos comparten el mismo windowHandle().
-            surface_window = self._surface.windowHandle()
-            list_window = self._list.windowHandle()
-
-            if (
-                watched is surface_window
-                or watched is list_window
-            ):
-                return super().eventFilter(
-                    watched,
-                    event,
-                )
 
             global_pos = event.globalPosition().toPoint()
 
