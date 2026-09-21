@@ -175,16 +175,18 @@ class GlassComboBox(QWidget):
 
         self._surface = GlassComboSurface()
         self._surface.setWindowFlags(
-            Qt.WindowType.Popup
+            Qt.WindowType.Tool
             | Qt.WindowType.FramelessWindowHint
         )
         self._surface.hide()
 
-        self._list = GlassList(self._surface)
-        # La lista forma parte de la misma ventana popup que la superficie.
-        # Mantenerla como hija evita perder el manejo de mouse/foco al
-        # convertirla repetidamente entre QWidget y ventana independiente.
-        self._list.setWindowFlags(Qt.WindowType.Widget)
+        # Popup nativo de Qt: esta ventana recibe directamente MouseMove,
+        # MousePress y foco, sin pasar por una ventana Glass intermediaria.
+        self._list = GlassList()
+        self._list.setWindowFlags(
+            Qt.WindowType.Popup
+            | Qt.WindowType.FramelessWindowHint
+        )
 
         self._list.setFrameShape(
             QListWidget.Shape.NoFrame
