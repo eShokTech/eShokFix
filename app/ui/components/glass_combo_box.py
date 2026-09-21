@@ -272,10 +272,6 @@ class GlassComboBox(QWidget):
             self
         )
 
-    # =====================================================
-    # PLACEHOLDER
-    # =====================================================
-
     def setPlaceholderText(
         self,
         text,
@@ -288,10 +284,6 @@ class GlassComboBox(QWidget):
 
     def placeholderText(self):
         return self._placeholder_text
-
-    # =====================================================
-    # ITEMS
-    # =====================================================
 
     def addItem(
         self,
@@ -349,10 +341,6 @@ class GlassComboBox(QWidget):
             ]
 
         return ""
-
-    # =====================================================
-    # CURRENT
-    # =====================================================
 
     def currentIndex(self):
         return self._current_index
@@ -412,10 +400,6 @@ class GlassComboBox(QWidget):
 
         return None
 
-    # =====================================================
-    # LISTA VISIBLE
-    # =====================================================
-
     def _rebuild_list(self):
         self._list.clear()
 
@@ -442,10 +426,6 @@ class GlassComboBox(QWidget):
                 item
             )
 
-    # =====================================================
-    # EXPAND PROGRESS
-    # =====================================================
-
     def get_expand_progress(self):
         return self._progress
 
@@ -467,10 +447,6 @@ class GlassComboBox(QWidget):
         set_expand_progress,
     )
 
-    # =====================================================
-    # HOVER PROGRESS
-    # =====================================================
-
     def get_hover_progress(self):
         return self._hover_progress
 
@@ -489,10 +465,6 @@ class GlassComboBox(QWidget):
         get_hover_progress,
         set_hover_progress,
     )
-
-    # =====================================================
-    # EXPAND / COLLAPSE
-    # =====================================================
 
     def toggleExpanded(self):
         self.setExpanded(
@@ -542,10 +514,6 @@ class GlassComboBox(QWidget):
 
         if not expanded:
             self._position_layers()
-
-    # =====================================================
-    # POSICIONAMIENTO DE CAPAS
-    # =====================================================
 
     def _position_layers(self):
         if self.window() is None:
@@ -668,10 +636,6 @@ class GlassComboBox(QWidget):
         self._list.show()
         self._list.raise_()
 
-    # =====================================================
-    # ITEM CLICK
-    # =====================================================
-
     def _on_item_clicked(
         self,
         item,
@@ -701,10 +665,6 @@ class GlassComboBox(QWidget):
 
         self.setFocus()
 
-    # =====================================================
-    # MOUSE
-    # =====================================================
-
     def mousePressEvent(
         self,
         event,
@@ -727,10 +687,6 @@ class GlassComboBox(QWidget):
             event
         )
 
-    # =====================================================
-    # KEYBOARD
-    # =====================================================
-
     def keyPressEvent(
         self,
         event,
@@ -751,10 +707,6 @@ class GlassComboBox(QWidget):
         super().keyPressEvent(
             event
         )
-
-    # =====================================================
-    # HOVER
-    # =====================================================
 
     def enterEvent(
         self,
@@ -796,10 +748,6 @@ class GlassComboBox(QWidget):
             event
         )
 
-    # =====================================================
-    # CLICK FUERA
-    # =====================================================
-
     def eventFilter(
         self,
         watched,
@@ -815,30 +763,21 @@ class GlassComboBox(QWidget):
             event.type()
             == QEvent.Type.MouseButtonPress
         ):
-            if not isinstance(
-                watched,
-                QWidget,
+            # El dropdown es una ventana independiente. El clic de una
+            # opción debe llegar intacto a QListWidget::itemClicked.
+            # El filtro global solo debe cerrar cuando el clic ocurre
+            # realmente fuera del combo y de toda su ventana/lista.
+            if (
+                watched is self._list
+                or watched is self._list.viewport()
+                or self._list.isAncestorOf(watched)
             ):
                 return super().eventFilter(
                     watched,
                     event,
                 )
 
-            inside = False
-
-            # El viewport de QListWidget puede ser el objeto que
-            # recibe realmente el clic. No dependemos de la cadena
-            # parentWidget(), porque el dropdown vive en una ventana
-            # flotante independiente.
             global_pos = event.globalPosition().toPoint()
-
-            list_rect = self._list.rect()
-            list_top_left = self._list.mapToGlobal(
-                list_rect.topLeft()
-            )
-            list_global_rect = self._list.rect().translated(
-                list_top_left
-            )
 
             combo_top_left = self.mapToGlobal(
                 self.rect().topLeft()
@@ -854,26 +793,23 @@ class GlassComboBox(QWidget):
                 surface_top_left
             )
 
-            if list_global_rect.contains(global_pos):
-                inside = True
-            elif combo_global_rect.contains(global_pos):
-                inside = True
-            elif surface_global_rect.contains(global_pos):
-                inside = True
-
-            if not inside:
-                self.setExpanded(
-                    False
+            if (
+                combo_global_rect.contains(global_pos)
+                or surface_global_rect.contains(global_pos)
+            ):
+                return super().eventFilter(
+                    watched,
+                    event,
                 )
+
+            self.setExpanded(
+                False
+            )
 
         return super().eventFilter(
             watched,
             event,
         )
-
-    # =====================================================
-    # PAINT
-    # =====================================================
 
     def paintEvent(
         self,
@@ -1050,10 +986,6 @@ class GlassComboBox(QWidget):
 
         painter.end()
 
-    # =====================================================
-    # RESIZE
-    # =====================================================
-
     def resizeEvent(
         self,
         event,
@@ -1065,10 +997,6 @@ class GlassComboBox(QWidget):
         if self._expanded:
             self._rebuild_list()
             self._position_layers()
-
-    # =====================================================
-    # FOCUS
-    # =====================================================
 
     def focusInEvent(
         self,
