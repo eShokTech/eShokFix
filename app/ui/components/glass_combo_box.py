@@ -608,22 +608,23 @@ class GlassComboBox(QWidget):
         if self._opens_upward:
             list_global_x = int(global_top.x())
             list_global_y = int(
-                surface_top
-                + self.LIST_PADDING
+                global_top.y()
+                - self.LIST_PADDING
+                - list_height
             )
         else:
             list_global_x = int(global_top.x())
             list_global_y = int(
-                surface_top
-                + self.CLOSED_HEIGHT
+                global_bottom.y()
                 + self.LIST_PADDING
             )
 
-        # La lista es hija permanente de _surface. Solo movemos
-        # su geometría dentro del popup durante la animación.
+        # _list es una ventana Qt.Popup independiente, así que su
+        # geometría debe recibir coordenadas de pantalla (globales),
+        # no coordenadas relativas a _surface.
         self._list.setGeometry(
-            0,
-            int(list_global_y - surface_top),
+            list_global_x,
+            list_global_y,
             self.width(),
             list_height,
         )
