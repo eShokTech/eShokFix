@@ -826,23 +826,40 @@ class GlassComboBox(QWidget):
 
             inside = False
 
-            widget = watched
+            # El viewport de QListWidget puede ser el objeto que
+            # recibe realmente el clic. No dependemos de la cadena
+            # parentWidget(), porque el dropdown vive en una ventana
+            # flotante independiente.
+            global_pos = event.globalPosition().toPoint()
 
-            while widget is not None:
+            list_rect = self._list.rect()
+            list_top_left = self._list.mapToGlobal(
+                list_rect.topLeft()
+            )
+            list_global_rect = self._list.rect().translated(
+                list_top_left
+            )
 
-                if widget is self._list:
-                    inside = True
-                    break
+            combo_top_left = self.mapToGlobal(
+                self.rect().topLeft()
+            )
+            combo_global_rect = self.rect().translated(
+                combo_top_left
+            )
 
-                if widget is self:
-                    inside = True
-                    break
+            surface_top_left = self._surface.mapToGlobal(
+                self._surface.rect().topLeft()
+            )
+            surface_global_rect = self._surface.rect().translated(
+                surface_top_left
+            )
 
-                if widget is self._surface:
-                    inside = True
-                    break
-
-                widget = widget.parentWidget()
+            if list_global_rect.contains(global_pos):
+                inside = True
+            elif combo_global_rect.contains(global_pos):
+                inside = True
+            elif surface_global_rect.contains(global_pos):
+                inside = True
 
             if not inside:
                 self.setExpanded(
