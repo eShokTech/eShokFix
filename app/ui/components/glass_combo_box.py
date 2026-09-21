@@ -39,10 +39,6 @@ class GlassComboSurface(QWidget):
             Qt.WidgetAttribute.WA_TranslucentBackground
         )
 
-        self.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents
-        )
-
         self.setSizePolicy(
             QSizePolicy.Policy.Fixed,
             QSizePolicy.Policy.Fixed,
@@ -781,6 +777,10 @@ class GlassComboBox(QWidget):
                         watched,
                         event,
                     )
+
+                if watched is self._surface:
+                    self.setExpanded(False)
+                    return True
 
             global_pos = event.globalPosition().toPoint()
 
