@@ -24,6 +24,52 @@ from PySide6.QtWidgets import (
 from app.ui.components.glass_list import GlassList
 
 
+class GlassComboList(GlassList):
+    """Lista del combo con superficie Glass propia y esquinas redondeadas."""
+
+    def paintEvent(self, event):
+        painter = QPainter(self.viewport())
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        rect = self.viewport().rect().adjusted(0, 0, -1, -1)
+        path = QPainterPath()
+        path.addRoundedRect(rect, 11, 11)
+
+        painter.fillPath(
+            path,
+            QColor(255, 255, 255, 232),
+        )
+
+        painter.setPen(
+            QColor(232, 226, 238, 235)
+        )
+        painter.drawPath(path)
+
+        reflection = QPainterPath()
+        reflection.addRoundedRect(
+            rect.adjusted(1, 1, -1, -1),
+            10,
+            10,
+        )
+        painter.setPen(
+            QColor(255, 255, 255, 125)
+        )
+        painter.drawPath(reflection)
+
+        painter.setPen(
+            QColor(255, 255, 255, 165)
+        )
+        painter.drawLine(
+            12,
+            1,
+            max(12, self.width() - 12),
+            1,
+        )
+        painter.end()
+
+        super().paintEvent(event)
+
+
 class GlassComboSurface(QWidget):
     """
     Superficie Glass del pergamino.
@@ -182,7 +228,7 @@ class GlassComboBox(QWidget):
 
         # Popup nativo de Qt: esta ventana recibe directamente MouseMove,
         # MousePress y foco, sin pasar por una ventana Glass intermediaria.
-        self._list = GlassList()
+        self._list = GlassComboList()
         self._list.setWindowFlags(
             Qt.WindowType.Popup
             | Qt.WindowType.FramelessWindowHint
