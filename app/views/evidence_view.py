@@ -32,6 +32,7 @@ from app.services.evidence_types import (
 )
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_dialog import GlassDialog
+from app.ui.components.evidence_type_pill import EvidenceTypePill
 from app.services.evidence_storage_service import (
     delete_stored_evidence,
     get_service_order_directory,
@@ -599,20 +600,15 @@ class EvidenceView(QWidget):
             self.detail_type_label
         )
 
-        self.detail_type_value = QLabel(
-            "-"
-        )
-
-        self.detail_type_value.setObjectName(
-            "detailValue"
-        )
-
-        self.detail_type_value.setWordWrap(
-            True
+        self.detail_type_value = EvidenceTypePill(
+            "OTRO",
+            parent=details_card,
         )
 
         details_layout.addWidget(
-            self.detail_type_value
+            self.detail_type_value,
+            0,
+            Qt.AlignmentFlag.AlignLeft,
         )
 
         self.detail_description_label = QLabel(
@@ -921,19 +917,20 @@ class EvidenceView(QWidget):
         category_layout.addWidget(category_hint)
 
         category_buttons = QHBoxLayout()
-        category_buttons.setSpacing(8)
+        category_buttons.setSpacing(10)
+        category_buttons.setContentsMargins(0, 6, 0, 0)
 
         category_cancel = GlassButton(
             "Cancelar",
             variant=GlassButton.SECONDARY,
         )
-        category_cancel.setMinimumHeight(42)
+        category_cancel.setMinimumSize(112, 44)
 
         category_continue = GlassButton(
             "Continuar",
             variant=GlassButton.PRIMARY,
         )
-        category_continue.setMinimumHeight(42)
+        category_continue.setMinimumSize(126, 44)
 
         category_buttons.addStretch()
         category_buttons.addWidget(category_cancel)
@@ -1089,8 +1086,8 @@ class EvidenceView(QWidget):
         container = QWidget()
 
         container.setFixedSize(
-            150,
-            170,
+            162,
+            178,
         )
 
         layout = QVBoxLayout(
@@ -1098,10 +1095,10 @@ class EvidenceView(QWidget):
         )
 
         layout.setContentsMargins(
-            4,
-            4,
-            4,
-            4,
+            8,
+            6,
+            8,
+            6,
         )
 
         layout.setSpacing(
@@ -1119,7 +1116,7 @@ class EvidenceView(QWidget):
         )
 
         thumbnail.setFixedSize(
-            142,
+            146,
             116,
         )
 
@@ -1134,7 +1131,7 @@ class EvidenceView(QWidget):
 
             if not pixmap.isNull():
                 scaled = pixmap.scaled(
-                    132,
+                    136,
                     106,
                     Qt.KeepAspectRatio,
                     Qt.SmoothTransformation,
@@ -1249,7 +1246,7 @@ class EvidenceView(QWidget):
 
         evidence = self.selected_evidence
 
-        self.detail_type_value.setText(
+        self.detail_type_value.set_type(
             normalize_evidence_type(
                 evidence.evidence_type
             )
@@ -1335,8 +1332,8 @@ class EvidenceView(QWidget):
             "Sin selección"
         )
 
-        self.detail_type_value.setText(
-            "-"
+        self.detail_type_value.set_type(
+            "OTRO"
         )
 
         self.detail_description_value.setText(
@@ -1598,19 +1595,20 @@ class EvidenceView(QWidget):
         layout.addWidget(description_edit)
 
         buttons = QHBoxLayout()
-        buttons.setSpacing(8)
+        buttons.setSpacing(10)
+        buttons.setContentsMargins(0, 6, 0, 0)
 
         cancel_button = GlassButton(
             "Cancelar",
             variant=GlassButton.SECONDARY,
         )
-        cancel_button.setMinimumHeight(42)
+        cancel_button.setMinimumSize(112, 44)
 
         save_button = GlassButton(
             "Guardar",
             variant=GlassButton.PRIMARY,
         )
-        save_button.setMinimumHeight(42)
+        save_button.setMinimumSize(112, 44)
 
         buttons.addStretch()
         buttons.addWidget(cancel_button)
