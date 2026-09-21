@@ -69,6 +69,18 @@ class GlassComboList(GlassList):
 
         super().paintEvent(event)
 
+        # Redibujar únicamente el borde Glass después del contenido de la
+        # lista para que las esquinas inferiores queden realmente curvas.
+        overlay = QPainter(self.viewport())
+        overlay.setRenderHint(QPainter.RenderHint.Antialiasing)
+        edge = self.viewport().rect().adjusted(0, 0, -1, -1)
+        edge_path = QPainterPath()
+        edge_path.addRoundedRect(edge, 11, 11)
+        overlay.setBrush(Qt.BrushStyle.NoBrush)
+        overlay.setPen(QColor(232, 226, 238, 235))
+        overlay.drawPath(edge_path)
+        overlay.end()
+
 
 class GlassComboSurface(QWidget):
     """
