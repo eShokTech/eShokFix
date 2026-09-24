@@ -2,6 +2,7 @@ from math import cos, pi, sin
 
 from PySide6.QtCore import (
     QEasingCurve,
+    Signal,
     QPointF,
     Property,
     QPropertyAnimation,
@@ -419,6 +420,7 @@ class SettingsButton(QPushButton):
 
 
 class GlassHeader(QWidget):
+    valora_requested = Signal()
     """
     Floating navigation layer for eShokFix.
 
@@ -757,6 +759,34 @@ class GlassHeader(QWidget):
 
         right_layout.setSpacing(
             8
+        )
+
+        # -----------------------------------------------------
+        # VALORA
+        # -----------------------------------------------------
+
+        self.valora_button = GlassNavItem(
+            "Valora",
+            right_zone,
+            active=False,
+        )
+
+        self.valora_button.setMinimumWidth(
+            74
+        )
+
+        self.valora_button.setMinimumHeight(
+            38
+        )
+
+        self.valora_button.clicked.connect(
+            self.valora_requested.emit
+        )
+
+        right_layout.addWidget(
+            self.valora_button,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
         )
 
         # -----------------------------------------------------
