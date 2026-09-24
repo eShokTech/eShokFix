@@ -1,6 +1,6 @@
 import sys
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QGraphicsOpacityEffect,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -28,6 +29,7 @@ from app.views.clients_view import ClientsView
 from app.views.login_view import LoginDialog
 from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
+from app.services.valora_bridge import ValoraWorkspace
 
 
 class PlaceholderView(QWidget):
@@ -682,6 +684,13 @@ class MainWindow(QMainWindow):
                 button
             )
 
+        valora_button = QPushButton("Valora")
+        valora_button.setObjectName("menuButton")
+        valora_button.setCursor(Qt.PointingHandCursor)
+        valora_button.clicked.connect(self.enter_valora)
+        sidebar_layout.addWidget(valora_button)
+        self.valora_button = valora_button
+
         sidebar_layout.addStretch()
 
         version = QLabel(
@@ -719,16 +728,28 @@ class MainWindow(QMainWindow):
         )
 
         # ============================================================
-        # ENSAMBLAR VENTANA
+        # ESPACIOS DE TRABAJO
         # ============================================================
+        # Fix y Valora viven dentro de la misma ventana.
 
-        main_layout.addWidget(
-            sidebar
-        )
+        self.fix_shell = QWidget()
+        fix_layout = QHBoxLayout(self.fix_shell)
+        fix_layout.setContentsMargins(0, 0, 0, 0)
+        fix_layout.setSpacing(0)
+        fix_layout.addWidget(sidebar)
+        fix_layout.addWidget(content)
 
-        main_layout.addWidget(
-            content
+        self.workspace_stack = QStackedWidget()
+        self.workspace_stack.setFrameShape(QFrame.Shape.NoFrame)
+        self.workspace_stack.addWidget(self.fix_shell)
+
+        self.valora_workspace = ValoraWorkspace()
+        self.valora_workspace.exit_requested.connect(
+            self.exit_valora
         )
+        self.workspace_stack.addWidget(self.valora_workspace)
+
+        main_layout.addWidget(self.workspace_stack)
 
         # ============================================================
         # ESTILO
@@ -1282,6 +1303,36 @@ class MainWindow(QMainWindow):
             self.services_page.open_expediente()
 
             return
+
+
+    def enter_valora(self):
+        self._animate_workspace(1)
+
+    def exit_valora(self):
+        self._animate_workspace(0)
+
+    def _animate_workspace(self, target_index):
+        if self.workspace_stack.currentIndex() == target_index:
+            return
+
+        if hasattr(self, "_workspace_animation"):
+            self._workspace_animation.stop()
+
+        effect = QGraphicsOpacityEffect(self.workspace_stack)
+        effect.setOpacity(0.0)
+        self.workspace_stack.setGraphicsEffect(effect)
+        self.workspace_stack.setCurrentIndex(target_index)
+
+        animation = QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(300)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.finished.connect(
+            lambda: self.workspace_stack.setGraphicsEffect(None)
+        )
+        self._workspace_animation = animation
+        animation.start()
 
 
     def change_page(
