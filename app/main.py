@@ -1,9 +1,10 @@
 ﻿import sys
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QTimer, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
+    QGraphicsOpacityEffect,
     QMainWindow,
     QMessageBox,
     QStackedWidget,
@@ -23,6 +24,7 @@ from app.views.home_view import HomeView
 from app.views.login_view import LoginDialog
 from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
+from app.services.valora_bridge import ValoraWorkspace
 
 
 class PlaceholderView(QWidget):
@@ -91,8 +93,20 @@ class MainWindow(QMainWindow):
         main_layout.setContentsMargins(0, 0, 0, 0)
         main_layout.setSpacing(0)
 
-        self.glass_header = GlassHeader(central_widget)
-        main_layout.addWidget(self.glass_header)
+        # ============================================================
+        # WORKSPACES
+        # ============================================================
+        # eShokFix conserva su shell Glass completo.
+        # Valora entra como un segundo workspace dentro de la misma
+        # ventana y nunca reemplaza ni reconstruye el shell de Fix.
+
+        self.fix_workspace = QWidget()
+        fix_layout = QVBoxLayout(self.fix_workspace)
+        fix_layout.setContentsMargins(0, 0, 0, 0)
+        fix_layout.setSpacing(0)
+
+        self.glass_header = GlassHeader(self.fix_workspace)
+        fix_layout.addWidget(self.glass_header)
 
         self.stack = QStackedWidget()
         self.stack.setObjectName("mainStack")
@@ -101,7 +115,7 @@ class MainWindow(QMainWindow):
             True,
         )
 
-        main_layout.addWidget(self.stack, 1)
+        fix_layout.addWidget(self.stack, 1)
 
         self.home_page = HomeView()
         self.clients_page = ClientsView()
@@ -119,10 +133,40 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.reports_page)
         self.stack.addWidget(self.settings_page)
 
+        self.workspace_stack = QStackedWidget()
+        self.workspace_stack.setObjectName("workspaceStack")
+        self.workspace_stack.setFrameShape(
+            QFrame.Shape.NoFrame
+        )
+        self.workspace_stack.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+        self.workspace_stack.addWidget(
+            self.fix_workspace
+        )
+
+        self.valora_workspace = ValoraWorkspace()
+        self.valora_workspace.exit_requested.connect(
+            self.exit_valora
+        )
+        self.workspace_stack.addWidget(
+            self.valora_workspace
+        )
+
+        main_layout.addWidget(
+            self.workspace_stack,
+            1,
+        )
+
         for index, item in enumerate(self.glass_header.nav_items):
             item.clicked.connect(
                 lambda checked=False, i=index: self.change_page(i)
             )
+
+        self.glass_header.valora_requested.connect(
+            self.enter_valora
+        )
 
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
@@ -156,6 +200,43 @@ class MainWindow(QMainWindow):
 
         elif index == 2:
             self.services_page.load_orders()
+
+    def enter_valora(self):
+        self._animate_workspace(1)
+
+    def exit_valora(self):
+        self._animate_workspace(0)
+
+    def _animate_workspace(self, target_index):
+        if self.workspace_stack.currentIndex() == target_index:
+            return
+
+        if hasattr(self, "_workspace_animation"):
+            self._workspace_animation.stop()
+
+        effect = QGraphicsOpacityEffect(self.workspace_stack)
+        effect.setOpacity(0.0)
+        self.workspace_stack.setGraphicsEffect(effect)
+        self.workspace_stack.setCurrentIndex(target_index)
+
+        animation = QPropertyAnimation(
+            effect,
+            b"opacity",
+            self,
+        )
+        animation.setDuration(320)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
+        def finish():
+            self.workspace_stack.setGraphicsEffect(None)
+
+        animation.finished.connect(finish)
+        self._workspace_animation = animation
+        animation.start()
 
     def closeEvent(self, event):
         result = GlassMessageBox.question(
