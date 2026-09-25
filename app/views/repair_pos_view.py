@@ -596,16 +596,18 @@ class RepairPOSDialog(QDialog):
                 )
                 return
 
-        current_days = (
-            self.warranty_days_override
-            if self.warranty_days_override is not None
-            else max(int(self.order.warranty_days or 0), 0)
-        )
-        current_applies = (
-            self.warranty_applies_override
-            if self.warranty_applies_override is not None
-            else current_days > 0
-        )
+        if self.warranty_days_override is not None:
+            current_days = max(int(self.warranty_days_override), 0)
+        else:
+            _, resolved_days, resolved_applies = resolve_warranty_for_service(
+                self.order.failure_description or "",
+                fallback_days=max(int(self.order.warranty_days or 0), 0),
+            )
+            current_days = (
+                int(resolved_days)
+                if resolved_applies
+                else 0
+            )
 
         days, accepted = QInputDialog.getInt(
             self,
