@@ -37,8 +37,13 @@ class RepairPOSDialog(QDialog):
             )
 
         self.setWindowTitle("Cobro de reparación")
-        self.setWindowModality(Qt.WindowModality.WindowModal)
+        self.setModal(True)
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_InputMethodEnabled,
+            True,
+        )
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.FramelessWindowHint
@@ -105,13 +110,13 @@ class RepairPOSDialog(QDialog):
 
             QLabel#SummaryValue {
                 color: #2A2233;
-                font-size: 20px;
+                font-size: 28px;
                 font-weight: 700;
             }
 
             QLabel#SummaryValuePurple {
                 color: #6C4AB6;
-                font-size: 22px;
+                font-size: 32px;
                 font-weight: 700;
             }
 
@@ -354,7 +359,7 @@ class RepairPOSDialog(QDialog):
         pl.addLayout(payment_totals)
         pl.addStretch()
 
-        body.addWidget(payments, 3)
+        body.addWidget(payments, 2)
 
         # =====================================================
         # DERECHA: resumen financiero y garantía
@@ -368,8 +373,11 @@ class RepairPOSDialog(QDialog):
         fl.setContentsMargins(18, 16, 18, 16)
         fl.setSpacing(8)
 
-        ft = QLabel("Resumen financiero")
+        ft = QLabel("RESUMEN")
         ft.setObjectName("SectionTitle")
+        ft.setStyleSheet(
+            "font-size: 17px; font-weight: 800; color: #5E437F;"
+        )
         fl.addWidget(ft)
 
         self.total_card = self._make_summary_card(
@@ -436,7 +444,7 @@ class RepairPOSDialog(QDialog):
         right.addWidget(warranty)
         right.addStretch()
 
-        body.addLayout(right, 2)
+        body.addLayout(right, 1)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
@@ -499,21 +507,21 @@ class RepairPOSDialog(QDialog):
         available = screen.availableGeometry()
 
         minimum_width = min(
-            820,
-            max(720, int(available.width() * 0.72)),
+            1080,
+            max(900, int(available.width() * 0.76)),
         )
         minimum_height = min(
-            620,
-            max(560, int(available.height() * 0.72)),
+            650,
+            max(600, int(available.height() * 0.76)),
         )
 
         target_width = min(
-            1120,
-            max(minimum_width, int(available.width() * 0.90)),
+            1280,
+            max(minimum_width, int(available.width() * 0.94)),
         )
         target_height = min(
-            760,
-            max(minimum_height, int(available.height() * 0.88)),
+            820,
+            max(minimum_height, int(available.height() * 0.92)),
         )
 
         self.setMinimumSize(minimum_width, minimum_height)
@@ -625,6 +633,7 @@ class RepairPOSDialog(QDialog):
         amount = QDoubleSpinBox()
         amount.setReadOnly(False)
         amount.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        amount.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         amount.setKeyboardTracking(False)
         amount.setDecimals(2)
         amount.setMaximum(999999999)
@@ -635,6 +644,7 @@ class RepairPOSDialog(QDialog):
         rate = QDoubleSpinBox()
         rate.setReadOnly(False)
         rate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        amount.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         rate.setKeyboardTracking(False)
         rate.setDecimals(4)
         rate.setMaximum(999999)
@@ -649,6 +659,10 @@ class RepairPOSDialog(QDialog):
         reference.setReadOnly(False)
         reference.setEnabled(True)
         reference.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        reference.setAttribute(
+            Qt.WidgetAttribute.WA_InputMethodEnabled,
+            True,
+        )
         reference.setPlaceholderText("Referencia opcional")
 
         remove = GlassButton(
