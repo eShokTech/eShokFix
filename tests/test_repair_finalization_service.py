@@ -97,7 +97,7 @@ def order(connection):
 
 def test_finalize_closes_everything(connection, order):
     result = repair_finalization_service.finalize_repair(
-        order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1
+        order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1, connection=connection
     )
     assert result.status == "ENTREGADO"
     assert result.total == pytest.approx(2000)
@@ -152,7 +152,7 @@ def test_advance_can_cover_entire_repair_without_new_payment(connection, order):
         "UPDATE service_orders SET price=500, advance=500, balance=0 WHERE id=?", (order,)
     )
     connection.commit()
-    result = repair_finalization_service.finalize_repair(order, changed_by=1)
+    result = repair_finalization_service.finalize_repair(order, changed_by=1, connection=connection)
     assert result.final_payment == 0
     assert result.total_received == 0
     assert connection.execute(
@@ -167,7 +167,7 @@ def test_no_warranty_rule_creates_no_official_warranty(connection, order):
     )
     connection.commit()
     repair_finalization_service.finalize_repair(
-        order, [RepairPaymentLine("TRANSFERENCIA", 500)], changed_by=1
+        order, [RepairPaymentLine("TRANSFERENCIA", 500)], changed_by=1, connection=connection
     )
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
@@ -184,7 +184,7 @@ def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch)
 
     with pytest.raises(RuntimeError, match="fallo controlado"):
         repair_finalization_service.finalize_repair(
-            order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1
+            order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1, connection=connection
         )
 
     assert connection.execute(
