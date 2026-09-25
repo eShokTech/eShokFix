@@ -50,6 +50,7 @@ class ExpedienteView(QWidget):
     back_requested = Signal()
     evidence_requested = Signal()
     timeline_requested = Signal()
+    new_repair_requested = Signal(int)
 
     def __init__(self, order_id: int, parent=None):
         super().__init__(parent)
@@ -400,6 +401,17 @@ class ExpedienteView(QWidget):
         right_buttons.addWidget(
             self.edit_button
         )
+
+        self.new_repair_button = GlassButton(
+            "＋ Nueva reparación",
+            variant=GlassButton.PRIMARY,
+        )
+        self.new_repair_button.setMinimumHeight(44)
+        self.new_repair_button.setVisible(False)
+        self.new_repair_button.clicked.connect(
+            lambda: self.new_repair_requested.emit(self.order_id)
+        )
+        right_buttons.addWidget(self.new_repair_button)
 
         header_layout.addLayout(
             right_buttons,
@@ -1346,7 +1358,7 @@ class ExpedienteView(QWidget):
 
         can_change_status = (
             self.edit_mode
-            and status != STATUS_CANCELADO
+            and status not in (STATUS_CANCELADO, STATUS_ENTREGADO)
             and bool(self.get_status_options(status))
         )
 
@@ -1502,6 +1514,15 @@ class ExpedienteView(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
+        if status == STATUS_LISTO:
+            deliver_button = GlassButton(
+                "💳 Entregar / cobrar",
+                variant=GlassButton.PRIMARY,
+            )
+            deliver_button.setMinimumHeight(36)
+            deliver_button.clicked.connect(self.open_repair_pos)
+            self.status_actions_layout.addWidget(deliver_button)
+
         for action in self.get_status_options(status):
             if status == STATUS_LISTO and action == "INICIAR REPARACIÓN":
                 button = GlassButton(
@@ -1628,6 +1649,24 @@ class ExpedienteView(QWidget):
             STATUS_EN_REPARACION: STATUS_EN_REPARACION,
             STATUS_LISTO: STATUS_LISTO,
         }.get(action, action)
+
+    def open_repair_pos(self):
+        if self.current_order is None or self.current_order.status != STATUS_LISTO:
+            return
+        try:
+            from app.views.repair_pos_view import RepairPOSDialog
+            dialog = RepairPOSDialog(self.order_id, self)
+            result = dialog.exec()
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "POS Reparación",
+                f"No se pudo abrir el POS de reparación.\n\n{exc}",
+            )
+            return
+        if result:
+            self.edit_mode = False
+            self.load_data()
 
     def execute_status_action(self, action):
         order = get_service_order(self.order_id)
