@@ -235,3 +235,72 @@ def next_operation_number(operation_type: str, connection=None) -> str:
     prefix = (operation_type or "OP").strip().upper()[:6] or "OP"
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     return f"{prefix}-{timestamp}"
+
+
+def close_operation(
+    operation_id: int,
+    closed_by: int | None = None,
+    connection=None,
+) -> FinancialOperation:
+    """Cierra una operación financiera ya liquidada dentro de la transacción actual."""
+    if operation_id is None:
+        raise ValueError("La operación financiera es obligatoria.")
+
+    owns_connection = connection is None
+    if owns_connection:
+        connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT status, total, total_paid
+            FROM financial_operations
+            WHERE id = ?
+            """,
+            (operation_id,),
+        ).fetchone()
+
+        if row is None:
+            raise ValueError("La operación financiera no existe.")
+
+        if row[0] == OPERATION_CLOSED:
+            return get_operation(operation_id, connection)
+
+        if row[0] != OPERATION_OPEN:
+            raise ValueError("La operación financiera no está abierta.")
+
+        if float(row[2] or 0) + 0.005 < float(row[1] or 0):
+            raise ValueError("La operación financiera no está completamente pagada.")
+
+        now = datetime.now().isoformat(timespec="seconds")
+
+        connection.execute(
+            """
+            UPDATE financial_operations
+            SET
+                status = ?,
+                closed_by = ?,
+                closed_at = ?
+            WHERE id = ?
+            """,
+            (OPERATION_CLOSED, closed_by, now, operation_id),
+        )
+
+        if owns_connection:
+            connection.commit()
+
+        operation = get_operation(operation_id, connection)
+
+        if operation is None:
+            raise RuntimeError("La operación fue cerrada pero no pudo recuperarse.")
+
+        return operation
+
+    except Exception:
+        if owns_connection:
+            connection.rollback()
+        raise
+
+    finally:
+        if owns_connection:
+            connection.close()
