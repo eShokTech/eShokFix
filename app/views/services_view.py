@@ -1457,9 +1457,6 @@ class ServicesView(QWidget):
         self._expediente_view.new_repair_requested.connect(
             self.open_new_repair_from_order
         )
-        self._expediente_view.new_repair_requested.connect(
-            self.open_new_repair_from_order
-        )
 
         self.pages.setCurrentWidget(
             self.expediente_page
