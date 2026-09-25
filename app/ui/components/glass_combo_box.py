@@ -925,6 +925,11 @@ class GlassComboBox(QWidget):
                 False
             )
 
+        return super().eventFilter(
+            watched,
+            event,
+        )
+
 
     def paintEvent(
         self,
