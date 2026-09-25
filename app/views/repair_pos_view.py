@@ -239,6 +239,7 @@ class RepairPOSDialog(QDialog):
         dr=QHBoxLayout(); dc=QLabel("Descuento"); dc.setObjectName("SummaryCaption"); dr.addWidget(dc); dr.addStretch()
         self.discount_input=QDoubleSpinBox(); self.discount_input.setDecimals(2); self.discount_input.setMinimum(0); self.discount_input.setMaximum(999999999)
         self.discount_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons); self.discount_input.setMinimumWidth(120); self.discount_input.setKeyboardTracking(False)
+        self.discount_input.valueChanged.connect(self._discount_changed)
         dr.addWidget(self.discount_input); fl.addLayout(dr); left.addWidget(financial)
 
         warranty=GlassCard(radius=20,shadow=True,tint="purple")
