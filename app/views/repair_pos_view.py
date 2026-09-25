@@ -1123,7 +1123,10 @@ class RepairPOSDialog(QDialog):
                 self.order_id,
                 payment_lines=lines,
                 discount=self.discount_value,
+                changed_by=(self.user or {}).get("id"),
                 print_ticket=print_ticket,
+                warranty_days_override=self.warranty_days_override,
+                warranty_applies_override=self.warranty_applies_override,
             )
 
         except Exception as exc:
