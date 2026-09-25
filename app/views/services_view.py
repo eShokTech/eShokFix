@@ -161,7 +161,7 @@ class ServicesView(QWidget):
         )
 
         self.new_button.clicked.connect(
-            self.open_new_service
+            lambda checked=False: self.open_new_service()
         )
 
         header.addWidget(
@@ -1641,8 +1641,8 @@ class ServicesView(QWidget):
             except Exception as exc:
                 GlassMessageBox.critical(
                     self,
-                    "Nueva reparación",
-                    f"No se pudo preparar la nueva reparación.\n\n{exc}",
+                    "Nuevo expediente",
+                    f"No se pudo preparar el nuevo expediente.\n\n{exc}",
                 )
                 self._service_form.deleteLater()
                 self._service_form = None
