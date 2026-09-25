@@ -1,0 +1,321 @@
+from dataclasses import dataclass
+
+from app.database.database import get_connection
+from app.models.cash_movement import CashMovement
+from app.models.financial_operation import FinancialOperation
+from app.models.financial_payment import FinancialPayment
+from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
+from app.services import financial_service
+from app.services import repair_pos_service
+from app.services import warranty_rule_service
+from app.services.warranty_service import (
+    WARRANTY_SOURCE_CUSTOM,
+    WARRANTY_SOURCE_DEFAULT,
+    apply_final_warranty,
+)
+from app.services.service_order_service import (
+    STATUS_ENTREGADO,
+    STATUS_LISTO,
+)
+
+
+OPERATION_TYPE = "REPARACION"
+CASH_IN = "INGRESO"
+CASH_OUT = "SALIDA"
+
+
+@dataclass
+class RepairFinalizationResult:
+    """Resultado del cierre definitivo de una reparación."""
+
+    service_order_id: int
+    financial_operation_id: int
+    operation_number: str
+    status: str
+    warranty_id: int | None
+    warranty_days: int
+    warranty_applies: bool
+    total: float
+    advance_recognized: float
+    final_payment: float
+    total_received: float
+    total_change: float
+    print_ticket: bool
+
+
+def _money(value: float) -> float:
+    return round(float(value or 0), 2)
+
+
+def _source_for_rule(rule) -> str:
+    if rule is None:
+        return WARRANTY_SOURCE_DEFAULT
+    if str(rule.code or "").upper() in {
+        "PANTALLA",
+        "BATERIA",
+        "CENTRO_CARGA",
+        "SOFTWARE",
+        "DIAGNOSTICO",
+    }:
+        return WARRANTY_SOURCE_DEFAULT
+    return WARRANTY_SOURCE_CUSTOM
+
+
+def _ensure_order_is_listo(connection, service_order_id: int):
+    row = connection.execute(
+        """
+        SELECT
+            id,
+            folio,
+            client_id,
+            price,
+            advance,
+            balance,
+            currency_code,
+            failure_description,
+            status
+        FROM service_orders
+        WHERE id = ?
+        """,
+        (service_order_id,),
+    ).fetchone()
+
+    if row is None:
+        raise ValueError("El expediente no existe.")
+
+    if row[8] != STATUS_LISTO:
+        raise ValueError(
+            "La reparación solo puede cerrarse definitivamente cuando el expediente está LISTO."
+        )
+
+    return row
+
+
+def _record_status_change(
+    connection,
+    service_order_id: int,
+    changed_by: int | None,
+    notes: str,
+) -> None:
+    connection.execute(
+        """
+        INSERT INTO service_order_status_history (
+            service_order_id,
+            status,
+            changed_by,
+            notes
+        )
+        VALUES (?, ?, ?, ?)
+        """,
+        (
+            service_order_id,
+            STATUS_ENTREGADO,
+            changed_by,
+            notes,
+        ),
+    )
+
+
+def finalize_repair(
+    service_order_id: int,
+    payment_lines: list[RepairPaymentLine] | None = None,
+    discount: float = 0.0,
+    changed_by: int | None = None,
+    print_ticket: bool = True,
+) -> RepairFinalizationResult:
+    """Cierra una reparación de forma atómica.
+
+    En una sola transacción:
+    1. valida LISTO y el cobro;
+    2. crea la operación financiera;
+    3. registra pagos y movimientos de caja;
+    4. cambia el expediente a ENTREGADO;
+    5. crea la garantía oficial, si corresponde;
+    6. cierra la operación financiera.
+
+    Si cualquier paso falla, toda la operación se revierte.
+    """
+
+    # Primero validamos la captura temporal del POS. Esto no persiste nada.
+    draft = repair_pos_service.prepare_repair_pos(
+        service_order_id,
+        payment_lines=payment_lines,
+        discount=discount,
+        print_ticket=print_ticket,
+    )
+
+    if not draft.is_fully_paid:
+        raise ValueError("La reparación no está completamente pagada.")
+
+    connection = get_connection()
+
+    try:
+        order = _ensure_order_is_listo(connection, service_order_id)
+
+        # Revalidamos importes contra la fila que será actualizada dentro
+        # de esta misma transacción, evitando cerrar un expediente cambiado
+        # mientras el POS estaba abierto.
+        subtotal = _money(order[3])
+        advance = _money(order[4])
+        currency_code = (order[6] or "MXN").strip().upper()
+
+        if _money(draft.subtotal) != subtotal:
+            raise ValueError("El precio de la reparación cambió mientras el POS estaba abierto.")
+
+        if _money(draft.advance_recognized) != advance:
+            raise ValueError("El anticipo del expediente cambió mientras el POS estaba abierto.")
+
+        if draft.currency_code != currency_code:
+            raise ValueError("La moneda del expediente cambió mientras el POS estaba abierto.")
+
+        total = _money(draft.total)
+        balance_due = _money(total - advance)
+
+        if _money(draft.balance_due) != balance_due:
+            raise ValueError("El saldo de la reparación cambió mientras el POS estaba abierto.")
+
+        if draft.total_applied + 0.005 < balance_due:
+            raise ValueError("El pago es insuficiente para liquidar la reparación.")
+
+        operation = financial_service.create_operation(
+            FinancialOperation(
+                operation_type=OPERATION_TYPE,
+                service_order_id=service_order_id,
+                client_id=order[2],
+                currency_code=currency_code,
+                subtotal=subtotal,
+                discount=_money(draft.discount),
+                total=total,
+                advance_recognized=advance,
+                final_payment=balance_due,
+                total_paid=_money(total),
+                created_by=changed_by,
+            ),
+            connection,
+        )
+
+        for line in draft.payments:
+            financial_service.add_payment(
+                FinancialPayment(
+                    financial_operation_id=operation.id,
+                    payment_method=line.payment_method,
+                    currency_code=line.currency_code,
+                    received_amount=_money(line.received_amount),
+                    applied_amount=_money(line.applied_amount),
+                    exchange_rate=float(line.exchange_rate),
+                    reference=line.reference,
+                ),
+                connection,
+            )
+
+            # Caja registra lo efectivamente recibido. El cambio entregado
+            # se registra como salida para que el corte pueda cuadrar.
+            financial_service.create_cash_movement(
+                CashMovement(
+                    financial_operation_id=operation.id,
+                    movement_type=CASH_IN,
+                    payment_method=line.payment_method,
+                    currency_code=line.currency_code,
+                    amount=_money(line.received_amount),
+                    reference=line.reference,
+                    created_by=changed_by,
+                ),
+                connection,
+            )
+
+            if line.change_amount > 0:
+                financial_service.create_cash_movement(
+                    CashMovement(
+                        financial_operation_id=operation.id,
+                        movement_type=CASH_OUT,
+                        payment_method=line.payment_method,
+                        currency_code=line.currency_code,
+                        amount=_money(line.change_amount),
+                        reference=f"CAMBIO {operation.operation_number}",
+                        created_by=changed_by,
+                    ),
+                    connection,
+                )
+
+        now = __import__("datetime").datetime.now().isoformat(timespec="seconds")
+
+        connection.execute(
+            """
+            UPDATE service_orders
+            SET
+                status = ?,
+                balance = 0,
+                payment_method = ?,
+                updated_at = ?
+            WHERE id = ?
+            """,
+            (
+                STATUS_ENTREGADO,
+                "MIXTO" if len(draft.payments) > 1 else (
+                    draft.payments[0].payment_method if draft.payments else "LIQUIDADO"
+                ),
+                now,
+                service_order_id,
+            ),
+        )
+
+        _record_status_change(
+            connection,
+            service_order_id,
+            changed_by,
+            f"Cierre definitivo de reparación. Operación {operation.operation_number}.",
+        )
+
+        rule, warranty_days, warranty_applies = (
+            warranty_rule_service.resolve_warranty_for_service(
+                order[7] or "",
+                fallback_days=0,
+                connection=connection,
+            )
+        )
+
+        warranty = None
+
+        if warranty_applies and warranty_days > 0:
+            warranty = apply_final_warranty(
+                service_order_id=service_order_id,
+                warranty_days=warranty_days,
+                source=_source_for_rule(rule),
+                notes=(
+                    f"Regla automática: {rule.code}"
+                    if rule is not None
+                    else "Garantía aplicada por configuración predeterminada."
+                ),
+                connection=connection,
+            )
+
+        closed_operation = financial_service.close_operation(
+            operation.id,
+            closed_by=changed_by,
+            connection=connection,
+        )
+
+        connection.commit()
+
+        return RepairFinalizationResult(
+            service_order_id=service_order_id,
+            financial_operation_id=closed_operation.id,
+            operation_number=closed_operation.operation_number,
+            status=STATUS_ENTREGADO,
+            warranty_id=warranty.id if warranty else None,
+            warranty_days=warranty_days if warranty_applies else 0,
+            warranty_applies=bool(warranty_applies and warranty_days > 0),
+            total=total,
+            advance_recognized=advance,
+            final_payment=balance_due,
+            total_received=_money(draft.total_received_base),
+            total_change=_money(draft.total_change_base),
+            print_ticket=bool(print_ticket),
+        )
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
