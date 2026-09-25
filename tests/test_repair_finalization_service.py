@@ -74,6 +74,11 @@ def connection(monkeypatch):
         )
 
     monkeypatch.setattr(repair_pos_service, "get_service_order", current_order)
+    monkeypatch.setattr(
+        repair_pos_service,
+        "get_enabled_payment_methods",
+        lambda: ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO"],
+    )
     monkeypatch.setattr(repair_finalization_service, "get_connection", lambda: conn)
     yield conn
     conn.close()
