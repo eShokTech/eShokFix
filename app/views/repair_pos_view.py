@@ -1,116 +1,384 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QComboBox,
-    QDoubleSpinBox, QLineEdit, QPushButton, QCheckBox,
+    QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy,
 )
+from PySide6.QtCore import Qt
+
 from app.models.repair_pos import RepairPaymentLine
 from app.services.repair_finalization_service import finalize_repair
-from app.services.repair_pos_service import SUPPORTED_CURRENCIES, get_enabled_payment_methods, prepare_repair_pos
+from app.services.repair_pos_service import (
+    SUPPORTED_CURRENCIES,
+    get_enabled_payment_methods,
+    prepare_repair_pos,
+)
 from app.services.service_order_service import get_service_order
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
 class RepairPOSDialog(QDialog):
-    """Checkout de reparación. Cancelar no modifica el expediente."""
+    """Checkout de reparación con el sistema visual de eShokFix."""
 
     def __init__(self, order_id: int, parent=None):
         super().__init__(parent)
+
         self.order_id = order_id
         self.payment_rows = []
         self.order = get_service_order(order_id)
+
         if self.order is None or self.order.status != "LISTO":
-            raise ValueError("POS Reparación solo puede abrirse cuando el expediente está LISTO.")
-        self.setWindowTitle("POS Reparación")
+            raise ValueError(
+                "POS Reparación solo puede abrirse cuando el expediente está LISTO."
+            )
+
+        self.setWindowTitle("Cobro de reparación")
         self.setModal(True)
-        self.resize(760, 560)
-        self.setStyleSheet("""
-            QDialog { background:#F7F5FB; }
-            QFrame#card { background:white; border:1px solid #E5DDF0; border-radius:12px; }
-            QLabel#title { font-size:24px; font-weight:800; color:#292631; }
-            QLabel#money { color:#6C4AB6; font-size:20px; font-weight:800; }
-            QLabel#muted { color:#81798D; font-size:12px; }
-            QComboBox,QDoubleSpinBox,QLineEdit { background:white; border:1px solid #DCCFEA; border-radius:8px; padding:7px; min-height:32px; }
-            QPushButton#remove { border:none; color:#B44A5A; font-weight:700; }
-        """)
-        root = QVBoxLayout(self)
-        root.setContentsMargins(24,20,24,20)
-        root.setSpacing(12)
-        head = QHBoxLayout()
-        title = QLabel("POS Reparación")
-        title.setObjectName("title")
-        head.addWidget(title)
-        head.addStretch()
-        folio = QLabel("Folio {}".format(self.order.folio))
-        folio.setObjectName("muted")
-        head.addWidget(folio)
-        root.addLayout(head)
+        self.resize(900, 650)
+        self.setMinimumSize(820, 600)
 
-        card = QFrame()
-        card.setObjectName("card")
-        summary = QHBoxLayout(card)
-        self.total_label = QLabel()
-        self.total_label.setObjectName("money")
-        self.advance_label = QLabel()
-        self.advance_label.setObjectName("muted")
-        self.balance_label = QLabel()
-        self.balance_label.setObjectName("money")
-        summary.addWidget(self.total_label)
-        summary.addStretch()
-        summary.addWidget(self.advance_label)
-        summary.addSpacing(20)
-        summary.addWidget(self.balance_label)
-        root.addWidget(card)
+        self._apply_style()
+        self._build_ui()
 
-        payments = QFrame()
-        payments.setObjectName("card")
-        pl = QVBoxLayout(payments)
-        ph = QHBoxLayout()
-        label = QLabel("Pagos")
-        label.setStyleSheet("font-weight:700; color:#292631;")
-        ph.addWidget(label)
-        ph.addStretch()
-        add = GlassButton("+ Agregar pago", variant=GlassButton.SECONDARY)
-        add.clicked.connect(self.add_payment_row)
-        ph.addWidget(add)
-        pl.addLayout(ph)
-        self.rows_host = QVBoxLayout()
-        self.rows_host.setSpacing(6)
-        pl.addLayout(self.rows_host)
-        root.addWidget(payments, 1)
-
-        footer = QHBoxLayout()
-        footer.addStretch()
-        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
-        cancel.clicked.connect(self.reject)
-        footer.addWidget(cancel)
-        charge = GlassButton("COBRAR E IMPRIMIR", variant=GlassButton.PRIMARY)
-        charge.clicked.connect(lambda: self.submit(True))
-        footer.addWidget(charge)
-        no_ticket = GlassButton("COBRAR SIN TICKET", variant=GlassButton.SECONDARY)
-        no_ticket.clicked.connect(lambda: self.submit(False))
-        footer.addWidget(no_ticket)
-        root.addLayout(footer)
         self.refresh_summary()
+
         if self.balance_due > 0:
             self.add_payment_row()
 
-    def refresh_summary(self):
-        draft = prepare_repair_pos(self.order_id, [])
-        self.balance_due = draft.balance_due
-        code = self.order.currency_code
-        self.total_label.setText("Total: $" + "{:,.2f} {}".format(draft.total, code))
-        self.advance_label.setText("Anticipo: $" + "{:,.2f} {}".format(draft.advance_recognized, code))
-        self.balance_label.setText("Saldo: $" + "{:,.2f} {}".format(draft.balance_due, code))
+    # =============================================================
+    # Visual system
+    # =============================================================
+
+    def _apply_style(self):
+        self.setStyleSheet(
+            """
+            QDialog {
+                background: #F7F5FB;
+            }
+
+            QLabel#Title {
+                color: #211A2A;
+                font-size: 25px;
+                font-weight: 700;
+            }
+
+            QLabel#Subtitle {
+                color: #756A85;
+                font-size: 12px;
+            }
+
+            QLabel#Folio {
+                color: #8066A4;
+                font-size: 12px;
+                font-weight: 600;
+            }
+
+            QLabel#SectionTitle {
+                color: #2A2233;
+                font-size: 15px;
+                font-weight: 700;
+            }
+
+            QLabel#SectionHint {
+                color: #82778F;
+                font-size: 11px;
+            }
+
+            QLabel#SummaryCaption {
+                color: #81758C;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            QLabel#SummaryValue {
+                color: #2A2233;
+                font-size: 20px;
+                font-weight: 700;
+            }
+
+            QLabel#SummaryValuePurple {
+                color: #6C4AB6;
+                font-size: 22px;
+                font-weight: 700;
+            }
+
+            QLabel#PaymentHeader {
+                color: #746981;
+                font-size: 10px;
+                font-weight: 700;
+            }
+
+            QFrame#PaymentRow {
+                background: rgba(255, 255, 255, 185);
+                border: 1px solid rgba(220, 207, 234, 210);
+                border-radius: 14px;
+            }
+
+            QComboBox,
+            QDoubleSpinBox,
+            QLineEdit {
+                background: #FFFFFF;
+                color: #27202F;
+                border: 1px solid #DCCFEA;
+                border-radius: 10px;
+                padding: 7px 10px;
+                min-height: 36px;
+                font-size: 12px;
+            }
+
+            QComboBox:focus,
+            QDoubleSpinBox:focus,
+            QLineEdit:focus {
+                border: 1px solid #9568C9;
+            }
+
+            QComboBox QAbstractItemView {
+                background: #FFFFFF;
+                color: #27202F;
+                selection-background-color: #EDE4F7;
+                selection-color: #27202F;
+                border: 1px solid #DCCFEA;
+            }
+
+            QPushButton#RemovePayment {
+                background: transparent;
+                border: none;
+                color: #A35C70;
+                font-size: 11px;
+                font-weight: 600;
+                padding: 6px 8px;
+            }
+
+            QPushButton#RemovePayment:hover {
+                color: #7D3E52;
+                background: #FAEFF3;
+                border-radius: 8px;
+            }
+
+            QLabel#FooterHint {
+                color: #887C94;
+                font-size: 11px;
+            }
+            """
+        )
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(32, 26, 32, 24)
+        root.setSpacing(16)
+
+        # ---------------------------------------------------------
+        # Header
+        # ---------------------------------------------------------
+
+        header = QHBoxLayout()
+        header.setSpacing(12)
+
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
+
+        title = QLabel("Cobro de reparación")
+        title.setObjectName("Title")
+
+        subtitle = QLabel(
+            "Confirma el pago para cerrar y entregar el expediente."
+        )
+        subtitle.setObjectName("Subtitle")
+
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+
+        header.addLayout(title_box)
+        header.addStretch()
+
+        folio_box = QVBoxLayout()
+        folio_box.setSpacing(2)
+
+        folio_caption = QLabel("EXPEDIENTE")
+        folio_caption.setObjectName("SummaryCaption")
+        folio_caption.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        folio = QLabel(self.order.folio)
+        folio.setObjectName("Folio")
+        folio.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        folio_box.addWidget(folio_caption)
+        folio_box.addWidget(folio)
+
+        header.addLayout(folio_box)
+        root.addLayout(header)
+
+        # ---------------------------------------------------------
+        # Financial summary
+        # ---------------------------------------------------------
+
+        summary = QHBoxLayout()
+        summary.setSpacing(12)
+
+        self.total_card = self._make_summary_card(
+            "TOTAL",
+            "SummaryValue",
+        )
+        self.advance_card = self._make_summary_card(
+            "ANTICIPO",
+            "SummaryValue",
+        )
+        self.balance_card = self._make_summary_card(
+            "SALDO PENDIENTE",
+            "SummaryValuePurple",
+        )
+
+        summary.addWidget(self.total_card, 1)
+        summary.addWidget(self.advance_card, 1)
+        summary.addWidget(self.balance_card, 1)
+
+        root.addLayout(summary)
+
+        # ---------------------------------------------------------
+        # Payments
+        # ---------------------------------------------------------
+
+        payments_card = GlassCard(radius=22, shadow=True, tint="soft")
+
+        payments_layout = QVBoxLayout(payments_card)
+        payments_layout.setContentsMargins(22, 20, 22, 20)
+        payments_layout.setSpacing(12)
+
+        payments_header = QHBoxLayout()
+        payments_header.setSpacing(8)
+
+        heading_box = QVBoxLayout()
+        heading_box.setSpacing(2)
+
+        heading = QLabel("Forma de pago")
+        heading.setObjectName("SectionTitle")
+
+        hint = QLabel(
+            "Puedes dividir el saldo entre uno o varios métodos."
+        )
+        hint.setObjectName("SectionHint")
+
+        heading_box.addWidget(heading)
+        heading_box.addWidget(hint)
+
+        payments_header.addLayout(heading_box)
+        payments_header.addStretch()
+
+        add = GlassButton(
+            "+ Agregar pago",
+            variant=GlassButton.SECONDARY,
+        )
+        add.setMinimumWidth(145)
+        add.clicked.connect(self.add_payment_row)
+
+        payments_header.addWidget(add)
+        payments_layout.addLayout(payments_header)
+
+        column_headers = QWidget()
+        header_layout = QHBoxLayout(column_headers)
+        header_layout.setContentsMargins(10, 0, 10, 0)
+        header_layout.setSpacing(10)
+
+        for text, stretch in (
+            ("MÉTODO", 2),
+            ("MONEDA", 1),
+            ("IMPORTE", 1),
+            ("TIPO DE CAMBIO", 1),
+            ("REFERENCIA", 2),
+            ("", 0),
+        ):
+            label = QLabel(text)
+            label.setObjectName("PaymentHeader")
+            header_layout.addWidget(label, stretch)
+
+        payments_layout.addWidget(column_headers)
+
+        self.rows_host = QVBoxLayout()
+        self.rows_host.setSpacing(8)
+        payments_layout.addLayout(self.rows_host)
+
+        root.addWidget(payments_card, 1)
+
+        # ---------------------------------------------------------
+        # Footer
+        # ---------------------------------------------------------
+
+        footer = QHBoxLayout()
+        footer.setSpacing(10)
+
+        footer_hint = QLabel(
+            "Al cobrar, el expediente pasará a ENTREGADO."
+        )
+        footer_hint.setObjectName("FooterHint")
+
+        footer.addWidget(footer_hint)
+        footer.addStretch()
+
+        cancel = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        cancel.setMinimumWidth(105)
+        cancel.clicked.connect(self.reject)
+
+        no_ticket = GlassButton(
+            "Cobrar sin ticket",
+            variant=GlassButton.SECONDARY,
+        )
+        no_ticket.setMinimumWidth(145)
+        no_ticket.clicked.connect(lambda: self.submit(False))
+
+        charge = GlassButton(
+            "Cobrar e imprimir",
+            variant=GlassButton.PRIMARY,
+        )
+        charge.setMinimumWidth(155)
+        charge.clicked.connect(lambda: self.submit(True))
+
+        footer.addWidget(cancel)
+        footer.addWidget(no_ticket)
+        footer.addWidget(charge)
+
+        root.addLayout(footer)
+
+    def _make_summary_card(self, caption, value_object_name):
+        card = GlassCard(radius=18, shadow=True, tint="clear")
+
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 14, 18, 14)
+        layout.setSpacing(4)
+
+        caption_label = QLabel(caption)
+        caption_label.setObjectName("SummaryCaption")
+
+        value_label = QLabel("$ 0.00 MXN")
+        value_label.setObjectName(value_object_name)
+
+        layout.addWidget(caption_label)
+        layout.addWidget(value_label)
+
+        card.value_label = value_label
+        return card
+
+    # =============================================================
+    # Payment rows
+    # =============================================================
 
     def add_payment_row(self):
         row = QFrame()
+        row.setObjectName("PaymentRow")
+
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(0,0,0,0)
+        layout.setContentsMargins(10, 6, 8, 6)
+        layout.setSpacing(10)
+
         method = QComboBox()
         method.addItems(get_enabled_payment_methods())
+
         currency = QComboBox()
         currency.addItems(sorted(SUPPORTED_CURRENCIES))
         currency.setCurrentText(self.order.currency_code)
+
         amount = QDoubleSpinBox()
         amount.setDecimals(2)
         amount.setMaximum(999999999)
@@ -124,15 +392,45 @@ class RepairPOSDialog(QDialog):
         rate.setToolTip("Tipo de cambio aplicado a esta línea")
 
         reference = QLineEdit()
-        reference.setPlaceholderText("Referencia (opcional)")
-        remove = QPushButton("Eliminar")
-        remove.setObjectName("remove")
-        for widget, stretch in ((method,1),(currency,0),(amount,0),(rate,0),(reference,2),(remove,0)):
+        reference.setPlaceholderText("Referencia opcional")
+
+        remove = GlassButton(
+            "Eliminar",
+            variant=GlassButton.GHOST,
+        )
+        remove.setObjectName("RemovePayment")
+        remove.setMinimumHeight(34)
+        remove.setSizePolicy(
+            QSizePolicy.Policy.Minimum,
+            QSizePolicy.Policy.Fixed,
+        )
+
+        for widget, stretch in (
+            (method, 2),
+            (currency, 1),
+            (amount, 1),
+            (rate, 1),
+            (reference, 2),
+            (remove, 0),
+        ):
             layout.addWidget(widget, stretch)
+
         self.rows_host.addWidget(row)
-        item = (row, method, currency, amount, rate, reference)
+
+        item = (
+            row,
+            method,
+            currency,
+            amount,
+            rate,
+            reference,
+        )
+
         self.payment_rows.append(item)
-        remove.clicked.connect(lambda: self.remove_payment_row(row))
+
+        remove.clicked.connect(
+            lambda: self.remove_payment_row(row)
+        )
 
     def remove_payment_row(self, row):
         for item in list(self.payment_rows):
@@ -141,41 +439,126 @@ class RepairPOSDialog(QDialog):
                 item[0].deleteLater()
                 return
 
+    # =============================================================
+    # Financial logic
+    # =============================================================
+
+    def refresh_summary(self):
+        draft = prepare_repair_pos(
+            self.order_id,
+            [],
+        )
+
+        self.balance_due = draft.balance_due
+        code = self.order.currency_code
+
+        self.total_card.value_label.setText(
+            "$ {:,.2f} {}".format(
+                draft.total,
+                code,
+            )
+        )
+
+        self.advance_card.value_label.setText(
+            "$ {:,.2f} {}".format(
+                draft.advance_recognized,
+                code,
+            )
+        )
+
+        self.balance_card.value_label.setText(
+            "$ {:,.2f} {}".format(
+                draft.balance_due,
+                code,
+            )
+        )
+
     def collect_lines(self):
         lines = []
-        for row, method, currency, amount, rate, reference in self.payment_rows:
+
+        for (
+            row,
+            method,
+            currency,
+            amount,
+            rate,
+            reference,
+        ) in self.payment_rows:
             if amount.value() > 0:
-                lines.append(RepairPaymentLine(
-                    payment_method=method.currentText(),
-                    received_amount=amount.value(),
-                    currency_code=currency.currentText(),
-                    exchange_rate=rate.value(),
-                    reference=reference.text().strip(),
-                ))
+                lines.append(
+                    RepairPaymentLine(
+                        payment_method=method.currentText(),
+                        received_amount=amount.value(),
+                        currency_code=currency.currentText(),
+                        exchange_rate=rate.value(),
+                        reference=reference.text().strip(),
+                    )
+                )
+
         return lines
 
     def submit(self, print_ticket):
         lines = self.collect_lines()
+
         try:
-            draft = prepare_repair_pos(self.order_id, lines, print_ticket=print_ticket)
+            draft = prepare_repair_pos(
+                self.order_id,
+                lines,
+                print_ticket=print_ticket,
+            )
+
             if not draft.is_fully_paid:
-                raise ValueError("La reparación no está completamente pagada.")
-            result = finalize_repair(self.order_id, payment_lines=lines, print_ticket=print_ticket)
+                raise ValueError(
+                    "La reparación no está completamente pagada."
+                )
+
+            result = finalize_repair(
+                self.order_id,
+                payment_lines=lines,
+                print_ticket=print_ticket,
+            )
+
         except Exception as exc:
-            GlassMessageBox.critical(self, "No se pudo cobrar", str(exc))
+            GlassMessageBox.critical(
+                self,
+                "No se pudo cobrar",
+                str(exc),
+            )
             return
 
         warranty = (
-            "Garantía: {} días.".format(result.warranty_days)
-            if result.warranty_applies else "Garantía: NO APLICA."
+            "Garantía: {} días.".format(
+                result.warranty_days
+            )
+            if result.warranty_applies
+            else "Garantía: NO APLICA."
         )
-        ticket = "Cierre marcado para emitir ticket." if result.print_ticket else "Cierre realizado sin ticket."
-        total = "$" + "{:,.2f} {}".format(result.total, self.order.currency_code)
+
+        ticket = (
+            "Cierre marcado para emitir ticket."
+            if result.print_ticket
+            else "Cierre realizado sin ticket."
+        )
+
+        total = "$ {:,.2f} {}".format(
+            result.total,
+            self.order.currency_code,
+        )
+
         GlassMessageBox.information(
             self,
             "Reparación entregada",
-            "{} fue cerrada correctamente.\nOperación: {}\nTotal: {}\n{}\n\n{}".format(
-                self.order.folio, result.operation_number, total, warranty, ticket
+            "{} fue cerrada correctamente.\n"
+            "Operación: {}\n"
+            "Total: {}\n"
+            "{}\n\n"
+            "{}".format(
+                self.order.folio,
+                result.operation_number,
+                total,
+                warranty,
+                ticket,
             ),
         )
+
         self.accept()
