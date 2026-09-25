@@ -1,12 +1,14 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
+    QInputDialog,
 )
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication
 
 from app.models.repair_pos import RepairPaymentLine
 from app.services.repair_finalization_service import finalize_repair
+from app.services.auth_service import authenticate_admin_password
 from app.services.repair_pos_service import (
     SUPPORTED_CURRENCIES,
     get_enabled_payment_methods,
@@ -25,11 +27,14 @@ from app.ui.components.glass_message_box import GlassMessageBox
 class RepairPOSDialog(QDialog):
     """Checkout de reparación con el sistema visual de eShokFix."""
 
-    def __init__(self, order_id: int, parent=None):
+    def __init__(self, order_id: int, parent=None, user=None):
         super().__init__(parent)
 
         self.order_id = order_id
+        self.user = user or getattr(parent, "user", None)
         self.payment_rows = []
+        self.warranty_days_override = None
+        self.warranty_applies_override = None
         self.order = get_service_order(order_id)
 
         if self.order is None or self.order.status != "LISTO":
@@ -208,8 +213,9 @@ class RepairPOSDialog(QDialog):
 
             QLabel#CobroConversion {
                 color: #6C4AB6;
-                font-size: 12px;
-                font-weight: 700;
+                font-size: 17px;
+                font-weight: 800;
+                padding-top: 2px;
             }
 
             QLabel#SummarySecondary {
@@ -373,7 +379,7 @@ class RepairPOSDialog(QDialog):
         pl.addLayout(self.rows_host)
         pl.addStretch()
 
-        body.addWidget(payments, 5)
+        body.addWidget(payments, 4)
 
         # =====================================================
         # DERECHA: RESUMEN Y COBRO
@@ -401,9 +407,13 @@ class RepairPOSDialog(QDialog):
             "SummaryValuePurple",
         )
 
+        # Primero lo que ya se pagó y lo que falta. Después el total.
+        top_financial = QHBoxLayout()
+        top_financial.setSpacing(8)
+        top_financial.addWidget(self.advance_card, 1)
+        top_financial.addWidget(self.balance_card, 1)
+        fl.addLayout(top_financial)
         fl.addWidget(self.total_card)
-        fl.addWidget(self.advance_card)
-        fl.addWidget(self.balance_card)
 
         self.discount_notice = QLabel("")
         self.discount_notice.setObjectName("DiscountNotice")
@@ -460,15 +470,30 @@ class RepairPOSDialog(QDialog):
         )
         fl.addWidget(self.change_card)
 
-        right.addWidget(financial, 3)
+        right.addWidget(financial, 5)
 
         warranty = GlassCard(radius=20, shadow=True, tint="purple")
         wl = QVBoxLayout(warranty)
         wl.setContentsMargins(16, 12, 16, 12)
         wl.setSpacing(3)
 
+        warranty_header = QHBoxLayout()
         wt = QLabel("Garantía de la reparación")
         wt.setObjectName("SectionTitle")
+        warranty_header.addWidget(wt)
+        warranty_header.addStretch()
+
+        self.edit_warranty_button = GlassButton(
+            "Editar",
+            variant=GlassButton.SECONDARY,
+        )
+        self.edit_warranty_button.setMinimumWidth(82)
+        self.edit_warranty_button.setMinimumHeight(34)
+        self.edit_warranty_button.setAutoDefault(False)
+        self.edit_warranty_button.setDefault(False)
+        self.edit_warranty_button.clicked.connect(self._edit_warranty)
+        warranty_header.addWidget(self.edit_warranty_button)
+        wl.addLayout(warranty_header)
 
         self.warranty_status = QLabel("Calculando garantía...")
         self.warranty_status.setObjectName("WarrantyValue")
@@ -477,13 +502,12 @@ class RepairPOSDialog(QDialog):
         self.warranty_detail.setObjectName("SectionHint")
         self.warranty_detail.setWordWrap(True)
 
-        wl.addWidget(wt)
         wl.addWidget(self.warranty_status)
         wl.addWidget(self.warranty_detail)
 
         right.addWidget(warranty, 1)
 
-        body.addLayout(right, 4)
+        body.addLayout(right, 6)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
@@ -547,6 +571,56 @@ class RepairPOSDialog(QDialog):
         if app is not None:
             app.focusChanged.connect(self._on_focus_changed)
 
+        self._refresh_warranty_preview()
+
+    def _edit_warranty(self):
+        current_user = self.user or {}
+        is_admin = str(current_user.get("role", "")).upper() == "ADMIN"
+
+        if not is_admin:
+            password, accepted = QInputDialog.getText(
+                self,
+                "Autorización de administrador",
+                "Contraseña del administrador:",
+                QLineEdit.EchoMode.Password,
+            )
+            if not accepted:
+                return
+
+            admin = authenticate_admin_password(password)
+            if admin is None:
+                GlassMessageBox.warning(
+                    self,
+                    "Acceso denegado",
+                    "La contraseña del administrador no es válida.",
+                )
+                return
+
+        current_days = (
+            self.warranty_days_override
+            if self.warranty_days_override is not None
+            else max(int(self.order.warranty_days or 0), 0)
+        )
+        current_applies = (
+            self.warranty_applies_override
+            if self.warranty_applies_override is not None
+            else current_days > 0
+        )
+
+        days, accepted = QInputDialog.getInt(
+            self,
+            "Editar garantía para esta venta",
+            "Días de garantía (0 = sin garantía):",
+            int(current_days),
+            0,
+            3650,
+            1,
+        )
+        if not accepted:
+            return
+
+        self.warranty_days_override = int(days)
+        self.warranty_applies_override = bool(days > 0)
         self._refresh_warranty_preview()
 
     def _fit_to_available_screen(self):
@@ -922,11 +996,21 @@ class RepairPOSDialog(QDialog):
                 self.order.failure_description or "",
                 fallback_days=self.order.warranty_days or 0,
             )
+            if self.warranty_days_override is not None:
+                days = self.warranty_days_override
+                applies = bool(self.warranty_applies_override)
+                rule = None
+
             if applies and days > 0:
                 from datetime import date, timedelta
                 deadline = date.today() + timedelta(days=days)
                 self.warranty_status.setText(
-                    "GARANTÍA: {} días".format(days)
+                    "GARANTÍA: {} días{}".format(
+                        days,
+                        " · AJUSTADA PARA ESTA VENTA"
+                        if self.warranty_days_override is not None
+                        else "",
+                    )
                 )
                 source = (
                     "Regla: {}".format(rule.name)
