@@ -644,7 +644,7 @@ class RepairPOSDialog(QDialog):
         rate = QDoubleSpinBox()
         rate.setReadOnly(False)
         rate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        amount.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
+        rate.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         rate.setKeyboardTracking(False)
         rate.setDecimals(4)
         rate.setMaximum(999999)
