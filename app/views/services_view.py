@@ -1150,7 +1150,6 @@ class ServicesView(QWidget):
             "SOLICITAR AUTORIZACIÓN": "⏳ Solicitar autorización",
             "INICIAR REPARACIÓN": "🔧 Iniciar reparación",
             "MARCAR LISTO": "✓ Marcar listo",
-            "ENTREGAR": "✓ Entregar",
             "CANCELAR": "✕ Cancelar",
         }.get(
             action,
@@ -1160,9 +1159,6 @@ class ServicesView(QWidget):
     def get_action_button_object_name(self, action):
         if action == "CANCELAR":
             return "dangerActionButton"
-
-        if action == "ENTREGAR":
-            return "deliverActionButton"
 
         if action == "MARCAR LISTO":
             return "successActionButton"
@@ -1176,7 +1172,7 @@ class ServicesView(QWidget):
         if action == "CANCELAR":
             return GlassButton.DANGER
 
-        if action in ("MARCAR LISTO", "ENTREGAR"):
+        if action == "MARCAR LISTO":
             return GlassButton.SUCCESS
 
         return GlassButton.SECONDARY
@@ -1326,7 +1322,6 @@ class ServicesView(QWidget):
             "SOLICITAR AUTORIZACIÓN": STATUS_ESPERANDO_AUTORIZACION,
             "INICIAR REPARACIÓN": STATUS_EN_REPARACION,
             "MARCAR LISTO": STATUS_LISTO,
-            "ENTREGAR": STATUS_ENTREGADO,
             "CANCELAR": STATUS_CANCELADO,
         }.get(
             action,
