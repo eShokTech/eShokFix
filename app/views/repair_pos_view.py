@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
     QSpinBox, QGraphicsOpacityEffect, QMessageBox,
 )
-from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve
+from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent
 from PySide6.QtGui import QGuiApplication
 
 from app.models.repair_pos import RepairPaymentLine
@@ -51,6 +51,9 @@ class RepairPOSDialog(QDialog):
             Qt.WidgetAttribute.WA_InputMethodEnabled,
             True,
         )
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.FramelessWindowHint
@@ -803,6 +806,41 @@ class RepairPOSDialog(QDialog):
         self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
         self.cobro_input.selectAll()
 
+    def eventFilter(self, obj, event):
+        if event.type() != QEvent.Type.KeyPress or not self.isVisible() or not self.isActiveWindow():
+            return super().eventFilter(obj, event)
+
+        widget = obj if hasattr(obj, "parentWidget") else None
+        inside = False
+        while widget is not None:
+            if widget is self:
+                inside = True
+                break
+            widget = widget.parentWidget()
+        if not inside or isinstance(obj, (QLineEdit, GlassComboBox)):
+            return super().eventFilter(obj, event)
+
+        digits = {
+            Qt.Key.Key_0: "0", Qt.Key.Key_1: "1", Qt.Key.Key_2: "2",
+            Qt.Key.Key_3: "3", Qt.Key.Key_4: "4", Qt.Key.Key_5: "5",
+            Qt.Key.Key_6: "6", Qt.Key.Key_7: "7", Qt.Key.Key_8: "8",
+            Qt.Key.Key_9: "9",
+        }
+        key = event.key()
+        if key in digits:
+            self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
+            if self.cobro_input.text() in ("", "0.00"):
+                self.cobro_input.clear()
+            self.cobro_input.insert(digits[key])
+            event.accept()
+            return True
+        if key in (Qt.Key.Key_Period, Qt.Key.Key_Comma):
+            self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
+            self.cobro_input.insert(".")
+            event.accept()
+            return True
+        return super().eventFilter(obj, event)
+
     def keyPressEvent(self, event):
         key = event.key()
         digits = {
@@ -917,6 +955,10 @@ class RepairPOSDialog(QDialog):
     def done(self, result):
         app = QApplication.instance()
         if app is not None:
+            try:
+                app.removeEventFilter(self)
+            except (RuntimeError, TypeError):
+                pass
             try:
                 app.focusChanged.disconnect(self._on_focus_changed)
             except (RuntimeError, TypeError):
