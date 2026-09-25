@@ -212,6 +212,12 @@ class RepairPOSDialog(QDialog):
                 font-weight: 700;
             }
 
+            QLabel#SummarySecondary {
+                color: #7A6A86;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
             QLabel#ContextValue { color: #5E437F; font-size: 13px; font-weight: 700; }
             QLabel#WarrantyValue { color: #5E437F; font-size: 17px; font-weight: 700; }
             QLabel#FooterHint { color: #887C94; font-size: 11px; }
@@ -378,8 +384,8 @@ class RepairPOSDialog(QDialog):
 
         financial = GlassCard(radius=20, shadow=True, tint="soft")
         fl = QVBoxLayout(financial)
-        fl.setContentsMargins(16, 14, 16, 14)
-        fl.setSpacing(7)
+        fl.setContentsMargins(18, 16, 18, 16)
+        fl.setSpacing(10)
 
         ft = QLabel("Resumen y cobro")
         ft.setObjectName("SectionTitle")
@@ -406,8 +412,8 @@ class RepairPOSDialog(QDialog):
 
         cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
         cb = QVBoxLayout(cobro_box)
-        cb.setContentsMargins(16, 12, 16, 12)
-        cb.setSpacing(4)
+        cb.setContentsMargins(18, 14, 18, 14)
+        cb.setSpacing(6)
 
         cobro_caption = QLabel("COBRO")
         cobro_caption.setObjectName("SummaryCaption")
@@ -725,7 +731,14 @@ class RepairPOSDialog(QDialog):
         layout.addWidget(caption_label)
         layout.addWidget(value_label)
 
+        secondary_label = QLabel("")
+        secondary_label.setObjectName("SummarySecondary")
+        secondary_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+        secondary_label.setWordWrap(True)
+        layout.addWidget(secondary_label)
+
         card.value_label = value_label
+        card.secondary_label = secondary_label
         return card
 
     # =============================================================
@@ -957,12 +970,34 @@ class RepairPOSDialog(QDialog):
                 )
             )
 
+            if (
+                self.payment_rows
+                and self.payment_rows[
+                    min(
+                        max(getattr(self, "active_payment_index", 0), 0),
+                        len(self.payment_rows) - 1,
+                    )
+                ][2].currentText() == "USD"
+            ):
+                rate = get_usd_exchange_rate()
+                change_usd = (
+                    draft.total_change_base / rate
+                    if rate
+                    else 0.0
+                )
+                self.change_card.secondary_label.setText(
+                    "Equivalente: $ {:,.2f} USD".format(change_usd)
+                )
+            else:
+                self.change_card.secondary_label.setText("")
+
         except Exception:
             self.change_card.value_label.setText(
                 "$ 0.00 {}".format(
                     self.order.currency_code
                 )
             )
+            self.change_card.secondary_label.setText("")
 
     def collect_lines(self):
         lines = []
