@@ -121,19 +121,19 @@ class RepairPOSDialog(QDialog):
 
             QLabel#SummaryValue {
                 color: #2A2233;
-                font-size: 25px;
+                font-size: 22px;
                 font-weight: 800;
             }
 
             QLabel#SummaryValueBurgundy {
                 color: #7A3E52;
-                font-size: 25px;
+                font-size: 22px;
                 font-weight: 800;
             }
 
             QLabel#SummaryValuePurple {
                 color: #6C4AB6;
-                font-size: 30px;
+                font-size: 27px;
                 font-weight: 800;
             }
 
@@ -210,8 +210,8 @@ class RepairPOSDialog(QDialog):
                 border: 2px solid #B99BDD;
                 border-radius: 14px;
                 padding: 6px 14px;
-                min-height: 64px;
-                font-size: 34px;
+                min-height: 54px;
+                font-size: 32px;
                 font-weight: 800;
                 selection-background-color: #E7D8F6;
                 selection-color: #2A2233;
@@ -407,8 +407,8 @@ class RepairPOSDialog(QDialog):
 
         financial = GlassCard(radius=20, shadow=True, tint="soft")
         fl = QVBoxLayout(financial)
-        fl.setContentsMargins(18, 16, 18, 16)
-        fl.setSpacing(10)
+        fl.setContentsMargins(14, 10, 14, 10)
+        fl.setSpacing(6)
 
         ft = QLabel("Resumen y cobro")
         ft.setObjectName("SectionTitle")
@@ -434,7 +434,7 @@ class RepairPOSDialog(QDialog):
 
         self.discount_notice = GlassButton("", variant=GlassButton.SECONDARY)
         self.discount_notice.setObjectName("DiscountNotice")
-        self.discount_notice.setMinimumHeight(44)
+        self.discount_notice.setMinimumHeight(38)
         self.discount_notice.setAutoDefault(False)
         self.discount_notice.setDefault(False)
         self.discount_notice.hide()
@@ -443,15 +443,16 @@ class RepairPOSDialog(QDialog):
 
         cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
         cb = QVBoxLayout(cobro_box)
-        cb.setContentsMargins(18, 14, 18, 14)
-        cb.setSpacing(6)
+        cb.setContentsMargins(14, 8, 14, 8)
+        cb.setSpacing(3)
 
         cobro_caption = QLabel("COBRO")
         cobro_caption.setObjectName("SummaryCaption")
 
         cobro_hint = QLabel(
-            "Escribe el importe. El teclado numérico también funciona directamente aquí."
+            "Captura el importe. El teclado numérico funciona directamente aquí."
         )
+        self.cobro_hint = cobro_hint
         cobro_hint.setObjectName("SectionHint")
         cobro_hint.setWordWrap(True)
 
@@ -491,7 +492,7 @@ class RepairPOSDialog(QDialog):
         )
         fl.addWidget(self.change_card)
 
-        right.addWidget(financial, 5)
+        right.addWidget(financial, 1)
 
         warranty = GlassCard(radius=20, shadow=True, tint="purple")
         wl = QVBoxLayout(warranty)
@@ -526,7 +527,7 @@ class RepairPOSDialog(QDialog):
         wl.addWidget(self.warranty_status)
         wl.addWidget(self.warranty_detail)
 
-        right.addWidget(warranty, 1)
+        right.addWidget(warranty, 0)
 
         body.addLayout(right, 6)
         root.addLayout(body, 1)
@@ -768,7 +769,7 @@ class RepairPOSDialog(QDialog):
             min(1120, available.width() - 2 * margin),
         )
         minimum_height = max(
-            560,
+            500,
             min(700, available.height() - 2 * margin),
         )
 
@@ -782,6 +783,12 @@ class RepairPOSDialog(QDialog):
         )
 
         self.setMinimumSize(minimum_width, minimum_height)
+
+        # En pantallas bajas priorizamos que COBRO y CAMBIO queden
+        # completamente visibles dentro del bloque financiero.
+        if hasattr(self, "cobro_hint"):
+            self.cobro_hint.setVisible(available.height() >= 720)
+
         self.resize(
             min(target_width, available.width() - 2),
             min(target_height, available.height() - 2),
@@ -982,8 +989,8 @@ class RepairPOSDialog(QDialog):
         card = GlassCard(radius=18, shadow=True, tint="clear")
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(14, 9, 14, 9)
-        layout.setSpacing(2)
+        layout.setContentsMargins(11, 6, 11, 6)
+        layout.setSpacing(1)
 
         caption_label = QLabel(caption)
         caption_label.setObjectName("SummaryCaption")
