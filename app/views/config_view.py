@@ -20,6 +20,7 @@ from app.services.config_service import (
 
 
 EVIDENCE_STORAGE_SETTING = "evidence_storage_path"
+USD_EXCHANGE_RATE_SETTING = "usd_exchange_rate"
 
 
 class ConfigView(QWidget):
@@ -336,6 +337,67 @@ class ConfigView(QWidget):
             storage_card
         )
 
+        # ============================================================
+        # MONEDA
+        # ============================================================
+
+        currency_card = QFrame()
+        currency_card.setObjectName("sectionCard")
+        currency_card.setSizePolicy(
+            QSizePolicy.Expanding,
+            QSizePolicy.Maximum,
+        )
+
+        currency_layout = QVBoxLayout(currency_card)
+        currency_layout.setContentsMargins(22, 20, 22, 20)
+        currency_layout.setSpacing(12)
+
+        currency_title = QLabel("Moneda y tipo de cambio")
+        currency_title.setObjectName("sectionTitle")
+        currency_layout.addWidget(currency_title)
+
+        currency_description = QLabel(
+            "La moneda principal de eShokFix es MXN. Configura aquí el "
+            "tipo de cambio del dólar para los cobros en efectivo en USD."
+        )
+        currency_description.setObjectName("sectionDescription")
+        currency_description.setWordWrap(True)
+        currency_layout.addWidget(currency_description)
+
+        usd_row = QHBoxLayout()
+        usd_label = QLabel("1 USD equivale a")
+        usd_label.setObjectName("fieldLabel")
+        usd_row.addWidget(usd_label)
+
+        self.usd_rate_input = QLineEdit()
+        self.usd_rate_input.setObjectName("pathInput")
+        self.usd_rate_input.setPlaceholderText("Ej. 18.50")
+        self.usd_rate_input.setMaximumWidth(180)
+        usd_row.addWidget(self.usd_rate_input)
+
+        mxn_label = QLabel("MXN")
+        mxn_label.setObjectName("fieldLabel")
+        usd_row.addWidget(mxn_label)
+        usd_row.addStretch()
+
+        currency_layout.addLayout(usd_row)
+
+        self.currency_status_label = QLabel("")
+        self.currency_status_label.setObjectName("statusLabel")
+        currency_layout.addWidget(self.currency_status_label)
+
+        currency_buttons = QHBoxLayout()
+        currency_buttons.addStretch()
+
+        self.currency_save_button = QPushButton("Guardar")
+        self.currency_save_button.setObjectName("saveButton")
+        self.currency_save_button.clicked.connect(self.save_currency_settings)
+        currency_buttons.addWidget(self.currency_save_button)
+
+        currency_layout.addLayout(currency_buttons)
+
+        root.addWidget(currency_card)
+
         root.addStretch()
 
     # ================================================================
@@ -378,6 +440,56 @@ class ConfigView(QWidget):
             self.status_label.setText(
                 "Todavía no se ha guardado una ruta."
             )
+
+        configured_rate = get_setting(
+            USD_EXCHANGE_RATE_SETTING,
+            "1",
+        )
+        self.usd_rate_input.setText(
+            str(configured_rate)
+        )
+        self.currency_status_label.setText(
+            "Tipo de cambio actual: 1 USD = " + str(configured_rate) + " MXN"
+        )
+
+    def save_currency_settings(self):
+        """Guarda el tipo de cambio USD usado por el POS."""
+        raw = self.usd_rate_input.text().strip().replace(",", ".")
+
+        try:
+            rate = float(raw)
+        except ValueError:
+            GlassMessageBox.warning(
+                self,
+                "Tipo de cambio inválido",
+                "Captura un valor numérico para el dólar.",
+            )
+            return
+
+        if rate <= 0:
+            GlassMessageBox.warning(
+                self,
+                "Tipo de cambio inválido",
+                "El tipo de cambio debe ser mayor que cero.",
+            )
+            return
+
+        normalized = "{:.4f}".format(rate).rstrip("0").rstrip(".")
+        set_setting(
+            USD_EXCHANGE_RATE_SETTING,
+            normalized,
+        )
+
+        self.usd_rate_input.setText(normalized)
+        self.currency_status_label.setText(
+            "Tipo de cambio guardado: 1 USD = " + normalized + " MXN"
+        )
+
+        GlassMessageBox.information(
+            self,
+            "Configuración guardada",
+            "El tipo de cambio del dólar se actualizó correctamente.",
+        )
 
     # ================================================================
     # BROWSE
