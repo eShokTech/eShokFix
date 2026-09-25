@@ -246,14 +246,29 @@ class GlassComboBox(QWidget):
             Qt.WindowType.Tool
             | Qt.WindowType.FramelessWindowHint
         )
+        self._surface.setFocusPolicy(
+            Qt.FocusPolicy.NoFocus
+        )
+        self._surface.setAttribute(
+            Qt.WidgetAttribute.WA_ShowWithoutActivating,
+            True,
+        )
         self._surface.hide()
 
-        # Popup nativo de Qt: esta ventana recibe directamente MouseMove,
-        # MousePress y foco, sin pasar por una ventana Glass intermediaria.
+        # Dropdown independiente, pero NO debe convertirse en el dueño
+        # del foco de la aplicación. La captura de teclado pertenece al
+        # control que estaba activo antes de abrir el combo.
         self._list = GlassComboList()
         self._list.setWindowFlags(
-            Qt.WindowType.Popup
+            Qt.WindowType.Tool
             | Qt.WindowType.FramelessWindowHint
+        )
+        self._list.setFocusPolicy(
+            Qt.FocusPolicy.NoFocus
+        )
+        self._list.setAttribute(
+            Qt.WidgetAttribute.WA_ShowWithoutActivating,
+            True,
         )
 
         self._list.setFrameShape(
