@@ -7,8 +7,19 @@ from app.services.service_order_service import STATUS_LISTO, get_service_order
 
 
 PAYMENT_METHODS_SETTING = "payment_methods_enabled"
+USD_EXCHANGE_RATE_SETTING = "usd_exchange_rate"
 DEFAULT_PAYMENT_METHODS = ("EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO")
 SUPPORTED_CURRENCIES = {"MXN", "USD"}
+
+
+def get_usd_exchange_rate() -> float:
+    """Obtiene el tipo de cambio USD configurado por el negocio."""
+    raw = get_setting(USD_EXCHANGE_RATE_SETTING, "1")
+    try:
+        rate = float(raw)
+    except (TypeError, ValueError):
+        rate = 1.0
+    return rate if rate > 0 else 1.0
 
 
 def _money(value: float) -> float:
@@ -58,10 +69,17 @@ def _validate_payment_line(line: RepairPaymentLine, base_currency: str) -> None:
         raise ValueError("La moneda del expediente no es compatible.")
     if line.received_amount <= 0:
         raise ValueError("El importe recibido debe ser mayor que cero.")
-    if line.exchange_rate <= 0:
-        raise ValueError("El tipo de cambio debe ser mayor que cero.")
-    if currency == base_currency and abs(line.exchange_rate - 1) > 0.000001:
-        raise ValueError("La moneda base no puede usar un tipo de cambio distinto de 1.")
+    configured_rate = get_usd_exchange_rate()
+
+    if currency == "USD":
+        if abs(line.exchange_rate - configured_rate) > 0.000001:
+            raise ValueError(
+                "El tipo de cambio del dólar debe usar el valor configurado en eShokFix."
+            )
+    elif abs(line.exchange_rate - 1) > 0.000001:
+        raise ValueError(
+            "La moneda local no puede usar un tipo de cambio distinto de 1."
+        )
 
 
 def _allocate_payments(lines: list[RepairPaymentLine], balance_due: float, base_currency: str) -> tuple[list[RepairPaymentLine], float, float, float]:
