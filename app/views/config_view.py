@@ -17,6 +17,7 @@ from app.services.config_service import (
     get_setting,
     set_setting,
 )
+from app.ui.components.glass_message_box import GlassMessageBox
 
 
 EVIDENCE_STORAGE_SETTING = "evidence_storage_path"
