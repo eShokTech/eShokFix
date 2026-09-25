@@ -458,6 +458,16 @@ class GlassComboBox(QWidget):
             self.currentText()
         )
 
+    def setCurrentText(self, text):
+        """Selecciona el primer elemento cuyo texto coincida."""
+        target = str(text)
+        for index, item in enumerate(self._items):
+            if item == target:
+                self.setCurrentIndex(index)
+                return
+
+        self.setCurrentIndex(-1)
+
     def currentData(self):
         if (
             0 <= self._current_index
