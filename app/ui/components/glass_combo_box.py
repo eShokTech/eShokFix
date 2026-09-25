@@ -778,11 +778,13 @@ class GlassComboBox(QWidget):
             index
         )
 
+        # Al seleccionar una opción desde el popup no debemos forzar
+        # el foco sobre el combo. El control que abrió el combo debe
+        # conservar/recuperar el foco para que teclado y touch sigan
+        # funcionando de forma natural en toda la aplicación.
         self.setExpanded(
             False
         )
-
-        self.setFocus()
 
     def mousePressEvent(
         self,
