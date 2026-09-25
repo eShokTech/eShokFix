@@ -122,6 +122,7 @@ def finalize_repair(
     discount: float = 0.0,
     changed_by: int | None = None,
     print_ticket: bool = True,
+    connection=None,
 ) -> RepairFinalizationResult:
     """Cierra una reparación de forma atómica.
 
@@ -147,7 +148,9 @@ def finalize_repair(
     if not draft.is_fully_paid:
         raise ValueError("La reparación no está completamente pagada.")
 
-    connection = get_connection()
+    owns_connection = connection is None
+    if owns_connection:
+        connection = get_connection()
 
     try:
         order = _ensure_order_is_listo(connection, service_order_id)
@@ -318,6 +321,5 @@ def finalize_repair(
         raise
 
     finally:
-        # La conexión puede pertenecer al caller (por ejemplo, una transacción
-        # superior o una prueba). El servicio no debe cerrarla aquí.
-        pass
+        if owns_connection:
+            connection.close()
