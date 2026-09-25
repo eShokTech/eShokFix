@@ -808,10 +808,25 @@ class RepairPOSDialog(QDialog):
             QTimer.singleShot(0, self._focus_cobro)
 
     def remove_payment_row(self, row):
+        # Siempre debe existir una forma de pago disponible para cobrar.
+        if len(self.payment_rows) <= 1:
+            self.payment_rows[0][3].setValue(0.0)
+            self._sync_cobro_from_active()
+            self.refresh_payment_totals()
+            return
+
         for item in list(self.payment_rows):
             if item[0] is row:
+                removed_index = self.payment_rows.index(item)
                 self.payment_rows.remove(item)
                 item[0].deleteLater()
+
+                self.active_payment_index = min(
+                    removed_index,
+                    len(self.payment_rows) - 1,
+                )
+
+                self._sync_cobro_from_active()
                 self.refresh_payment_totals()
                 return
 
