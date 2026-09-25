@@ -1547,8 +1547,6 @@ class ExpedienteView(QWidget):
         ]
 
     def get_action_button_variant(self, action):
-        if action == "ENTREGAR":
-            return GlassButton.SUCCESS
         if action == "CANCELAR":
             return GlassButton.DANGER
         return GlassButton.SECONDARY
@@ -1559,7 +1557,6 @@ class ExpedienteView(QWidget):
             "SOLICITAR AUTORIZACIÓN": "⏳ Autorización",
             "INICIAR REPARACIÓN": "🔧 Reparación",
             "MARCAR LISTO": "✓ Listo",
-            "ENTREGAR": "✓ Entregar",
             "CANCELAR": "✕ Cancelar",
             STATUS_REGISTRADO: "↩ Registrado",
             STATUS_DIAGNOSTICO: "↩ Diagnóstico",
@@ -1629,7 +1626,6 @@ class ExpedienteView(QWidget):
             "SOLICITAR AUTORIZACIÓN": STATUS_ESPERANDO_AUTORIZACION,
             "INICIAR REPARACIÓN": STATUS_EN_REPARACION,
             "MARCAR LISTO": STATUS_LISTO,
-            "ENTREGAR": STATUS_ENTREGADO,
             "CANCELAR": STATUS_CANCELADO,
             STATUS_REGISTRADO: STATUS_REGISTRADO,
             STATUS_DIAGNOSTICO: STATUS_DIAGNOSTICO,
