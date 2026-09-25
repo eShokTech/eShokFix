@@ -193,6 +193,7 @@ class RepairPOSDialog(QDialog):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(10, 10, 10, 10)
         surface = GlassCard(radius=28, shadow=True, tint="soft")
+        surface.setProperty("dark_border", True)
         outer.addWidget(surface)
         root = QVBoxLayout(surface)
         root.setContentsMargins(30, 26, 30, 24)
