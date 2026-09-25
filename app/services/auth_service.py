@@ -93,6 +93,34 @@ def ensure_default_admin():
         connection.close()
 
 
+def authenticate_admin_password(password: str):
+    """Valida una contraseña contra cualquier administrador activo."""
+    if not password:
+        return None
+
+    connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT id, username, password_hash, role, active
+            FROM users
+            WHERE role = 'ADMIN' AND active = 1
+            ORDER BY id ASC
+            """
+        ).fetchall()
+
+        for row in rows:
+            if verify_password(password, row[2]):
+                return {
+                    "id": row[0],
+                    "username": row[1],
+                    "role": row[3],
+                }
+        return None
+    finally:
+        connection.close()
+
+
 def authenticate(username: str, password: str):
     """Autentica un usuario y devuelve sus datos si son válidos."""
 
