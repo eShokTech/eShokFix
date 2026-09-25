@@ -226,14 +226,10 @@ class GlassCard(QFrame):
         # Fine border.
         # ---------------------------------------------------------
 
-        painter.setPen(
-            QColor(
-                255,
-                255,
-                255,
-                155,
-            )
-        )
+        if self.property("dark_border"):
+            painter.setPen(QColor(112, 91, 132, 105))
+        else:
+            painter.setPen(QColor(255, 255, 255, 155))
 
         painter.drawPath(
             surface_path
