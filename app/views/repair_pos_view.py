@@ -2,7 +2,8 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy,
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QTimer, Qt
+from PySide6.QtGui import QGuiApplication
 
 from app.models.repair_pos import RepairPaymentLine
 from app.services.repair_finalization_service import finalize_repair
@@ -36,7 +37,8 @@ class RepairPOSDialog(QDialog):
             )
 
         self.setWindowTitle("Cobro de reparación")
-        self.setModal(True)
+        self.setWindowModality(Qt.WindowModality.WindowModal)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setWindowFlags(
             Qt.WindowType.Dialog
             | Qt.WindowType.FramelessWindowHint
@@ -45,8 +47,7 @@ class RepairPOSDialog(QDialog):
             Qt.WidgetAttribute.WA_TranslucentBackground,
             True,
         )
-        self.resize(980, 720)
-        self.setMinimumSize(900, 680)
+        self._fit_to_available_screen()
 
         self._apply_style()
         self._build_ui()
@@ -192,88 +193,369 @@ class RepairPOSDialog(QDialog):
     def _build_ui(self):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(10, 10, 10, 10)
+
         surface = GlassCard(radius=28, shadow=True, tint="soft")
         surface.setProperty("dark_border", True)
         outer.addWidget(surface)
+
         root = QVBoxLayout(surface)
-        root.setContentsMargins(30, 26, 30, 24)
-        root.setSpacing(14)
+        root.setContentsMargins(26, 22, 26, 20)
+        root.setSpacing(12)
 
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(2)
-        title = QLabel("Cobro de reparación"); title.setObjectName("Title")
-        subtitle = QLabel("Revisa el resumen, confirma el pago y entrega el equipo."); subtitle.setObjectName("Subtitle")
-        title_box.addWidget(title); title_box.addWidget(subtitle)
-        header.addLayout(title_box); header.addStretch()
-        folio_box = QVBoxLayout(); folio_box.setSpacing(2)
-        fc = QLabel("EXPEDIENTE"); fc.setObjectName("SummaryCaption"); fc.setAlignment(Qt.AlignmentFlag.AlignRight)
-        folio = QLabel(self.order.folio); folio.setObjectName("Folio"); folio.setAlignment(Qt.AlignmentFlag.AlignRight)
-        folio_box.addWidget(fc); folio_box.addWidget(folio); header.addLayout(folio_box)
+
+        title = QLabel("Cobro de reparación")
+        title.setObjectName("Title")
+
+        subtitle = QLabel(
+            "Revisa el servicio, registra el cobro y entrega el equipo."
+        )
+        subtitle.setObjectName("Subtitle")
+
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+
+        header.addLayout(title_box)
+        header.addStretch()
+
+        folio_box = QVBoxLayout()
+        folio_box.setSpacing(2)
+
+        fc = QLabel("EXPEDIENTE")
+        fc.setObjectName("SummaryCaption")
+        fc.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        folio = QLabel(self.order.folio)
+        folio.setObjectName("Folio")
+        folio.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        folio_box.addWidget(fc)
+        folio_box.addWidget(folio)
+        header.addLayout(folio_box)
+
         root.addLayout(header)
 
         context = GlassCard(radius=18, shadow=False, tint="clear")
-        cl = QHBoxLayout(context); cl.setContentsMargins(18, 12, 18, 12); cl.setSpacing(24)
+        cl = QHBoxLayout(context)
+        cl.setContentsMargins(16, 10, 16, 10)
+        cl.setSpacing(20)
+
         def context_item(caption, value, stretch=1):
-            box=QVBoxLayout(); box.setSpacing(2)
-            x=QLabel(caption); x.setObjectName("SummaryCaption")
-            y=QLabel(value); y.setObjectName("ContextValue"); y.setWordWrap(True)
-            box.addWidget(x); box.addWidget(y); cl.addLayout(box, stretch)
-        device=get_device(self.order.device_id) if self.order.device_id else None
-        device_text=" ".join(p for p in ((device.brand if device else ""), (device.model if device else "")) if p).strip() or "Equipo no especificado"
+            box = QVBoxLayout()
+            box.setSpacing(2)
+
+            x = QLabel(caption)
+            x.setObjectName("SummaryCaption")
+
+            y = QLabel(value)
+            y.setObjectName("ContextValue")
+            y.setWordWrap(True)
+
+            box.addWidget(x)
+            box.addWidget(y)
+            cl.addLayout(box, stretch)
+
+        device = get_device(self.order.device_id) if self.order.device_id else None
+        device_text = " ".join(
+            p for p in (
+                device.brand if device else "",
+                device.model if device else "",
+            ) if p
+        ).strip() or "Equipo no especificado"
+
         context_item("CLIENTE", self.order.customer_name or "Cliente sin nombre")
         context_item("EQUIPO", device_text)
-        context_item("SERVICIO", self.order.failure_description or "Reparación", 2)
+        context_item(
+            "SERVICIO",
+            self.order.failure_description or "Reparación",
+            2,
+        )
         root.addWidget(context)
 
-        body=QHBoxLayout(); body.setSpacing(14)
+        body = QHBoxLayout()
+        body.setSpacing(14)
 
-        left=QVBoxLayout(); left.setSpacing(12)
-        financial=GlassCard(radius=20, shadow=True, tint="soft")
-        fl=QVBoxLayout(financial); fl.setContentsMargins(20,18,20,18); fl.setSpacing(9)
-        ft=QLabel("Resumen de reparación"); ft.setObjectName("SectionTitle"); fl.addWidget(ft)
-        self.total_card=self._make_summary_card("TOTAL","SummaryValue")
-        self.advance_card=self._make_summary_card("ANTICIPO","SummaryValue")
-        self.balance_card=self._make_summary_card("SALDO PENDIENTE","SummaryValuePurple")
-        fl.addWidget(self.total_card); fl.addWidget(self.advance_card); fl.addWidget(self.balance_card)
-        dr=QHBoxLayout(); dc=QLabel("Descuento"); dc.setObjectName("SummaryCaption"); dr.addWidget(dc); dr.addStretch()
-        self.discount_input=QDoubleSpinBox(); self.discount_input.setDecimals(2); self.discount_input.setMinimum(0); self.discount_input.setMaximum(999999999)
-        self.discount_input.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons); self.discount_input.setMinimumWidth(120); self.discount_input.setKeyboardTracking(False)
-        self.discount_input.valueChanged.connect(self._discount_changed)
-        dr.addWidget(self.discount_input); fl.addLayout(dr); left.addWidget(financial)
+        # =====================================================
+        # IZQUIERDA: operación y captura
+        # =====================================================
 
-        warranty=GlassCard(radius=20,shadow=True,tint="purple")
-        wl=QVBoxLayout(warranty); wl.setContentsMargins(20,18,20,18); wl.setSpacing(5)
-        wt=QLabel("Garantía de la reparación"); wt.setObjectName("SectionTitle"); wl.addWidget(wt)
-        self.warranty_status=QLabel("Calculando garantía..."); self.warranty_status.setObjectName("WarrantyValue"); wl.addWidget(self.warranty_status)
-        self.warranty_detail=QLabel(""); self.warranty_detail.setObjectName("SectionHint"); self.warranty_detail.setWordWrap(True); wl.addWidget(self.warranty_detail)
-        left.addWidget(warranty); left.addStretch()
-        body.addLayout(left,2)
+        payments = GlassCard(radius=20, shadow=True, tint="soft")
+        pl = QVBoxLayout(payments)
+        pl.setContentsMargins(18, 16, 18, 16)
+        pl.setSpacing(9)
 
-        payments=GlassCard(radius=20,shadow=True,tint="soft")
-        pl=QVBoxLayout(payments); pl.setContentsMargins(20,18,20,18); pl.setSpacing(10)
-        ph=QHBoxLayout(); hb=QVBoxLayout(); hb.setSpacing(2)
-        h=QLabel("Cobro"); h.setObjectName("SectionTitle")
-        hint=QLabel("Puedes dividir el saldo entre uno o varios métodos."); hint.setObjectName("SectionHint")
-        hb.addWidget(h); hb.addWidget(hint); ph.addLayout(hb); ph.addStretch()
-        add=GlassButton("+ Agregar pago",variant=GlassButton.SECONDARY); add.setMinimumWidth(135); add.clicked.connect(self.add_payment_row); ph.addWidget(add); pl.addLayout(ph)
-        ch=QWidget(); chl=QHBoxLayout(ch); chl.setContentsMargins(8,0,8,0); chl.setSpacing(8)
-        for text,stretch in (("MÉTODO",2),("MONEDA",1),("IMPORTE",1),("CAMBIO",1),("REFERENCIA",2),("",0)):
-            lab=QLabel(text); lab.setObjectName("PaymentHeader"); chl.addWidget(lab,stretch)
-        pl.addWidget(ch); self.rows_host=QVBoxLayout(); self.rows_host.setSpacing(7); pl.addLayout(self.rows_host)
-        pt=QHBoxLayout(); pt.setContentsMargins(8,8,8,0); pt.setSpacing(16)
-        self.received_label=self._make_payment_total("RECIBIDO"); self.applied_label=self._make_payment_total("APLICADO"); self.change_label=self._make_payment_total("CAMBIO",accent=True)
-        pt.addWidget(self.received_label,1); pt.addWidget(self.applied_label,1); pt.addWidget(self.change_label,1); pl.addLayout(pt); pl.addStretch()
-        body.addWidget(payments,5); root.addLayout(body,1)
+        ph = QHBoxLayout()
+        hb = QVBoxLayout()
+        hb.setSpacing(2)
 
-        footer=QHBoxLayout()
-        fh=QLabel("Al cobrar, el expediente pasará a ENTREGADO y se aplicará la garantía correspondiente."); fh.setObjectName("FooterHint")
-        footer.addWidget(fh); footer.addStretch()
-        cancel=GlassButton("Cancelar",variant=GlassButton.SECONDARY); cancel.setMinimumWidth(100); cancel.clicked.connect(self.reject)
-        no_ticket=GlassButton("Cobrar sin ticket",variant=GlassButton.SECONDARY); no_ticket.setMinimumWidth(140); no_ticket.clicked.connect(lambda:self.submit(False))
-        charge=GlassButton("Cobrar e imprimir",variant=GlassButton.PRIMARY); charge.setMinimumWidth(150); charge.clicked.connect(lambda:self.submit(True))
-        footer.addWidget(cancel); footer.addWidget(no_ticket); footer.addWidget(charge); root.addLayout(footer)
+        h = QLabel("Cobro")
+        h.setObjectName("SectionTitle")
+
+        hint = QLabel(
+            "Registra el importe recibido. Usa + Agregar pago solo cuando necesites otra línea."
+        )
+        hint.setObjectName("SectionHint")
+        hint.setWordWrap(True)
+
+        hb.addWidget(h)
+        hb.addWidget(hint)
+        ph.addLayout(hb)
+        ph.addStretch()
+
+        add = GlassButton(
+            "+ Agregar pago",
+            variant=GlassButton.SECONDARY,
+        )
+        add.setMinimumWidth(135)
+        add.setAutoDefault(False)
+        add.setDefault(False)
+        add.clicked.connect(self.add_payment_row)
+        ph.addWidget(add)
+
+        pl.addLayout(ph)
+
+        ch = QWidget()
+        chl = QHBoxLayout(ch)
+        chl.setContentsMargins(8, 0, 8, 0)
+        chl.setSpacing(8)
+
+        for text, stretch in (
+            ("MÉTODO", 2),
+            ("MONEDA", 1),
+            ("IMPORTE", 1),
+            ("CAMBIO", 1),
+            ("REFERENCIA", 2),
+            ("", 0),
+        ):
+            lab = QLabel(text)
+            lab.setObjectName("PaymentHeader")
+            chl.addWidget(lab, stretch)
+
+        pl.addWidget(ch)
+
+        self.rows_host = QVBoxLayout()
+        self.rows_host.setSpacing(7)
+        pl.addLayout(self.rows_host)
+
+        payment_totals = QHBoxLayout()
+        payment_totals.setContentsMargins(8, 6, 8, 0)
+        payment_totals.setSpacing(14)
+
+        self.received_label = self._make_payment_total("RECIBIDO")
+        self.applied_label = self._make_payment_total("APLICADO")
+        self.change_label = self._make_payment_total("CAMBIO", accent=True)
+
+        payment_totals.addWidget(self.received_label, 1)
+        payment_totals.addWidget(self.applied_label, 1)
+        payment_totals.addWidget(self.change_label, 1)
+
+        pl.addLayout(payment_totals)
+        pl.addStretch()
+
+        body.addWidget(payments, 3)
+
+        # =====================================================
+        # DERECHA: resumen financiero y garantía
+        # =====================================================
+
+        right = QVBoxLayout()
+        right.setSpacing(12)
+
+        financial = GlassCard(radius=20, shadow=True, tint="soft")
+        fl = QVBoxLayout(financial)
+        fl.setContentsMargins(18, 16, 18, 16)
+        fl.setSpacing(8)
+
+        ft = QLabel("Resumen financiero")
+        ft.setObjectName("SectionTitle")
+        fl.addWidget(ft)
+
+        self.total_card = self._make_summary_card(
+            "TOTAL",
+            "SummaryValue",
+        )
+        self.advance_card = self._make_summary_card(
+            "ANTICIPO",
+            "SummaryValue",
+        )
+        self.balance_card = self._make_summary_card(
+            "SALDO PENDIENTE",
+            "SummaryValuePurple",
+        )
+
+        fl.addWidget(self.total_card)
+        fl.addWidget(self.advance_card)
+        fl.addWidget(self.balance_card)
+
+        discount_row = QHBoxLayout()
+
+        dc = QLabel("Descuento")
+        dc.setObjectName("SummaryCaption")
+
+        self.discount_input = QDoubleSpinBox()
+        self.discount_input.setDecimals(2)
+        self.discount_input.setMinimum(0)
+        self.discount_input.setMaximum(999999999)
+        self.discount_input.setButtonSymbols(
+            QDoubleSpinBox.ButtonSymbols.NoButtons
+        )
+        self.discount_input.setMinimumWidth(120)
+        self.discount_input.setKeyboardTracking(False)
+        self.discount_input.setReadOnly(True)
+        self.discount_input.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.discount_input.setEnabled(False)
+
+        discount_row.addWidget(dc)
+        discount_row.addStretch()
+        discount_row.addWidget(self.discount_input)
+        fl.addLayout(discount_row)
+
+        right.addWidget(financial)
+
+        warranty = GlassCard(radius=20, shadow=True, tint="purple")
+        wl = QVBoxLayout(warranty)
+        wl.setContentsMargins(18, 14, 18, 14)
+        wl.setSpacing(4)
+
+        wt = QLabel("Garantía de la reparación")
+        wt.setObjectName("SectionTitle")
+
+        self.warranty_status = QLabel("Calculando garantía...")
+        self.warranty_status.setObjectName("WarrantyValue")
+
+        self.warranty_detail = QLabel("")
+        self.warranty_detail.setObjectName("SectionHint")
+        self.warranty_detail.setWordWrap(True)
+
+        wl.addWidget(wt)
+        wl.addWidget(self.warranty_status)
+        wl.addWidget(self.warranty_detail)
+
+        right.addWidget(warranty)
+        right.addStretch()
+
+        body.addLayout(right, 2)
+        root.addLayout(body, 1)
+
+        footer = QHBoxLayout()
+
+        fh = QLabel(
+            "Al cobrar, el expediente pasará a ENTREGADO y se aplicará la garantía correspondiente."
+        )
+        fh.setObjectName("FooterHint")
+        fh.setWordWrap(True)
+
+        footer.addWidget(fh, 1)
+
+        cancel = GlassButton(
+            "Cancelar",
+            variant=GlassButton.SECONDARY,
+        )
+        cancel.setMinimumWidth(100)
+        cancel.setAutoDefault(False)
+        cancel.setDefault(False)
+        cancel.clicked.connect(self.reject)
+
+        no_ticket = GlassButton(
+            "Cobrar sin ticket",
+            variant=GlassButton.SECONDARY,
+        )
+        no_ticket.setMinimumWidth(140)
+        no_ticket.setAutoDefault(False)
+        no_ticket.setDefault(False)
+        no_ticket.clicked.connect(
+            lambda: self.submit(False)
+        )
+
+        charge = GlassButton(
+            "Cobrar e imprimir",
+            variant=GlassButton.PRIMARY,
+        )
+        charge.setMinimumWidth(150)
+        charge.setAutoDefault(False)
+        charge.setDefault(False)
+        charge.clicked.connect(
+            lambda: self.submit(True)
+        )
+
+        footer.addWidget(cancel)
+        footer.addWidget(no_ticket)
+        footer.addWidget(charge)
+
+        root.addLayout(footer)
+
         self._refresh_warranty_preview()
+
+    def _fit_to_available_screen(self):
+        screen = self.screen() or QGuiApplication.primaryScreen()
+
+        if screen is None:
+            self.setMinimumSize(820, 620)
+            self.resize(1040, 700)
+            return
+
+        available = screen.availableGeometry()
+
+        minimum_width = min(
+            820,
+            max(720, int(available.width() * 0.72)),
+        )
+        minimum_height = min(
+            620,
+            max(560, int(available.height() * 0.72)),
+        )
+
+        target_width = min(
+            1120,
+            max(minimum_width, int(available.width() * 0.90)),
+        )
+        target_height = min(
+            760,
+            max(minimum_height, int(available.height() * 0.88)),
+        )
+
+        self.setMinimumSize(minimum_width, minimum_height)
+        self.resize(
+            min(target_width, available.width()),
+            min(target_height, available.height()),
+        )
+
+        frame = self.frameGeometry()
+        frame.moveCenter(available.center())
+        self.move(frame.topLeft())
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._fit_to_available_screen()
+        self.raise_()
+        self.activateWindow()
+        QTimer.singleShot(0, self._focus_first_payment_input)
+
+    def _focus_first_payment_input(self):
+        if not self.payment_rows:
+            return
+
+        amount = self.payment_rows[0][3]
+        amount.setFocus(Qt.FocusReason.OtherFocusReason)
+        amount.lineEdit().selectAll()
+
+    def done(self, result):
+        super().done(result)
+
+        parent = self.parentWidget()
+        if parent is not None:
+            parent_window = parent.window()
+            if parent_window is not None:
+                QTimer.singleShot(
+                    0,
+                    lambda: (
+                        parent_window.raise_(),
+                        parent_window.activateWindow(),
+                    ),
+                )
+
     def _make_payment_total(self, caption, accent=False):
         box = QVBoxLayout()
         box.setSpacing(2)
