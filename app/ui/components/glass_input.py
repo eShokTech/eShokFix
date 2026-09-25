@@ -26,7 +26,7 @@ class GlassInput(QLineEdit):
     ):
         super().__init__(parent)
 
-        self.setFixedHeight(42)
+        self.setFixedHeight(44)
 
         self.setTextMargins(
             14,
