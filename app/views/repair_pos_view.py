@@ -10,6 +10,7 @@ from app.services.repair_finalization_service import finalize_repair
 from app.services.repair_pos_service import (
     SUPPORTED_CURRENCIES,
     get_enabled_payment_methods,
+    get_usd_exchange_rate,
     prepare_repair_pos,
 )
 from app.services.service_order_service import get_service_order
@@ -199,6 +200,18 @@ class RepairPOSDialog(QDialog):
                 background: #FFFFFF;
             }
 
+            QLabel#PaymentInfo {
+                color: #6F637B;
+                font-size: 11px;
+                font-weight: 600;
+            }
+
+            QLabel#CobroConversion {
+                color: #6C4AB6;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
             QLabel#ContextValue { color: #5E437F; font-size: 13px; font-weight: 700; }
             QLabel#WarrantyValue { color: #5E437F; font-size: 17px; font-weight: 700; }
             QLabel#FooterHint { color: #887C94; font-size: 11px; }
@@ -339,8 +352,8 @@ class RepairPOSDialog(QDialog):
         for text, stretch in (
             ("FORMA DE PAGO", 2),
             ("MONEDA", 1),
-            ("TIPO DE CAMBIO", 1),
             ("REFERENCIA", 2),
+            ("INFORMACIÓN", 2),
             ("", 0),
         ):
             lab = QLabel(text)
@@ -354,7 +367,7 @@ class RepairPOSDialog(QDialog):
         pl.addLayout(self.rows_host)
         pl.addStretch()
 
-        body.addWidget(payments, 3)
+        body.addWidget(payments, 5)
 
         # =====================================================
         # DERECHA: RESUMEN Y COBRO
@@ -427,6 +440,12 @@ class RepairPOSDialog(QDialog):
         cb.addWidget(cobro_hint)
         cb.addWidget(self.cobro_input)
 
+        self.cobro_conversion = QLabel("")
+        self.cobro_conversion.setObjectName("CobroConversion")
+        self.cobro_conversion.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.cobro_conversion.setWordWrap(True)
+        cb.addWidget(self.cobro_conversion)
+
         fl.addWidget(cobro_box)
 
         self.change_card = self._make_summary_card(
@@ -435,7 +454,7 @@ class RepairPOSDialog(QDialog):
         )
         fl.addWidget(self.change_card)
 
-        right.addWidget(financial, 1)
+        right.addWidget(financial, 3)
 
         warranty = GlassCard(radius=20, shadow=True, tint="purple")
         wl = QVBoxLayout(warranty)
@@ -456,9 +475,9 @@ class RepairPOSDialog(QDialog):
         wl.addWidget(self.warranty_status)
         wl.addWidget(self.warranty_detail)
 
-        right.addWidget(warranty)
+        right.addWidget(warranty, 1)
 
-        body.addLayout(right, 2)
+        body.addLayout(right, 4)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
@@ -602,7 +621,7 @@ class RepairPOSDialog(QDialog):
         )
         self.active_payment_index = index
 
-        amount = self.payment_rows[index][3].value()
+        amount = self.payment_rows[index][4].value()
         text = "" if amount <= 0 else "{:.2f}".format(amount)
 
         self.cobro_input.blockSignals(True)
@@ -635,9 +654,32 @@ class RepairPOSDialog(QDialog):
         )
         self.active_payment_index = index
 
-        amount = self.payment_rows[index][3]
+        amount = self.payment_rows[index][4]
         amount.setValue(self._parse_cobro())
+        self._update_cobro_conversion()
         self.refresh_payment_totals()
+
+    def _update_cobro_conversion(self):
+        if not self.payment_rows:
+            self.cobro_conversion.setText("")
+            return
+
+        index = min(max(getattr(self, "active_payment_index", 0), 0), len(self.payment_rows) - 1)
+        item = self.payment_rows[index]
+        currency = item[2].currentText()
+        amount_mxn = item[4].value()
+
+        if currency == "USD":
+            rate = get_usd_exchange_rate()
+            amount_usd = amount_mxn / rate if rate else 0.0
+            self.cobro_conversion.setText(
+                "COBRO EN MONEDA PRINCIPAL: $" + "{:,.2f}".format(amount_mxn) +
+                " MXN  ·  EQUIVALENTE: $" + "{:,.2f}".format(amount_usd) + " USD"
+            )
+        else:
+            self.cobro_conversion.setText(
+                "COBRO EN MONEDA PRINCIPAL: $" + "{:,.2f}".format(amount_mxn) + " MXN"
+            )
 
     def _confirm_cobro_entry(self):
         self._cobro_text_changed(self.cobro_input.text())
@@ -705,113 +747,99 @@ class RepairPOSDialog(QDialog):
             method.setCurrentIndex(0)
 
         currency = GlassComboBox()
-        currency.addItems(sorted(SUPPORTED_CURRENCIES))
-        for index in range(currency.count()):
-            if currency.itemText(index) == self.order.currency_code:
-                currency.setCurrentIndex(index)
-                break
+        currency.addItems(["MXN", "USD"])
+        currency.setCurrentText("MXN")
+        currency.setMinimumWidth(88)
+        currency.hide()
 
-        # El importe real se captura en RESUMEN Y COBRO.
-        # Este control permanece oculto para conservar el modelo financiero
-        # actual y permitir varias formas de pago.
         amount = QDoubleSpinBox()
-        amount.setReadOnly(False)
         amount.setDecimals(2)
         amount.setMaximum(999999999)
         amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         amount.setValue(0.0)
         amount.hide()
 
-        rate = QDoubleSpinBox()
-        rate.setReadOnly(False)
-        rate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        rate.setAttribute(
-            Qt.WidgetAttribute.WA_InputMethodEnabled,
-            True,
-        )
-        rate.setKeyboardTracking(False)
-        rate.setDecimals(4)
-        rate.setMaximum(999999)
-        rate.setMinimum(0.0001)
-        rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        rate.setValue(1.0)
-        rate.setToolTip("Tipo de cambio aplicado a esta forma de pago")
-        rate.lineEdit().setPlaceholderText("1.0000")
-
         reference = QLineEdit()
         reference.setReadOnly(False)
         reference.setEnabled(True)
         reference.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        reference.setAttribute(
-            Qt.WidgetAttribute.WA_InputMethodEnabled,
-            True,
-        )
-        reference.setPlaceholderText("Referencia opcional")
+        reference.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
+        reference.setPlaceholderText("Referencia")
+        reference.hide()
 
-        remove = GlassButton(
-            "Eliminar",
-            variant=GlassButton.GHOST,
-        )
+        info = QLabel("")
+        info.setObjectName("PaymentInfo")
+        info.setWordWrap(True)
+
+        remove = GlassButton("Eliminar", variant=GlassButton.GHOST)
         remove.setObjectName("RemovePayment")
         remove.setMinimumHeight(38)
-        remove.setSizePolicy(
-            QSizePolicy.Policy.Minimum,
-            QSizePolicy.Policy.Fixed,
-        )
+        remove.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
 
-        for widget, stretch in (
-            (method, 2),
-            (currency, 1),
-            (rate, 1),
-            (reference, 2),
-            (remove, 0),
-        ):
-            layout.addWidget(widget, stretch)
+        layout.addWidget(method, 2)
+        layout.addWidget(currency, 1)
+        layout.addWidget(reference, 2)
+        layout.addWidget(info, 2)
+        layout.addWidget(remove, 0)
 
         self.rows_host.addWidget(row)
 
-        item = (
-            row,
-            method,
-            currency,
-            amount,
-            rate,
-            reference,
-        )
-
+        item = (row, method, currency, reference, amount, info)
         self.payment_rows.append(item)
         self.active_payment_index = len(self.payment_rows) - 1
 
-        method.currentTextChanged.connect(
-            lambda _text: self.refresh_payment_totals()
-        )
-        currency.currentTextChanged.connect(
-            lambda _text: self.refresh_payment_totals()
-        )
-        amount.valueChanged.connect(
-            lambda _value: self.refresh_payment_totals()
-        )
-        rate.valueChanged.connect(
-            lambda _value: self.refresh_payment_totals()
-        )
-        reference.textChanged.connect(
-            lambda _text: self.refresh_payment_totals()
-        )
+        method.currentTextChanged.connect(lambda _text: self._payment_method_changed(item))
+        currency.currentTextChanged.connect(lambda _text: self._payment_currency_changed(item))
+        reference.textChanged.connect(lambda _text: self.refresh_payment_totals())
+        remove.clicked.connect(lambda: self.remove_payment_row(row))
 
-        remove.clicked.connect(
-            lambda: self.remove_payment_row(row)
-        )
-
+        self._payment_method_changed(item)
         self.refresh_payment_totals()
 
         if self.isVisible():
             self._sync_cobro_from_active()
             QTimer.singleShot(0, self._focus_cobro)
 
+    def _payment_method_changed(self, item):
+        row, method, currency, reference, amount, info = item
+        selected = method.currentText().strip().upper()
+        is_transfer = selected == "TRANSFERENCIA"
+        is_card = selected == "TARJETA"
+        is_cash = selected == "EFECTIVO"
+
+        reference_visible = is_transfer or is_card
+        reference.setVisible(reference_visible)
+        if reference_visible:
+            reference.setPlaceholderText("Referencia de transferencia" if is_transfer else "Referencia de tarjeta")
+        else:
+            reference.clear()
+
+        currency.setVisible(is_cash)
+        if not is_cash:
+            currency.setCurrentText("MXN")
+
+        if is_cash:
+            info.setText("1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
+        elif is_transfer:
+            info.setText("MXN · Requiere referencia")
+        elif is_card:
+            info.setText("MXN · Requiere referencia")
+        else:
+            info.setText("MXN")
+
+        self._sync_cobro_from_active()
+        self._update_cobro_conversion()
+        self.refresh_payment_totals()
+
+    def _payment_currency_changed(self, item):
+        self._sync_cobro_from_active()
+        self._update_cobro_conversion()
+        self.refresh_payment_totals()
+
     def remove_payment_row(self, row):
         # Siempre debe existir una forma de pago disponible para cobrar.
         if len(self.payment_rows) <= 1:
-            self.payment_rows[0][3].setValue(0.0)
+            self.payment_rows[0][4].setValue(0.0)
             self._sync_cobro_from_active()
             self.refresh_payment_totals()
             return
@@ -939,21 +967,17 @@ class RepairPOSDialog(QDialog):
     def collect_lines(self):
         lines = []
 
-        for (
-            row,
-            method,
-            currency,
-            amount,
-            rate,
-            reference,
-        ) in self.payment_rows:
+        for (row, method, currency, reference, amount, info) in self.payment_rows:
             if amount.value() > 0:
+                selected_currency = currency.currentText()
+                rate = get_usd_exchange_rate() if selected_currency == "USD" else 1.0
+                received = amount.value() / rate if selected_currency == "USD" else amount.value()
                 lines.append(
                     RepairPaymentLine(
                         payment_method=method.currentText(),
-                        received_amount=amount.value(),
-                        currency_code=currency.currentText(),
-                        exchange_rate=rate.value(),
+                        received_amount=received,
+                        currency_code=selected_currency,
+                        exchange_rate=rate,
                         reference=reference.text().strip(),
                     )
                 )
