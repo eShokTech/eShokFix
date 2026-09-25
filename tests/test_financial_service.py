@@ -63,7 +63,7 @@ def test_create_operation_generates_unique_number(connection):
 
     assert first.id is not None
     assert second.id is not None
-    assert first.operation_number.startswith("REPAR-")
+    assert first.operation_number.startswith("REPARA-")
     assert first.operation_number != second.operation_number
 
 
