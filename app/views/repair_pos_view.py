@@ -110,14 +110,14 @@ class RepairPOSDialog(QDialog):
 
             QLabel#SummaryValue {
                 color: #2A2233;
-                font-size: 28px;
-                font-weight: 700;
+                font-size: 25px;
+                font-weight: 800;
             }
 
             QLabel#SummaryValuePurple {
                 color: #6C4AB6;
-                font-size: 32px;
-                font-weight: 700;
+                font-size: 30px;
+                font-weight: 800;
             }
 
             QLabel#PaymentHeader {
@@ -171,22 +171,32 @@ class RepairPOSDialog(QDialog):
                 border-radius: 8px;
             }
 
-            QLabel#PaymentTotalCaption {
-                color: #81758C;
-                font-size: 10px;
-                font-weight: 700;
-            }
-
-            QLabel#PaymentTotalValue {
-                color: #2A2233;
-                font-size: 15px;
-                font-weight: 700;
-            }
-
-            QLabel#PaymentTotalValuePurple {
+            QLabel#DiscountNotice {
                 color: #6C4AB6;
-                font-size: 15px;
+                background: rgba(238, 229, 249, 210);
+                border: 1px solid rgba(208, 190, 233, 220);
+                border-radius: 10px;
+                padding: 7px 10px;
+                font-size: 11px;
                 font-weight: 700;
+            }
+
+            QLineEdit#CobroInput {
+                background: rgba(255, 255, 255, 238);
+                color: #2A2233;
+                border: 2px solid #B99BDD;
+                border-radius: 14px;
+                padding: 6px 14px;
+                min-height: 64px;
+                font-size: 34px;
+                font-weight: 800;
+                selection-background-color: #E7D8F6;
+                selection-color: #2A2233;
+            }
+
+            QLineEdit#CobroInput:focus {
+                border: 2px solid #7F55B7;
+                background: #FFFFFF;
             }
 
             QLabel#ContextValue { color: #5E437F; font-size: 13px; font-weight: 700; }
@@ -197,15 +207,15 @@ class RepairPOSDialog(QDialog):
 
     def _build_ui(self):
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(10, 10, 10, 10)
+        outer.setContentsMargins(8, 8, 8, 8)
 
         surface = GlassCard(radius=28, shadow=True, tint="soft")
         surface.setProperty("dark_border", True)
         outer.addWidget(surface)
 
         root = QVBoxLayout(surface)
-        root.setContentsMargins(26, 22, 26, 20)
-        root.setSpacing(12)
+        root.setContentsMargins(22, 18, 22, 16)
+        root.setSpacing(10)
 
         header = QHBoxLayout()
         title_box = QVBoxLayout()
@@ -215,13 +225,13 @@ class RepairPOSDialog(QDialog):
         title.setObjectName("Title")
 
         subtitle = QLabel(
-            "Revisa el servicio, registra el cobro y entrega el equipo."
+            "Revisa el servicio, selecciona la forma de pago y registra el cobro."
         )
         subtitle.setObjectName("Subtitle")
+        subtitle.setWordWrap(True)
 
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
-
         header.addLayout(title_box)
         header.addStretch()
 
@@ -239,17 +249,16 @@ class RepairPOSDialog(QDialog):
         folio_box.addWidget(fc)
         folio_box.addWidget(folio)
         header.addLayout(folio_box)
-
         root.addLayout(header)
 
         context = GlassCard(radius=18, shadow=False, tint="clear")
         cl = QHBoxLayout(context)
-        cl.setContentsMargins(16, 10, 16, 10)
-        cl.setSpacing(20)
+        cl.setContentsMargins(14, 8, 14, 8)
+        cl.setSpacing(18)
 
         def context_item(caption, value, stretch=1):
             box = QVBoxLayout()
-            box.setSpacing(2)
+            box.setSpacing(1)
 
             x = QLabel(caption)
             x.setObjectName("SummaryCaption")
@@ -280,26 +289,27 @@ class RepairPOSDialog(QDialog):
         root.addWidget(context)
 
         body = QHBoxLayout()
-        body.setSpacing(14)
+        body.setSpacing(12)
+        self.body_layout = body
 
         # =====================================================
-        # IZQUIERDA: operación y captura
+        # IZQUIERDA: FORMA DE PAGO
         # =====================================================
 
         payments = GlassCard(radius=20, shadow=True, tint="soft")
         pl = QVBoxLayout(payments)
-        pl.setContentsMargins(18, 16, 18, 16)
-        pl.setSpacing(9)
+        pl.setContentsMargins(16, 14, 16, 14)
+        pl.setSpacing(8)
 
         ph = QHBoxLayout()
         hb = QVBoxLayout()
         hb.setSpacing(2)
 
-        h = QLabel("Cobro")
+        h = QLabel("Forma de pago")
         h.setObjectName("SectionTitle")
 
         hint = QLabel(
-            "Registra el importe recibido. Usa + Agregar pago solo cuando necesites otra línea."
+            "Selecciona cómo se realizará el cobro. Agrega otra forma solo cuando sea necesario."
         )
         hint.setObjectName("SectionHint")
         hint.setWordWrap(True)
@@ -313,7 +323,7 @@ class RepairPOSDialog(QDialog):
             "+ Agregar pago",
             variant=GlassButton.SECONDARY,
         )
-        add.setMinimumWidth(135)
+        add.setMinimumWidth(145)
         add.setAutoDefault(False)
         add.setDefault(False)
         add.clicked.connect(self.add_payment_row)
@@ -327,10 +337,9 @@ class RepairPOSDialog(QDialog):
         chl.setSpacing(8)
 
         for text, stretch in (
-            ("MÉTODO", 2),
+            ("FORMA DE PAGO", 2),
             ("MONEDA", 1),
-            ("IMPORTE", 1),
-            ("CAMBIO", 1),
+            ("TIPO DE CAMBIO", 1),
             ("REFERENCIA", 2),
             ("", 0),
         ):
@@ -343,51 +352,31 @@ class RepairPOSDialog(QDialog):
         self.rows_host = QVBoxLayout()
         self.rows_host.setSpacing(7)
         pl.addLayout(self.rows_host)
-
-        payment_totals = QHBoxLayout()
-        payment_totals.setContentsMargins(8, 6, 8, 0)
-        payment_totals.setSpacing(14)
-
-        self.received_label = self._make_payment_total("RECIBIDO")
-        self.applied_label = self._make_payment_total("APLICADO")
-        self.change_label = self._make_payment_total("CAMBIO", accent=True)
-
-        payment_totals.addWidget(self.received_label, 1)
-        payment_totals.addWidget(self.applied_label, 1)
-        payment_totals.addWidget(self.change_label, 1)
-
-        pl.addLayout(payment_totals)
         pl.addStretch()
 
-        body.addWidget(payments, 2)
+        body.addWidget(payments, 3)
 
         # =====================================================
-        # DERECHA: resumen financiero y garantía
+        # DERECHA: RESUMEN Y COBRO
         # =====================================================
 
         right = QVBoxLayout()
-        right.setSpacing(12)
+        right.setSpacing(10)
 
         financial = GlassCard(radius=20, shadow=True, tint="soft")
         fl = QVBoxLayout(financial)
-        fl.setContentsMargins(18, 16, 18, 16)
-        fl.setSpacing(8)
+        fl.setContentsMargins(16, 14, 16, 14)
+        fl.setSpacing(7)
 
-        ft = QLabel("RESUMEN")
+        ft = QLabel("Resumen y cobro")
         ft.setObjectName("SectionTitle")
         ft.setStyleSheet(
-            "font-size: 17px; font-weight: 800; color: #5E437F;"
+            "font-size: 18px; font-weight: 800; color: #5E437F;"
         )
         fl.addWidget(ft)
 
-        self.total_card = self._make_summary_card(
-            "TOTAL",
-            "SummaryValue",
-        )
-        self.advance_card = self._make_summary_card(
-            "ANTICIPO",
-            "SummaryValue",
-        )
+        self.total_card = self._make_summary_card("TOTAL", "SummaryValue")
+        self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValue")
         self.balance_card = self._make_summary_card(
             "SALDO PENDIENTE",
             "SummaryValuePurple",
@@ -397,35 +386,61 @@ class RepairPOSDialog(QDialog):
         fl.addWidget(self.advance_card)
         fl.addWidget(self.balance_card)
 
-        discount_row = QHBoxLayout()
+        self.discount_notice = QLabel("")
+        self.discount_notice.setObjectName("DiscountNotice")
+        self.discount_notice.setWordWrap(True)
+        fl.addWidget(self.discount_notice)
 
-        dc = QLabel("Descuento")
-        dc.setObjectName("SummaryCaption")
+        cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
+        cb = QVBoxLayout(cobro_box)
+        cb.setContentsMargins(16, 12, 16, 12)
+        cb.setSpacing(4)
 
-        self.discount_input = QDoubleSpinBox()
-        self.discount_input.setDecimals(2)
-        self.discount_input.setMinimum(0)
-        self.discount_input.setMaximum(999999999)
-        self.discount_input.setButtonSymbols(
-            QDoubleSpinBox.ButtonSymbols.NoButtons
+        cobro_caption = QLabel("COBRO")
+        cobro_caption.setObjectName("SummaryCaption")
+
+        cobro_hint = QLabel(
+            "Escribe el importe. El teclado numérico también funciona directamente aquí."
         )
-        self.discount_input.setMinimumWidth(120)
-        self.discount_input.setKeyboardTracking(False)
-        self.discount_input.setReadOnly(True)
-        self.discount_input.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.discount_input.setEnabled(False)
+        cobro_hint.setObjectName("SectionHint")
+        cobro_hint.setWordWrap(True)
 
-        discount_row.addWidget(dc)
-        discount_row.addStretch()
-        discount_row.addWidget(self.discount_input)
-        fl.addLayout(discount_row)
+        self.cobro_input = QLineEdit()
+        self.cobro_input.setObjectName("CobroInput")
+        self.cobro_input.setAlignment(
+            Qt.AlignmentFlag.AlignRight
+        )
+        self.cobro_input.setPlaceholderText("0.00")
+        self.cobro_input.setClearButtonEnabled(False)
+        self.cobro_input.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.cobro_input.setAttribute(
+            Qt.WidgetAttribute.WA_InputMethodEnabled,
+            True,
+        )
 
-        right.addWidget(financial)
+        from PySide6.QtGui import QDoubleValidator
+        self.cobro_input.setValidator(
+            QDoubleValidator(0.0, 999999999.0, 2, self)
+        )
+
+        cb.addWidget(cobro_caption)
+        cb.addWidget(cobro_hint)
+        cb.addWidget(self.cobro_input)
+
+        fl.addWidget(cobro_box)
+
+        self.change_card = self._make_summary_card(
+            "CAMBIO",
+            "SummaryValuePurple",
+        )
+        fl.addWidget(self.change_card)
+
+        right.addWidget(financial, 1)
 
         warranty = GlassCard(radius=20, shadow=True, tint="purple")
         wl = QVBoxLayout(warranty)
-        wl.setContentsMargins(18, 14, 18, 14)
-        wl.setSpacing(4)
+        wl.setContentsMargins(16, 12, 16, 12)
+        wl.setSpacing(3)
 
         wt = QLabel("Garantía de la reparación")
         wt.setObjectName("SectionTitle")
@@ -442,26 +457,25 @@ class RepairPOSDialog(QDialog):
         wl.addWidget(self.warranty_detail)
 
         right.addWidget(warranty)
-        right.addStretch()
 
-        body.addLayout(right, 1)
+        body.addLayout(right, 2)
         root.addLayout(body, 1)
 
         footer = QHBoxLayout()
+        footer.setSpacing(8)
 
         fh = QLabel(
             "Al cobrar, el expediente pasará a ENTREGADO y se aplicará la garantía correspondiente."
         )
         fh.setObjectName("FooterHint")
         fh.setWordWrap(True)
-
         footer.addWidget(fh, 1)
 
         cancel = GlassButton(
             "Cancelar",
             variant=GlassButton.SECONDARY,
         )
-        cancel.setMinimumWidth(100)
+        cancel.setMinimumWidth(105)
         cancel.setAutoDefault(False)
         cancel.setDefault(False)
         cancel.clicked.connect(self.reject)
@@ -470,7 +484,7 @@ class RepairPOSDialog(QDialog):
             "Cobrar sin ticket",
             variant=GlassButton.SECONDARY,
         )
-        no_ticket.setMinimumWidth(140)
+        no_ticket.setMinimumWidth(145)
         no_ticket.setAutoDefault(False)
         no_ticket.setDefault(False)
         no_ticket.clicked.connect(
@@ -481,18 +495,32 @@ class RepairPOSDialog(QDialog):
             "Cobrar e imprimir",
             variant=GlassButton.PRIMARY,
         )
-        charge.setMinimumWidth(150)
+        charge.setMinimumWidth(155)
         charge.setAutoDefault(False)
         charge.setDefault(False)
         charge.clicked.connect(
             lambda: self.submit(True)
         )
 
+        self.cancel_button = cancel
+        self.no_ticket_button = no_ticket
+        self.charge_button = charge
+
         footer.addWidget(cancel)
         footer.addWidget(no_ticket)
         footer.addWidget(charge)
-
         root.addLayout(footer)
+
+        self.cobro_input.textChanged.connect(
+            self._cobro_text_changed
+        )
+        self.cobro_input.returnPressed.connect(
+            self._confirm_cobro_entry
+        )
+
+        app = QGuiApplication.instance()
+        if app is not None:
+            app.focusChanged.connect(self._on_focus_changed)
 
         self._refresh_warranty_preview()
 
@@ -500,34 +528,35 @@ class RepairPOSDialog(QDialog):
         screen = self.screen() or QGuiApplication.primaryScreen()
 
         if screen is None:
-            self.setMinimumSize(820, 620)
+            self.setMinimumSize(760, 560)
             self.resize(1040, 700)
             return
 
         available = screen.availableGeometry()
 
-        minimum_width = min(
-            1080,
-            max(900, int(available.width() * 0.76)),
+        margin = 18
+        minimum_width = max(
+            760,
+            min(1120, available.width() - 2 * margin),
         )
-        minimum_height = min(
-            650,
-            max(600, int(available.height() * 0.76)),
+        minimum_height = max(
+            560,
+            min(700, available.height() - 2 * margin),
         )
 
         target_width = min(
-            1280,
-            max(minimum_width, int(available.width() * 0.94)),
+            1400,
+            max(minimum_width, available.width() - 2 * margin),
         )
         target_height = min(
-            820,
-            max(minimum_height, int(available.height() * 0.92)),
+            840,
+            max(minimum_height, available.height() - 2 * margin),
         )
 
         self.setMinimumSize(minimum_width, minimum_height)
         self.resize(
-            min(target_width, available.width()),
-            min(target_height, available.height()),
+            min(target_width, available.width() - 2),
+            min(target_height, available.height() - 2),
         )
 
         frame = self.frameGeometry()
@@ -539,59 +568,111 @@ class RepairPOSDialog(QDialog):
         self._fit_to_available_screen()
         self.raise_()
         self.activateWindow()
-        QTimer.singleShot(0, self._focus_first_payment_input)
+        QTimer.singleShot(0, self._focus_cobro)
 
-    def _focus_first_payment_input(self):
+    def _focus_cobro(self):
         if not self.payment_rows:
             return
 
-        amount = self.payment_rows[0][3]
-        amount.setFocus(Qt.FocusReason.OtherFocusReason)
-        amount.lineEdit().selectAll()
+        self._sync_cobro_from_active()
+        self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
+        self.cobro_input.selectAll()
+
+    def _on_focus_changed(self, _old, new):
+        if new is None:
+            return
+
+        for index, item in enumerate(self.payment_rows):
+            row = item[0]
+            widget = new
+            while widget is not None:
+                if widget is row:
+                    self.active_payment_index = index
+                    self._sync_cobro_from_active()
+                    return
+                widget = widget.parentWidget()
+
+    def _sync_cobro_from_active(self):
+        if not self.payment_rows:
+            return
+
+        index = min(
+            max(getattr(self, "active_payment_index", 0), 0),
+            len(self.payment_rows) - 1,
+        )
+        self.active_payment_index = index
+
+        amount = self.payment_rows[index][3].value()
+        text = "" if amount <= 0 else "{:.2f}".format(amount)
+
+        self.cobro_input.blockSignals(True)
+        self.cobro_input.setText(text)
+        self.cobro_input.blockSignals(False)
+
+    def _parse_cobro(self):
+        text = self.cobro_input.text().strip()
+
+        if not text:
+            return 0.0
+
+        if "," in text and "." not in text:
+            text = text.replace(",", ".")
+        else:
+            text = text.replace(",", "")
+
+        try:
+            return max(0.0, float(text))
+        except ValueError:
+            return 0.0
+
+    def _cobro_text_changed(self, _text):
+        if not self.payment_rows:
+            return
+
+        index = min(
+            max(getattr(self, "active_payment_index", 0), 0),
+            len(self.payment_rows) - 1,
+        )
+        self.active_payment_index = index
+
+        amount = self.payment_rows[index][3]
+        amount.setValue(self._parse_cobro())
+        self.refresh_payment_totals()
+
+    def _confirm_cobro_entry(self):
+        self._cobro_text_changed(self.cobro_input.text())
+
+        if self.charge_button.isEnabled():
+            self.charge_button.setFocus(Qt.FocusReason.TabFocusReason)
 
     def done(self, result):
+        app = QGuiApplication.instance()
+        if app is not None:
+            try:
+                app.focusChanged.disconnect(self._on_focus_changed)
+            except (RuntimeError, TypeError):
+                pass
+
         super().done(result)
 
         parent = self.parentWidget()
         if parent is not None:
             parent_window = parent.window()
             if parent_window is not None:
-                QTimer.singleShot(
-                    0,
-                    lambda: (
-                        parent_window.raise_(),
-                        parent_window.activateWindow(),
-                    ),
-                )
+                def restore_parent():
+                    parent_window.setEnabled(True)
+                    parent_window.raise_()
+                    parent_window.activateWindow()
+                    parent_window.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
 
-    def _make_payment_total(self, caption, accent=False):
-        box = QVBoxLayout()
-        box.setSpacing(2)
-
-        caption_label = QLabel(caption)
-        caption_label.setObjectName("PaymentTotalCaption")
-
-        value_label = QLabel("$ 0.00 MXN")
-        value_label.setObjectName(
-            "PaymentTotalValuePurple"
-            if accent
-            else "PaymentTotalValue"
-        )
-
-        box.addWidget(caption_label)
-        box.addWidget(value_label)
-
-        container = QWidget()
-        container.setLayout(box)
-        container.value_label = value_label
-        return container
+                QTimer.singleShot(0, restore_parent)
 
     def _make_summary_card(self, caption, value_object_name):
         card = GlassCard(radius=18, shadow=True, tint="clear")
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 14, 18, 14)
-        layout.setSpacing(4)
+        layout.setContentsMargins(14, 9, 14, 9)
+        layout.setSpacing(2)
 
         caption_label = QLabel(caption)
         caption_label.setObjectName("SummaryCaption")
@@ -614,8 +695,8 @@ class RepairPOSDialog(QDialog):
         row.setObjectName("PaymentRow")
 
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(10, 6, 8, 6)
-        layout.setSpacing(10)
+        layout.setContentsMargins(9, 6, 8, 6)
+        layout.setSpacing(8)
 
         method = GlassComboBox()
         enabled_methods = get_enabled_payment_methods()
@@ -630,29 +711,31 @@ class RepairPOSDialog(QDialog):
                 currency.setCurrentIndex(index)
                 break
 
+        # El importe real se captura en RESUMEN Y COBRO.
+        # Este control permanece oculto para conservar el modelo financiero
+        # actual y permitir varias formas de pago.
         amount = QDoubleSpinBox()
         amount.setReadOnly(False)
-        amount.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        amount.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
-        amount.setKeyboardTracking(False)
         amount.setDecimals(2)
         amount.setMaximum(999999999)
         amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        initial_amount = self.balance_due if not self.payment_rows else 0.0
-        amount.setValue(max(initial_amount, 0))
+        amount.setValue(0.0)
+        amount.hide()
 
         rate = QDoubleSpinBox()
         rate.setReadOnly(False)
         rate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        rate.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
+        rate.setAttribute(
+            Qt.WidgetAttribute.WA_InputMethodEnabled,
+            True,
+        )
         rate.setKeyboardTracking(False)
         rate.setDecimals(4)
         rate.setMaximum(999999)
         rate.setMinimum(0.0001)
         rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         rate.setValue(1.0)
-        rate.setToolTip("Tipo de cambio aplicado a esta línea")
-        amount.lineEdit().setPlaceholderText("0.00")
+        rate.setToolTip("Tipo de cambio aplicado a esta forma de pago")
         rate.lineEdit().setPlaceholderText("1.0000")
 
         reference = QLineEdit()
@@ -670,7 +753,7 @@ class RepairPOSDialog(QDialog):
             variant=GlassButton.GHOST,
         )
         remove.setObjectName("RemovePayment")
-        remove.setMinimumHeight(34)
+        remove.setMinimumHeight(38)
         remove.setSizePolicy(
             QSizePolicy.Policy.Minimum,
             QSizePolicy.Policy.Fixed,
@@ -679,7 +762,6 @@ class RepairPOSDialog(QDialog):
         for widget, stretch in (
             (method, 2),
             (currency, 1),
-            (amount, 1),
             (rate, 1),
             (reference, 2),
             (remove, 0),
@@ -698,6 +780,7 @@ class RepairPOSDialog(QDialog):
         )
 
         self.payment_rows.append(item)
+        self.active_payment_index = len(self.payment_rows) - 1
 
         method.currentTextChanged.connect(
             lambda _text: self.refresh_payment_totals()
@@ -721,6 +804,10 @@ class RepairPOSDialog(QDialog):
 
         self.refresh_payment_totals()
 
+        if self.isVisible():
+            self._sync_cobro_from_active()
+            QTimer.singleShot(0, self._focus_cobro)
+
     def remove_payment_row(self, row):
         for item in list(self.payment_rows):
             if item[0] is row:
@@ -740,16 +827,11 @@ class RepairPOSDialog(QDialog):
         )
 
         self.balance_due = draft.balance_due
-        self.discount_input.blockSignals(True)
-        self.discount_input.setValue(draft.discount)
-        self.discount_input.blockSignals(False)
+        self.discount_value = draft.discount
         code = self.order.currency_code
 
         self.total_card.value_label.setText(
-            "$ {:,.2f} {}".format(
-                draft.total,
-                code,
-            )
+            "$ {:,.2f} {}".format(draft.total, code)
         )
 
         self.advance_card.value_label.setText(
@@ -766,6 +848,18 @@ class RepairPOSDialog(QDialog):
             )
         )
 
+        if self.discount_value > 0:
+            self.discount_notice.setText(
+                "DESCUENTO APLICADO  ·  $ {:,.2f} {}".format(
+                    self.discount_value,
+                    code,
+                )
+            )
+        else:
+            self.discount_notice.setText(
+                "SIN DESCUENTO"
+            )
+
     def _refresh_warranty_preview(self):
         try:
             rule, days, applies = resolve_warranty_for_service(
@@ -775,50 +869,56 @@ class RepairPOSDialog(QDialog):
             if applies and days > 0:
                 from datetime import date, timedelta
                 deadline = date.today() + timedelta(days=days)
-                self.warranty_status.setText("GARANTÍA: {} días".format(days))
-                source = "Regla: {}".format(rule.name) if rule else "Garantía configurada para el servicio"
-                self.warranty_detail.setText("{} · Vigente hasta {}".format(source, deadline.strftime("%d/%m/%Y")))
+                self.warranty_status.setText(
+                    "GARANTÍA: {} días".format(days)
+                )
+                source = (
+                    "Regla: {}".format(rule.name)
+                    if rule
+                    else "Garantía configurada para el servicio"
+                )
+                self.warranty_detail.setText(
+                    "{} · Vigente hasta {}".format(
+                        source,
+                        deadline.strftime("%d/%m/%Y"),
+                    )
+                )
             else:
-                self.warranty_status.setText("GARANTÍA: NO APLICA")
-                self.warranty_detail.setText("Este servicio no generará una garantía al entregarse.")
+                self.warranty_status.setText(
+                    "GARANTÍA: NO APLICA"
+                )
+                self.warranty_detail.setText(
+                    "Este servicio no generará una garantía al entregarse."
+                )
         except Exception:
-            self.warranty_status.setText("GARANTÍA: POR CONFIRMAR")
-            self.warranty_detail.setText("La garantía definitiva se resolverá al cerrar el expediente.")
-
-    def _discount_changed(self, _value):
-        self.refresh_summary()
-        self.refresh_payment_totals()
+            self.warranty_status.setText(
+                "GARANTÍA: POR CONFIRMAR"
+            )
+            self.warranty_detail.setText(
+                "La garantía definitiva se resolverá al cerrar el expediente."
+            )
 
     def refresh_payment_totals(self):
         try:
             draft = prepare_repair_pos(
                 self.order_id,
                 self.collect_lines(),
-                discount=self.discount_input.value(),
+                discount=self.discount_value,
             )
-            received = draft.total_received_base
-            applied = draft.total_applied
-            change = draft.total_change_base
             code = draft.currency_code
 
-            self.received_label.value_label.setText(
-                "$ {:,.2f} {}".format(received, code)
+            self.change_card.value_label.setText(
+                "$ {:,.2f} {}".format(
+                    draft.total_change_base,
+                    code,
+                )
             )
-            self.applied_label.value_label.setText(
-                "$ {:,.2f} {}".format(applied, code)
-            )
-            self.change_label.value_label.setText(
-                "$ {:,.2f} {}".format(change, code)
-            )
+
         except Exception:
-            self.received_label.value_label.setText(
-                "$ 0.00 {}".format(self.order.currency_code)
-            )
-            self.applied_label.value_label.setText(
-                "$ 0.00 {}".format(self.order.currency_code)
-            )
-            self.change_label.value_label.setText(
-                "$ 0.00 {}".format(self.order.currency_code)
+            self.change_card.value_label.setText(
+                "$ 0.00 {}".format(
+                    self.order.currency_code
+                )
             )
 
     def collect_lines(self):
@@ -852,7 +952,7 @@ class RepairPOSDialog(QDialog):
             draft = prepare_repair_pos(
                 self.order_id,
                 lines,
-                discount=self.discount_input.value(),
+                discount=self.discount_value,
                 print_ticket=print_ticket,
             )
 
@@ -864,7 +964,7 @@ class RepairPOSDialog(QDialog):
             result = finalize_repair(
                 self.order_id,
                 payment_lines=lines,
-                discount=self.discount_input.value(),
+                discount=self.discount_value,
                 print_ticket=print_ticket,
             )
 
