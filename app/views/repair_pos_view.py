@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
 )
 from app.models.repair_pos import RepairPaymentLine
 from app.services.repair_finalization_service import finalize_repair
-from app.services.repair_pos_service import DEFAULT_PAYMENT_METHODS, SUPPORTED_CURRENCIES, prepare_repair_pos
+from app.services.repair_pos_service import SUPPORTED_CURRENCIES, get_enabled_payment_methods, prepare_repair_pos
 from app.services.service_order_service import get_service_order
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -79,9 +79,6 @@ class RepairPOSDialog(QDialog):
         root.addWidget(payments, 1)
 
         footer = QHBoxLayout()
-        self.print_check = QCheckBox("Emitir ticket")
-        self.print_check.setChecked(True)
-        footer.addWidget(self.print_check)
         footer.addStretch()
         cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
         cancel.clicked.connect(self.reject)
@@ -110,7 +107,7 @@ class RepairPOSDialog(QDialog):
         layout = QHBoxLayout(row)
         layout.setContentsMargins(0,0,0,0)
         method = QComboBox()
-        method.addItems(DEFAULT_PAYMENT_METHODS)
+        method.addItems(get_enabled_payment_methods())
         currency = QComboBox()
         currency.addItems(sorted(SUPPORTED_CURRENCIES))
         currency.setCurrentText(self.order.currency_code)
@@ -118,14 +115,22 @@ class RepairPOSDialog(QDialog):
         amount.setDecimals(2)
         amount.setMaximum(999999999)
         amount.setValue(max(self.balance_due, 0))
+
+        rate = QDoubleSpinBox()
+        rate.setDecimals(4)
+        rate.setMaximum(999999)
+        rate.setMinimum(0.0001)
+        rate.setValue(1.0)
+        rate.setToolTip("Tipo de cambio aplicado a esta línea")
+
         reference = QLineEdit()
         reference.setPlaceholderText("Referencia (opcional)")
         remove = QPushButton("Eliminar")
         remove.setObjectName("remove")
-        for widget, stretch in ((method,1),(currency,0),(amount,0),(reference,2),(remove,0)):
+        for widget, stretch in ((method,1),(currency,0),(amount,0),(rate,0),(reference,2),(remove,0)):
             layout.addWidget(widget, stretch)
         self.rows_host.addWidget(row)
-        item = (row, method, currency, amount, reference)
+        item = (row, method, currency, amount, rate, reference)
         self.payment_rows.append(item)
         remove.clicked.connect(lambda: self.remove_payment_row(row))
 
@@ -138,12 +143,13 @@ class RepairPOSDialog(QDialog):
 
     def collect_lines(self):
         lines = []
-        for row, method, currency, amount, reference in self.payment_rows:
+        for row, method, currency, amount, rate, reference in self.payment_rows:
             if amount.value() > 0:
                 lines.append(RepairPaymentLine(
                     payment_method=method.currentText(),
                     received_amount=amount.value(),
                     currency_code=currency.currentText(),
+                    exchange_rate=rate.value(),
                     reference=reference.text().strip(),
                 ))
         return lines
