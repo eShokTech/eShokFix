@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
-    QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy,
+    QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
 )
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication
@@ -518,7 +518,7 @@ class RepairPOSDialog(QDialog):
             self._confirm_cobro_entry
         )
 
-        app = QGuiApplication.instance()
+        app = QApplication.instance()
         if app is not None:
             app.focusChanged.connect(self._on_focus_changed)
 
@@ -646,8 +646,7 @@ class RepairPOSDialog(QDialog):
             self.charge_button.setFocus(Qt.FocusReason.TabFocusReason)
 
     def done(self, result):
-        app = QGuiApplication.instance()
-        if app is not None:
+        app = QApplication.instance()        if app is not None:
             try:
                 app.focusChanged.disconnect(self._on_focus_changed)
             except (RuntimeError, TypeError):
