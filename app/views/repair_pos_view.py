@@ -38,7 +38,7 @@ class RepairPOSDialog(QDialog):
 
         self.setWindowTitle("Cobro de reparación")
         self.setModal(True)
-        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.setWindowModality(Qt.WindowModality.WindowModal)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(
             Qt.WidgetAttribute.WA_InputMethodEnabled,
