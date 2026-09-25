@@ -128,7 +128,7 @@ def test_finalize_multiple_payments_and_change(connection, order):
     result = repair_finalization_service.finalize_repair(
         order,
         [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 700)],
-        changed_by=1, print_ticket=False
+        changed_by=1, print_ticket=False, connection=connection
     )
     assert result.final_payment == pytest.approx(1500)
     assert result.total_received == pytest.approx(1700)
