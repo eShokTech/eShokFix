@@ -106,6 +106,7 @@ class MainWindow(QMainWindow):
         self.home_page = HomeView()
         self.clients_page = ClientsView()
         self.services_page = ServicesView()
+        self.services_page.user = self.user
         self.inventory_page = PlaceholderView("Inventario")
         self.cash_page = PlaceholderView("Caja")
         self.reports_page = PlaceholderView("Reportes")
