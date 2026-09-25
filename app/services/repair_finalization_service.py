@@ -318,4 +318,6 @@ def finalize_repair(
         raise
 
     finally:
-        connection.close()
+        # La conexión puede pertenecer al caller (por ejemplo, una transacción
+        # superior o una prueba). El servicio no debe cerrarla aquí.
+        pass
