@@ -35,6 +35,14 @@ class RepairPOSDialog(QDialog):
 
         self.setWindowTitle("Cobro de reparación")
         self.setModal(True)
+        self.setWindowFlags(
+            Qt.WindowType.Dialog
+            | Qt.WindowType.FramelessWindowHint
+        )
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
         self.resize(900, 650)
         self.setMinimumSize(820, 600)
 
@@ -54,7 +62,8 @@ class RepairPOSDialog(QDialog):
         self.setStyleSheet(
             """
             QDialog {
-                background: #F7F5FB;
+                background: transparent;
+                border: none;
             }
 
             QLabel#Title {
@@ -117,18 +126,27 @@ class RepairPOSDialog(QDialog):
 
             QDoubleSpinBox,
             QLineEdit {
-                background: #FFFFFF;
+                background: rgba(255, 255, 255, 205);
                 color: #27202F;
-                border: 1px solid #DCCFEA;
-                border-radius: 10px;
+                border: 1px solid rgba(220, 207, 234, 225);
+                border-radius: 11px;
                 padding: 7px 10px;
                 min-height: 36px;
                 font-size: 12px;
+                selection-background-color: #E7D8F6;
+                selection-color: #27202F;
             }
 
             QDoubleSpinBox:focus,
             QLineEdit:focus {
+                background: rgba(255, 255, 255, 238);
                 border: 1px solid #9568C9;
+            }
+
+            QDoubleSpinBox:disabled,
+            QLineEdit:disabled {
+                color: #9A90A2;
+                background: rgba(245, 242, 248, 150);
             }
             QPushButton#RemovePayment {
                 background: transparent;
@@ -171,8 +189,20 @@ class RepairPOSDialog(QDialog):
         )
 
     def _build_ui(self):
-        root = QVBoxLayout(self)
-        root.setContentsMargins(32, 26, 32, 24)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(10, 10, 10, 10)
+        outer.setSpacing(0)
+
+        surface = GlassCard(
+            radius=28,
+            shadow=True,
+            tint="soft",
+        )
+
+        outer.addWidget(surface)
+
+        root = QVBoxLayout(surface)
+        root.setContentsMargins(30, 26, 30, 24)
         root.setSpacing(16)
 
         # ---------------------------------------------------------
@@ -437,6 +467,9 @@ class RepairPOSDialog(QDialog):
                 break
 
         amount = QDoubleSpinBox()
+        amount.setReadOnly(False)
+        amount.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        amount.setKeyboardTracking(False)
         amount.setDecimals(2)
         amount.setMaximum(999999999)
         amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
@@ -444,14 +477,22 @@ class RepairPOSDialog(QDialog):
         amount.setValue(max(initial_amount, 0))
 
         rate = QDoubleSpinBox()
+        rate.setReadOnly(False)
+        rate.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        rate.setKeyboardTracking(False)
         rate.setDecimals(4)
         rate.setMaximum(999999)
         rate.setMinimum(0.0001)
         rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         rate.setValue(1.0)
         rate.setToolTip("Tipo de cambio aplicado a esta línea")
+        amount.lineEdit().setPlaceholderText("0.00")
+        rate.lineEdit().setPlaceholderText("1.0000")
 
         reference = QLineEdit()
+        reference.setReadOnly(False)
+        reference.setEnabled(True)
+        reference.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         reference.setPlaceholderText("Referencia opcional")
 
         remove = GlassButton(
