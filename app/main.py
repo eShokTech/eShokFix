@@ -173,9 +173,39 @@ class MainWindow(QMainWindow):
 
 
 def create_app():
+    # eShokFix is designed for touch, mouse and keyboard from the
+    # application level. Qt can synthesize mouse interaction from
+    # unhandled touch events so existing controls remain usable.
+    QApplication.setAttribute(
+        Qt.ApplicationAttribute.AA_SynthesizeMouseForUnhandledTouchEvents,
+        True,
+    )
+
     app = QApplication(sys.argv)
 
     app.setApplicationName("eShokFix")
+
+    app.setStyleSheet(
+        """
+        QWidget {
+            font-family: "Segoe UI";
+        }
+
+        QPushButton {
+            min-height: 42px;
+        }
+
+        QLineEdit,
+        QAbstractSpinBox,
+        QComboBox {
+            min-height: 40px;
+        }
+
+        QAbstractItemView::item {
+            min-height: 40px;
+        }
+        """
+    )
 
     return app
 
