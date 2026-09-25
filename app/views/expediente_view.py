@@ -20,7 +20,6 @@ from app.services.service_order_service import (
     update_service_order,
     get_available_actions,
     apply_service_order_action,
-    reopen_delivered_service_order,
     STATUS_REGISTRADO,
     STATUS_DIAGNOSTICO,
     STATUS_ESPERANDO_AUTORIZACION,
@@ -1531,14 +1530,10 @@ class ExpedienteView(QWidget):
         self.status_actions_layout.addStretch()
 
     def get_status_options(self, status):
+        # ENTREGADO es un estado terminal. Una reparación posterior debe
+        # convertirse en un expediente nuevo, no reabrir esta orden.
         if status == STATUS_ENTREGADO:
-            return [
-                STATUS_REGISTRADO,
-                STATUS_DIAGNOSTICO,
-                STATUS_ESPERANDO_AUTORIZACION,
-                STATUS_EN_REPARACION,
-                STATUS_LISTO,
-            ]
+            return []
 
         return [
             action
@@ -1659,15 +1654,15 @@ class ExpedienteView(QWidget):
 
         try:
             if order.status == STATUS_ENTREGADO:
-                reopen_delivered_service_order(
-                    self.order_id,
-                    action,
+                raise ValueError(
+                    "Este expediente ya está cerrado. "
+                    "Para una nueva reparación debes crear un expediente nuevo."
                 )
-            else:
-                apply_service_order_action(
-                    self.order_id,
-                    action,
-                )
+
+            apply_service_order_action(
+                self.order_id,
+                action,
+            )
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
