@@ -20,3 +20,18 @@ def test_transition_listo_to_entregado_is_rejected():
             service_order_service.STATUS_LISTO,
             service_order_service.STATUS_ENTREGADO,
         )
+
+
+def test_delivered_is_terminal_in_transition_validation():
+    with pytest.raises(ValueError, match="No se puede cambiar"):
+        service_order_service._validate_transition(
+            service_order_service.STATUS_ENTREGADO,
+            service_order_service.STATUS_EN_REPARACION,
+        )
+
+
+def test_delivered_reopen_api_was_removed():
+    assert not hasattr(
+        service_order_service,
+        "reopen_delivered_service_order",
+    )
