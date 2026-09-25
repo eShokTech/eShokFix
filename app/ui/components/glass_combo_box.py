@@ -218,6 +218,14 @@ class GlassComboBox(QWidget):
             QSizePolicy.Policy.Fixed,
         )
 
+        self.setFocusPolicy(
+            Qt.FocusPolicy.StrongFocus
+        )
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_InputMethodEnabled,
+            True,
+        )
+
         self._items = []
         self._data = []
 
@@ -865,11 +873,6 @@ class GlassComboBox(QWidget):
             self._animation.setEndValue(0.0)
             self._animation.start()
 
-        return super().eventFilter(
-            watched,
-            event,
-        )
-
         if (
             event.type()
             == QEvent.Type.MouseButtonPress
@@ -922,10 +925,6 @@ class GlassComboBox(QWidget):
                 False
             )
 
-        return super().eventFilter(
-            watched,
-            event,
-        )
 
     def paintEvent(
         self,
