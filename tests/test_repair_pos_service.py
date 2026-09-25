@@ -1,16 +1,14 @@
-import json
-from pathlib import Path
-
 import pytest
 
 from app.models.repair_pos import RepairPaymentLine
 from app.models.service_order import ServiceOrder
-from app.services import config_service, repair_pos_service
+from app.services import repair_pos_service
 from app.services import service_order_service
 
 
 @pytest.fixture
 def order(monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_enabled_payment_methods", lambda: ["EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO"])
     return ServiceOrder(id=1, status=service_order_service.STATUS_LISTO, price=2000, advance=500, currency_code="MXN")
 
 
