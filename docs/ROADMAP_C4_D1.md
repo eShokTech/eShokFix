@@ -124,3 +124,14 @@ Los nombres/números pueden consolidarse durante implementación si la estructur
 - Reconocimiento facial.
 
 Estas piezas consumirán la arquitectura nueva posteriormente.
+
+
+## Implementación posterior a entrega
+
+- ENTREGADO es terminal para cambios operativos.
+- Se eliminó la reapertura de expedientes entregados.
+- Una reparación posterior se captura como un expediente nuevo usando el mismo cliente/equipo como contexto inicial.
+- Desde LISTO existe un acceso dedicado Entregar / cobrar que abre POS Reparación sin convertir ENTREGAR en una transición normal.
+- Cancelar POS conserva el expediente en LISTO.
+- Cobrar finaliza de forma atómica y lleva el expediente a ENTREGADO, registra operación financiera, pagos, caja y garantía oficial.
+- El POS admite múltiples líneas de pago, métodos configurados, MXN/USD y tipo de cambio por línea.
