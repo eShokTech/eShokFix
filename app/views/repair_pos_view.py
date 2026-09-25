@@ -646,7 +646,8 @@ class RepairPOSDialog(QDialog):
             self.charge_button.setFocus(Qt.FocusReason.TabFocusReason)
 
     def done(self, result):
-        app = QApplication.instance()        if app is not None:
+        app = QApplication.instance()
+        if app is not None:
             try:
                 app.focusChanged.disconnect(self._on_focus_changed)
             except (RuntimeError, TypeError):
