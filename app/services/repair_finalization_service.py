@@ -122,6 +122,8 @@ def finalize_repair(
     discount: float = 0.0,
     changed_by: int | None = None,
     print_ticket: bool = True,
+    warranty_days_override: int | None = None,
+    warranty_applies_override: bool | None = None,
     connection=None,
 ) -> RepairFinalizationResult:
     """Cierra una reparación de forma atómica.
@@ -269,13 +271,22 @@ def finalize_repair(
             f"Cierre definitivo de reparación. Operación {operation.operation_number}.",
         )
 
-        rule, warranty_days, warranty_applies = (
-            warranty_rule_service.resolve_warranty_for_service(
-                order[7] or "",
-                fallback_days=0,
-                connection=connection,
+        if warranty_days_override is not None:
+            warranty_days = max(int(warranty_days_override), 0)
+            warranty_applies = (
+                bool(warranty_applies_override)
+                if warranty_applies_override is not None
+                else warranty_days > 0
             )
-        )
+            rule = None
+        else:
+            rule, warranty_days, warranty_applies = (
+                warranty_rule_service.resolve_warranty_for_service(
+                    order[7] or "",
+                    fallback_days=0,
+                    connection=connection,
+                )
+            )
 
         warranty = None
 
@@ -285,9 +296,13 @@ def finalize_repair(
                 warranty_days=warranty_days,
                 source=_source_for_rule(rule),
                 notes=(
-                    f"Regla automática: {rule.code}"
-                    if rule is not None
-                    else "Garantía aplicada por configuración predeterminada."
+                    "Garantía ajustada manualmente desde el POS para esta venta."
+                    if warranty_days_override is not None
+                    else (
+                        f"Regla automática: {rule.code}"
+                        if rule is not None
+                        else "Garantía aplicada por configuración predeterminada."
+                    )
                 ),
                 connection=connection,
             )
