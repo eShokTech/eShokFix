@@ -415,10 +415,10 @@ class RepairPOSDialog(QDialog):
         fl.addWidget(ft)
 
         self.total_card = self._make_summary_card("TOTAL", "SummaryValue")
-        self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValueBurgundy")
+        self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValue")
         self.balance_card = self._make_summary_card(
             "SALDO PENDIENTE",
-            "SummaryValuePurple",
+            "SummaryValueBurgundy",
         )
 
         # Primero lo que ya se pagó y lo que falta. Después el total.
@@ -436,7 +436,7 @@ class RepairPOSDialog(QDialog):
         self.discount_notice.setDefault(False)
         self.discount_notice.hide()
         self.discount_notice.clicked.connect(self._handle_discount_notice)
-        pl.addWidget(self.discount_notice)
+        fl.addWidget(self.discount_notice)
 
         cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
         cb = QVBoxLayout(cobro_box)
@@ -802,6 +802,29 @@ class RepairPOSDialog(QDialog):
         self._sync_cobro_from_active()
         self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
         self.cobro_input.selectAll()
+
+    def keyPressEvent(self, event):
+        key = event.key()
+        digits = {
+            Qt.Key.Key_0: "0", Qt.Key.Key_1: "1", Qt.Key.Key_2: "2",
+            Qt.Key.Key_3: "3", Qt.Key.Key_4: "4", Qt.Key.Key_5: "5",
+            Qt.Key.Key_6: "6", Qt.Key.Key_7: "7", Qt.Key.Key_8: "8",
+            Qt.Key.Key_9: "9",
+        }
+        focus = self.focusWidget()
+        if key in digits and not isinstance(focus, (QLineEdit, QComboBox)):
+            self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
+            if self.cobro_input.text() in ("", "0.00"):
+                self.cobro_input.clear()
+            self.cobro_input.insert(digits[key])
+            event.accept()
+            return
+        if key in (Qt.Key.Key_Period, Qt.Key.Key_Comma) and not isinstance(focus, (QLineEdit, QComboBox)):
+            self.cobro_input.setFocus(Qt.FocusReason.OtherFocusReason)
+            self.cobro_input.insert(".")
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
     def _on_focus_changed(self, _old, new):
         if new is None:
