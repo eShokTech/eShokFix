@@ -58,6 +58,7 @@ class ServicesView(QWidget):
         self._expediente_view = None
         self._evidence_view = None
         self._timeline_view = None
+        self._repair_pos_dialog = None
 
         self.build_ui()
         self.load_orders()
@@ -1088,6 +1089,15 @@ class ServicesView(QWidget):
             if widget is not None:
                 widget.deleteLater()
 
+        if status == STATUS_LISTO:
+            deliver_button = GlassButton(
+                "💳 Entregar / cobrar",
+                variant=GlassButton.PRIMARY,
+            )
+            deliver_button.setMinimumHeight(36)
+            deliver_button.clicked.connect(self.open_repair_pos)
+            self.detail_status_actions_layout.addWidget(deliver_button)
+
         for action in get_available_actions(
             status
         ):
@@ -1242,6 +1252,31 @@ class ServicesView(QWidget):
     # =========================================================
     # STATUS ACTIONS
     # =========================================================
+
+    def open_repair_pos(self):
+        if self.selected_order_id is None:
+            return
+        try:
+            from app.views.repair_pos_view import RepairPOSDialog
+            dialog = RepairPOSDialog(self.selected_order_id, self)
+            if dialog.exec():
+                self.load_orders()
+                self.select_order_by_id(self.selected_order_id)
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "POS Reparación",
+                f"No se pudo abrir el POS de reparación.\n\n{exc}",
+            )
+
+    def open_new_repair_from_order(self, order_id):
+        order = next(
+            (item for item in get_service_orders() if item.id == order_id),
+            None,
+        )
+        if order is None or order.status != STATUS_ENTREGADO:
+            return
+        self.open_new_service(prefill_order=order)
 
     def execute_status_action(self, action):
         if self.selected_order_id is None:
@@ -1419,6 +1454,12 @@ class ServicesView(QWidget):
         self._expediente_view.timeline_requested.connect(
             self.open_timeline
         )
+        self._expediente_view.new_repair_requested.connect(
+            self.open_new_repair_from_order
+        )
+        self._expediente_view.new_repair_requested.connect(
+            self.open_new_repair_from_order
+        )
 
         self.pages.setCurrentWidget(
             self.expediente_page
@@ -1584,7 +1625,7 @@ class ServicesView(QWidget):
     # NUEVO EXPEDIENTE
     # =========================================================
 
-    def open_new_service(self):
+    def open_new_service(self, prefill_order=None):
         if self._service_form is not None:
             return
 
@@ -1593,6 +1634,20 @@ class ServicesView(QWidget):
         self._service_form = NewServiceView(
             self.new_service_page
         )
+
+        if prefill_order is not None:
+            try:
+                self._service_form.prefill_from_order(prefill_order)
+            except Exception as exc:
+                GlassMessageBox.critical(
+                    self,
+                    "Nueva reparación",
+                    f"No se pudo preparar la nueva reparación.\n\n{exc}",
+                )
+                self._service_form.deleteLater()
+                self._service_form = None
+                self.pages.setCurrentWidget(self.services_page)
+                return
 
         self.new_service_layout.addWidget(
             self._service_form
