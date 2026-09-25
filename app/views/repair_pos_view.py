@@ -1,9 +1,9 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
-    QInputDialog,
+    QSpinBox, QGraphicsOpacityEffect, QMessageBox,
 )
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve
 from PySide6.QtGui import QGuiApplication
 
 from app.models.repair_pos import RepairPaymentLine
@@ -22,6 +22,7 @@ from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.ui.components.glass_dialog import GlassDialog
 
 
 class RepairPOSDialog(QDialog):
@@ -63,6 +64,7 @@ class RepairPOSDialog(QDialog):
         self._apply_style()
         self._build_ui()
 
+        self._discount_animation = None
         self.refresh_summary()
 
         if self.balance_due > 0:
@@ -116,6 +118,12 @@ class RepairPOSDialog(QDialog):
 
             QLabel#SummaryValue {
                 color: #2A2233;
+                font-size: 25px;
+                font-weight: 800;
+            }
+
+            QLabel#SummaryValueBurgundy {
+                color: #7A3E52;
                 font-size: 25px;
                 font-weight: 800;
             }
@@ -177,14 +185,20 @@ class RepairPOSDialog(QDialog):
                 border-radius: 8px;
             }
 
-            QLabel#DiscountNotice {
+            QPushButton#DiscountNotice {
                 color: #6C4AB6;
                 background: rgba(238, 229, 249, 210);
                 border: 1px solid rgba(208, 190, 233, 220);
-                border-radius: 10px;
-                padding: 7px 10px;
+                border-radius: 12px;
+                padding: 9px 12px;
                 font-size: 11px;
-                font-weight: 700;
+                font-weight: 800;
+                text-align: left;
+            }
+
+            QPushButton#DiscountNotice:hover {
+                background: rgba(231, 216, 246, 235);
+                border: 1px solid rgba(156, 117, 204, 230);
             }
 
             QLineEdit#CobroInput {
@@ -401,7 +415,7 @@ class RepairPOSDialog(QDialog):
         fl.addWidget(ft)
 
         self.total_card = self._make_summary_card("TOTAL", "SummaryValue")
-        self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValue")
+        self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValueBurgundy")
         self.balance_card = self._make_summary_card(
             "SALDO PENDIENTE",
             "SummaryValuePurple",
@@ -415,10 +429,14 @@ class RepairPOSDialog(QDialog):
         fl.addLayout(top_financial)
         fl.addWidget(self.total_card)
 
-        self.discount_notice = QLabel("")
+        self.discount_notice = GlassButton("", variant=GlassButton.SECONDARY)
         self.discount_notice.setObjectName("DiscountNotice")
-        self.discount_notice.setWordWrap(True)
-        fl.addWidget(self.discount_notice)
+        self.discount_notice.setMinimumHeight(44)
+        self.discount_notice.setAutoDefault(False)
+        self.discount_notice.setDefault(False)
+        self.discount_notice.hide()
+        self.discount_notice.clicked.connect(self._handle_discount_notice)
+        pl.addWidget(self.discount_notice)
 
         cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
         cb = QVBoxLayout(cobro_box)
@@ -572,6 +590,50 @@ class RepairPOSDialog(QDialog):
             app.focusChanged.connect(self._on_focus_changed)
 
         self._refresh_warranty_preview()
+
+    def _handle_discount_notice(self):
+        if self.discount_value <= 0:
+            return
+        result = GlassMessageBox.question(
+            self,
+            "Descuento disponible",
+            "Este cliente cumple con las condiciones del descuento.\n\n"
+            "Si lo aplicas, el total y el cobro se actualizarán automáticamente "
+            "y la operación quedará identificada como venta con descuento.\n\n"
+            "¿Deseas aplicar el descuento?",
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+        if result == QMessageBox.Yes:
+            self._refresh_discount_state()
+
+    def _refresh_discount_state(self):
+        if self.discount_value > 0:
+            self.discount_notice.setText(
+                "DESCUENTO APLICADO  ·  $ {:,.2f} {}".format(
+                    self.discount_value,
+                    self.order.currency_code,
+                )
+            )
+            self.discount_notice.show()
+            self._start_discount_blink()
+        else:
+            self.discount_notice.hide()
+
+    def _start_discount_blink(self):
+        effect = self.discount_notice.graphicsEffect()
+        if effect is None:
+            effect = QGraphicsOpacityEffect(self.discount_notice)
+            self.discount_notice.setGraphicsEffect(effect)
+        animation = QPropertyAnimation(effect, b"opacity", self.discount_notice)
+        animation.setDuration(1800)
+        animation.setStartValue(0.68)
+        animation.setKeyValueAt(0.5, 1.0)
+        animation.setEndValue(0.68)
+        animation.setEasingCurve(QEasingCurve.Type.InOutSine)
+        animation.setLoopCount(-1)
+        animation.start()
+        self._discount_animation = animation
 
     def _edit_warranty(self):
         current_user = self.user or {}
@@ -759,9 +821,7 @@ class RepairPOSDialog(QDialog):
                 " MXN  ·  EQUIVALENTE: $" + "{:,.2f}".format(amount_usd) + " USD"
             )
         else:
-            self.cobro_conversion.setText(
-                "COBRO EN MONEDA PRINCIPAL: $" + "{:,.2f}".format(amount_mxn) + " MXN"
-            )
+            self.cobro_conversion.setText("")
 
     def _confirm_cobro_entry(self):
         self._cobro_text_changed(self.cobro_input.text())
@@ -908,7 +968,7 @@ class RepairPOSDialog(QDialog):
             currency.setCurrentText("MXN")
 
         if is_cash:
-            info.setText("1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
+            info.setText("")
         elif is_transfer:
             info.setText("MXN · Requiere referencia")
         elif is_card:
@@ -921,6 +981,11 @@ class RepairPOSDialog(QDialog):
         self.refresh_payment_totals()
 
     def _payment_currency_changed(self, item):
+        row, method, currency, reference, amount, info = item
+        if method.currentText().strip().upper() == "EFECTIVO" and currency.currentText() == "USD":
+            info.setText("Tipo de cambio configurado: 1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
+        elif method.currentText().strip().upper() == "EFECTIVO":
+            info.setText("")
         self._sync_cobro_from_active()
         self._update_cobro_conversion()
         self.refresh_payment_totals()
@@ -980,17 +1045,7 @@ class RepairPOSDialog(QDialog):
             )
         )
 
-        if self.discount_value > 0:
-            self.discount_notice.setText(
-                "DESCUENTO APLICADO  ·  $ {:,.2f} {}".format(
-                    self.discount_value,
-                    code,
-                )
-            )
-        else:
-            self.discount_notice.setText(
-                "SIN DESCUENTO"
-            )
+        self._refresh_discount_state()
 
     def _refresh_warranty_preview(self):
         try:
