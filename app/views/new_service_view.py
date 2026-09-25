@@ -1968,7 +1968,7 @@ class NewServiceView(QWidget):
         if client is None or device is None:
             raise ValueError("No se pudo recuperar el cliente y equipo de la reparación anterior.")
 
-        self.radio_cliente.setChecked(True)
+        self.radio_existing.setChecked(True)
         self.selected_client_id = client.id
         self.selected_device_id = device.id
 
