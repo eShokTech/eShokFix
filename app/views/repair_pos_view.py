@@ -14,6 +14,7 @@ from app.services.repair_pos_service import (
 from app.services.service_order_service import get_service_order
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
@@ -372,22 +373,24 @@ class RepairPOSDialog(QDialog):
         layout.setContentsMargins(10, 6, 8, 6)
         layout.setSpacing(10)
 
-        method = QComboBox()
+        method = GlassComboBox()
         method.addItems(get_enabled_payment_methods())
 
-        currency = QComboBox()
+        currency = GlassComboBox()
         currency.addItems(sorted(SUPPORTED_CURRENCIES))
         currency.setCurrentText(self.order.currency_code)
 
         amount = QDoubleSpinBox()
         amount.setDecimals(2)
         amount.setMaximum(999999999)
+        amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         amount.setValue(max(self.balance_due, 0))
 
         rate = QDoubleSpinBox()
         rate.setDecimals(4)
         rate.setMaximum(999999)
         rate.setMinimum(0.0001)
+        rate.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
         rate.setValue(1.0)
         rate.setToolTip("Tipo de cambio aplicado a esta línea")
 
