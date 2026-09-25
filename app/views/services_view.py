@@ -1259,7 +1259,15 @@ class ServicesView(QWidget):
         try:
             from app.views.repair_pos_view import RepairPOSDialog
             dialog = RepairPOSDialog(self.selected_order_id, self)
-            if dialog.exec():
+            result = dialog.exec()
+
+            # El POS es modal, pero la vista de Servicios debe quedar
+            # inmediatamente habilitada y con el foco restaurado al cerrar.
+            self.setEnabled(True)
+            self.activateWindow()
+            self.raise_()
+
+            if result:
                 self.load_orders()
                 self.select_order_by_id(self.selected_order_id)
         except Exception as exc:
