@@ -53,6 +53,11 @@ def create_operation(operation: FinancialOperation, connection=None) -> Financia
         connection = get_connection()
 
     try:
+        operation_number = (operation.operation_number or "").strip()
+        if not operation_number:
+            operation_number = next_operation_number(operation.operation_type, connection)
+            operation.operation_number = operation_number
+
         cursor = connection.execute(
             """
             INSERT INTO financial_operations (
@@ -62,7 +67,7 @@ def create_operation(operation: FinancialOperation, connection=None) -> Financia
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                operation.operation_number.strip(), operation.operation_type.strip(),
+                operation_number, operation.operation_type.strip(),
                 operation.service_order_id, operation.client_id,
                 (operation.currency_code or "MXN").strip().upper(),
                 operation.subtotal, operation.discount, operation.total,
@@ -226,16 +231,7 @@ def create_cash_movement(movement: CashMovement, connection=None) -> CashMovemen
 
 
 def next_operation_number(operation_type: str, connection=None) -> str:
-    """Genera un folio legible sin depender de la interfaz."""
+    """Genera un folio legible y prácticamente único, sin depender de COUNT(*)."""
     prefix = (operation_type or "OP").strip().upper()[:6] or "OP"
-    owns_connection = connection is None
-    if owns_connection:
-        connection = get_connection()
-    try:
-        row = connection.execute(
-            "SELECT COUNT(*) FROM financial_operations"
-        ).fetchone()
-        return f"{prefix}-{int(row[0]) + 1:06d}"
-    finally:
-        if owns_connection:
-            connection.close()
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    return f"{prefix}-{timestamp}"
