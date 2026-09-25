@@ -198,8 +198,8 @@ class GlassComboBox(QWidget):
     currentTextChanged = Signal(str)
     activated = Signal(int)
 
-    CLOSED_HEIGHT = 42
-    ROW_HEIGHT = 44
+    CLOSED_HEIGHT = 44
+    ROW_HEIGHT = 46
     LIST_PADDING = 8
     DROPDOWN_MAX_HEIGHT = 330
 
