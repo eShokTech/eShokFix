@@ -1124,6 +1124,11 @@ class RepairPOSDialog(QDialog):
         self._update_cobro_conversion()
         self.refresh_payment_totals()
 
+        # El popup del combo toma el foco temporalmente. Al elegir MXN/USD
+        # el POS debe devolver el teclado al campo COBRO para que la captura
+        # continúe inmediatamente, sin dejar el foco atrapado en el combo.
+        QTimer.singleShot(0, self._focus_cobro)
+
     def remove_payment_row(self, row):
         # Siempre debe existir una forma de pago disponible para cobrar.
         if len(self.payment_rows) <= 1:
