@@ -1258,7 +1258,11 @@ class ServicesView(QWidget):
             return
         try:
             from app.views.repair_pos_view import RepairPOSDialog
-            dialog = RepairPOSDialog(self.selected_order_id, self)
+            dialog = RepairPOSDialog(
+                self.selected_order_id,
+                self,
+                user=getattr(self, "user", None),
+            )
             result = dialog.exec()
 
             # El POS es modal, pero la vista de Servicios debe quedar
