@@ -1955,6 +1955,52 @@ class NewServiceView(QWidget):
 
         return True
 
+    def prefill_from_order(self, order):
+        """Prepara el formulario para crear una nueva reparación del mismo cliente/equipo."""
+        if order is None:
+            return
+
+        from app.services.client_service import get_client
+        from app.services.device_service import get_device
+
+        client = get_client(order.client_id) if order.client_id else None
+        device = get_device(order.device_id) if order.device_id else None
+        if client is None or device is None:
+            raise ValueError("No se pudo recuperar el cliente y equipo de la reparación anterior.")
+
+        self.radio_cliente.setChecked(True)
+        self.selected_client_id = client.id
+        self.selected_device_id = device.id
+
+        self.client_search.setText(client.name or "")
+        self.client_results_combo.blockSignals(True)
+        self.client_results_combo.clear()
+        self.client_results_combo.addItem(client.name or f"Cliente #{client.id}", client.id)
+        self.client_results_combo.setCurrentIndex(0)
+        self.client_results_combo.show()
+        self.client_results_combo.blockSignals(False)
+
+        info = client.name or f"Cliente #{client.id}"
+        if client.phone:
+            info += f" · {client.phone}"
+        self.client_info_label.setText(f"Cliente seleccionado: {info}")
+        self.client_info_label.show()
+
+        self.load_client_devices()
+        device_index = self.prev_equipment_combo.findData(device.id)
+        if device_index >= 0:
+            self.prev_equipment_combo.setCurrentIndex(device_index)
+        else:
+            self.selected_device_id = device.id
+            self.populate_equipment_fields(device)
+
+        self.failure_input.clear()
+        self.service_combo.setCurrentIndex(0)
+        self.price_input.setValue(0)
+        self.advance_input.setValue(0)
+        self.current_page = 0
+        self.update_balance()
+
     def create_service(self):
         if not self.validate_payment():
             return
