@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import (
-    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QComboBox,
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy,
 )
 from PySide6.QtCore import Qt
@@ -115,7 +115,6 @@ class RepairPOSDialog(QDialog):
                 border-radius: 14px;
             }
 
-            QComboBox,
             QDoubleSpinBox,
             QLineEdit {
                 background: #FFFFFF;
@@ -127,20 +126,10 @@ class RepairPOSDialog(QDialog):
                 font-size: 12px;
             }
 
-            QComboBox:focus,
             QDoubleSpinBox:focus,
             QLineEdit:focus {
                 border: 1px solid #9568C9;
             }
-
-            QComboBox QAbstractItemView {
-                background: #FFFFFF;
-                color: #27202F;
-                selection-background-color: #EDE4F7;
-                selection-color: #27202F;
-                border: 1px solid #DCCFEA;
-            }
-
             QPushButton#RemovePayment {
                 background: transparent;
                 border: none;
@@ -154,6 +143,24 @@ class RepairPOSDialog(QDialog):
                 color: #7D3E52;
                 background: #FAEFF3;
                 border-radius: 8px;
+            }
+
+            QLabel#PaymentTotalCaption {
+                color: #81758C;
+                font-size: 10px;
+                font-weight: 700;
+            }
+
+            QLabel#PaymentTotalValue {
+                color: #2A2233;
+                font-size: 15px;
+                font-weight: 700;
+            }
+
+            QLabel#PaymentTotalValuePurple {
+                color: #6C4AB6;
+                font-size: 15px;
+                font-weight: 700;
             }
 
             QLabel#FooterHint {
@@ -298,6 +305,27 @@ class RepairPOSDialog(QDialog):
         self.rows_host.setSpacing(8)
         payments_layout.addLayout(self.rows_host)
 
+        payment_totals = QHBoxLayout()
+        payment_totals.setContentsMargins(10, 8, 10, 0)
+        payment_totals.setSpacing(18)
+
+        self.received_label = self._make_payment_total(
+            "RECIBIDO",
+        )
+        self.applied_label = self._make_payment_total(
+            "APLICADO",
+        )
+        self.change_label = self._make_payment_total(
+            "CAMBIO",
+            accent=True,
+        )
+
+        payment_totals.addWidget(self.received_label, 1)
+        payment_totals.addWidget(self.applied_label, 1)
+        payment_totals.addWidget(self.change_label, 1)
+
+        payments_layout.addLayout(payment_totals)
+
         root.addWidget(payments_card, 1)
 
         # ---------------------------------------------------------
@@ -342,6 +370,28 @@ class RepairPOSDialog(QDialog):
 
         root.addLayout(footer)
 
+    def _make_payment_total(self, caption, accent=False):
+        box = QVBoxLayout()
+        box.setSpacing(2)
+
+        caption_label = QLabel(caption)
+        caption_label.setObjectName("PaymentTotalCaption")
+
+        value_label = QLabel("$ 0.00 MXN")
+        value_label.setObjectName(
+            "PaymentTotalValuePurple"
+            if accent
+            else "PaymentTotalValue"
+        )
+
+        box.addWidget(caption_label)
+        box.addWidget(value_label)
+
+        container = QWidget()
+        container.setLayout(box)
+        container.value_label = value_label
+        return container
+
     def _make_summary_card(self, caption, value_object_name):
         card = GlassCard(radius=18, shadow=True, tint="clear")
 
@@ -374,17 +424,24 @@ class RepairPOSDialog(QDialog):
         layout.setSpacing(10)
 
         method = GlassComboBox()
-        method.addItems(get_enabled_payment_methods())
+        enabled_methods = get_enabled_payment_methods()
+        method.addItems(enabled_methods)
+        if enabled_methods:
+            method.setCurrentIndex(0)
 
         currency = GlassComboBox()
         currency.addItems(sorted(SUPPORTED_CURRENCIES))
-        currency.setCurrentText(self.order.currency_code)
+        for index in range(currency.count()):
+            if currency.itemText(index) == self.order.currency_code:
+                currency.setCurrentIndex(index)
+                break
 
         amount = QDoubleSpinBox()
         amount.setDecimals(2)
         amount.setMaximum(999999999)
         amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        amount.setValue(max(self.balance_due, 0))
+        initial_amount = self.balance_due if not self.payment_rows else 0.0
+        amount.setValue(max(initial_amount, 0))
 
         rate = QDoubleSpinBox()
         rate.setDecimals(4)
@@ -431,15 +488,34 @@ class RepairPOSDialog(QDialog):
 
         self.payment_rows.append(item)
 
+        method.currentTextChanged.connect(
+            lambda _text: self.refresh_payment_totals()
+        )
+        currency.currentTextChanged.connect(
+            lambda _text: self.refresh_payment_totals()
+        )
+        amount.valueChanged.connect(
+            lambda _value: self.refresh_payment_totals()
+        )
+        rate.valueChanged.connect(
+            lambda _value: self.refresh_payment_totals()
+        )
+        reference.textChanged.connect(
+            lambda _text: self.refresh_payment_totals()
+        )
+
         remove.clicked.connect(
             lambda: self.remove_payment_row(row)
         )
+
+        self.refresh_payment_totals()
 
     def remove_payment_row(self, row):
         for item in list(self.payment_rows):
             if item[0] is row:
                 self.payment_rows.remove(item)
                 item[0].deleteLater()
+                self.refresh_payment_totals()
                 return
 
     # =============================================================
@@ -475,6 +551,37 @@ class RepairPOSDialog(QDialog):
                 code,
             )
         )
+
+    def refresh_payment_totals(self):
+        try:
+            draft = prepare_repair_pos(
+                self.order_id,
+                self.collect_lines(),
+            )
+            received = draft.total_received_base
+            applied = draft.total_applied
+            change = draft.total_change_base
+            code = draft.currency_code
+
+            self.received_label.value_label.setText(
+                "$ {:,.2f} {}".format(received, code)
+            )
+            self.applied_label.value_label.setText(
+                "$ {:,.2f} {}".format(applied, code)
+            )
+            self.change_label.value_label.setText(
+                "$ {:,.2f} {}".format(change, code)
+            )
+        except Exception:
+            self.received_label.value_label.setText(
+                "$ 0.00 {}".format(self.order.currency_code)
+            )
+            self.applied_label.value_label.setText(
+                "$ 0.00 {}".format(self.order.currency_code)
+            )
+            self.change_label.value_label.setText(
+                "$ 0.00 {}".format(self.order.currency_code)
+            )
 
     def collect_lines(self):
         lines = []
