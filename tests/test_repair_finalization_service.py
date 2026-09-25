@@ -1,0 +1,199 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.models.repair_pos import RepairPaymentLine
+from app.models.service_order import ServiceOrder
+from app.services import repair_finalization_service
+from app.services import repair_pos_service
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def connection(monkeypatch):
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript("""
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, username TEXT UNIQUE,
+        password_hash TEXT, role TEXT DEFAULT 'ADMIN', active INTEGER DEFAULT 1,
+        must_change_password INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE clients (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
+    CREATE TABLE service_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, folio TEXT NOT NULL, client_id INTEGER,
+        device_id INTEGER, failure_description TEXT NOT NULL, diagnosis TEXT DEFAULT '',
+        technician TEXT DEFAULT '', status TEXT NOT NULL, price REAL DEFAULT 0,
+        advance REAL DEFAULT 0, balance REAL DEFAULT 0, currency_code TEXT DEFAULT 'MXN',
+        payment_method TEXT DEFAULT '', received_at TEXT DEFAULT '',
+        estimated_delivery_at TEXT DEFAULT '', warranty_days INTEGER DEFAULT 0,
+        completed_at TEXT DEFAULT '', delivered_at TEXT DEFAULT '', notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        customer_name TEXT DEFAULT '', customer_phone TEXT DEFAULT '',
+        public_token TEXT DEFAULT '', include_qr INTEGER DEFAULT 0,
+        FOREIGN KEY (client_id) REFERENCES clients(id)
+    );
+    CREATE TABLE service_order_status_history (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, service_order_id INTEGER NOT NULL,
+        status TEXT NOT NULL, changed_by INTEGER, notes TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (service_order_id) REFERENCES service_orders(id) ON DELETE CASCADE
+    );
+    """)
+    for name in ("008_service_order_status_timestamps.sql",
+                 "010_create_service_order_warranties.sql",
+                 "011_financial_core.sql",
+                 "015_warranty_rules.sql"):
+        conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+    conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
+    conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
+
+    def current_order(order_id):
+        row = conn.execute("""
+            SELECT id, folio, client_id, device_id, failure_description, diagnosis,
+                   technician, status, price, advance, balance, currency_code,
+                   payment_method, received_at, estimated_delivery_at, warranty_days,
+                   completed_at, delivered_at, notes, created_at, updated_at,
+                   customer_name, customer_phone, public_token, include_qr
+            FROM service_orders WHERE id = ?
+        """, (order_id,)).fetchone()
+        if row is None:
+            return None
+        return ServiceOrder(
+            id=row[0], folio=row[1], client_id=row[2], device_id=row[3],
+            failure_description=row[4], diagnosis=row[5], technician=row[6],
+            status=row[7], price=row[8], advance=row[9], balance=row[10],
+            currency_code=row[11], payment_method=row[12], received_at=row[13],
+            estimated_delivery_at=row[14], warranty_days=row[15],
+            completed_at=row[16], delivered_at=row[17], notes=row[18],
+            created_at=row[19], updated_at=row[20], customer_name=row[21],
+            customer_phone=row[22], public_token=row[23], include_qr=bool(row[24])
+        )
+
+    monkeypatch.setattr(repair_pos_service, "get_service_order", current_order)
+    monkeypatch.setattr(repair_finalization_service, "get_connection", lambda: conn)
+    yield conn
+    conn.close()
+
+
+@pytest.fixture
+def order(connection):
+    connection.execute("""
+        INSERT INTO service_orders
+        (folio, client_id, device_id, failure_description, status, price, advance, balance, currency_code)
+        VALUES ('ORD-00001', 1, 1, 'Cambio de pantalla OLED', 'LISTO', 2000, 500, 1500, 'MXN')
+    """)
+    connection.commit()
+    return 1
+
+
+def test_finalize_closes_everything(connection, order):
+    result = repair_finalization_service.finalize_repair(
+        order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1
+    )
+    assert result.status == "ENTREGADO"
+    assert result.total == pytest.approx(2000)
+    assert result.advance_recognized == pytest.approx(500)
+    assert result.final_payment == pytest.approx(1500)
+    assert result.warranty_days == 90
+
+    assert connection.execute(
+        "SELECT status, balance, delivered_at FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[:2] == ("ENTREGADO", 0)
+
+    assert connection.execute(
+        "SELECT status, advance_recognized, final_payment, total_paid "
+        "FROM financial_operations WHERE service_order_id=?", (order,)
+    ).fetchone() == ("CLOSED", 500, 1500, 2000)
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_payments WHERE financial_operation_id="
+        "(SELECT id FROM financial_operations WHERE service_order_id=?)", (order,)
+    ).fetchone()[0] == 1
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
+    ).fetchone()[0] == 1
+
+
+def test_finalize_multiple_payments_and_change(connection, order):
+    result = repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 700)],
+        changed_by=1, print_ticket=False
+    )
+    assert result.final_payment == pytest.approx(1500)
+    assert result.total_received == pytest.approx(1700)
+    assert result.total_change == pytest.approx(200)
+    assert result.print_ticket is False
+
+    op_id = connection.execute(
+        "SELECT id FROM financial_operations WHERE service_order_id=?", (order,)
+    ).fetchone()[0]
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_payments WHERE financial_operation_id=?", (op_id,)
+    ).fetchone()[0] == 2
+    assert connection.execute(
+        "SELECT movement_type, amount FROM cash_movements "
+        "WHERE financial_operation_id=? ORDER BY id", (op_id,)
+    ).fetchall() == [("INGRESO", 1000), ("INGRESO", 700), ("SALIDA", 200)]
+
+
+def test_advance_can_cover_entire_repair_without_new_payment(connection, order):
+    connection.execute(
+        "UPDATE service_orders SET price=500, advance=500, balance=0 WHERE id=?", (order,)
+    )
+    connection.commit()
+    result = repair_finalization_service.finalize_repair(order, changed_by=1)
+    assert result.final_payment == 0
+    assert result.total_received == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_payments"
+    ).fetchone()[0] == 0
+
+
+def test_no_warranty_rule_creates_no_official_warranty(connection, order):
+    connection.execute(
+        "UPDATE service_orders SET failure_description='Diagnóstico general', "
+        "price=500, advance=0, balance=500 WHERE id=?", (order,)
+    )
+    connection.commit()
+    repair_finalization_service.finalize_repair(
+        order, [RepairPaymentLine("TRANSFERENCIA", 500)], changed_by=1
+    )
+    assert connection.execute(
+        "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT status FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == "ENTREGADO"
+
+
+def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch):
+    def fail(*args, **kwargs):
+        raise RuntimeError("fallo controlado")
+    monkeypatch.setattr(repair_finalization_service, "apply_final_warranty", fail)
+
+    with pytest.raises(RuntimeError, match="fallo controlado"):
+        repair_finalization_service.finalize_repair(
+            order, [RepairPaymentLine("EFECTIVO", 1500)], changed_by=1
+        )
+
+    assert connection.execute(
+        "SELECT status, balance FROM service_orders WHERE id=?", (order,)
+    ).fetchone() == ("LISTO", 1500)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_operations"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_payments"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM cash_movements"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM service_order_warranties"
+    ).fetchone()[0] == 0
