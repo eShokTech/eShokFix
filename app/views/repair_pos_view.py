@@ -640,16 +640,49 @@ class RepairPOSDialog(QDialog):
         is_admin = str(current_user.get("role", "")).upper() == "ADMIN"
 
         if not is_admin:
-            password, accepted = QInputDialog.getText(
-                self,
-                "Autorización de administrador",
-                "Contraseña del administrador:",
-                QLineEdit.EchoMode.Password,
+            dialog = GlassDialog(parent=self, title="Autorización de administrador")
+            dialog.setMinimumSize(460, 250)
+            dialog.resize(520, 290)
+            layout = QVBoxLayout(dialog)
+            layout.setContentsMargins(34, 30, 34, 30)
+            layout.setSpacing(14)
+
+            title = QLabel("Autorización de administrador")
+            title.setStyleSheet("color:#292631;font-size:20px;font-weight:800;")
+            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            message = QLabel(
+                "Ingresa la contraseña de un administrador para modificar "
+                "la garantía de esta venta."
             )
-            if not accepted:
+            message.setWordWrap(True)
+            message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            message.setStyleSheet("color:#66606F;font-size:13px;")
+
+            password = QLineEdit()
+            password.setEchoMode(QLineEdit.EchoMode.Password)
+            password.setPlaceholderText("Contraseña del administrador")
+
+            buttons = QHBoxLayout()
+            cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+            accept = GlassButton("Continuar", variant=GlassButton.PRIMARY)
+            cancel.clicked.connect(dialog.reject)
+            accept.clicked.connect(dialog.accept)
+            buttons.addWidget(cancel)
+            buttons.addStretch(1)
+            buttons.addWidget(accept)
+
+            layout.addWidget(title)
+            layout.addWidget(message)
+            layout.addWidget(password)
+            layout.addLayout(buttons)
+
+            dialog.show()
+            password.setFocus()
+            if dialog.exec() != QDialog.DialogCode.Accepted:
                 return
 
-            admin = authenticate_admin_password(password)
+            admin = authenticate_admin_password(password.text())
             if admin is None:
                 GlassMessageBox.warning(
                     self,
@@ -665,26 +698,55 @@ class RepairPOSDialog(QDialog):
                 self.order.failure_description or "",
                 fallback_days=max(int(self.order.warranty_days or 0), 0),
             )
-            current_days = (
-                int(resolved_days)
-                if resolved_applies
-                else 0
-            )
+            current_days = int(resolved_days) if resolved_applies else 0
 
-        days, accepted = QInputDialog.getInt(
-            self,
-            "Editar garantía para esta venta",
-            "Días de garantía (0 = sin garantía):",
-            int(current_days),
-            0,
-            3650,
-            1,
+        dialog = GlassDialog(parent=self, title="Editar garantía")
+        dialog.setMinimumSize(460, 250)
+        dialog.resize(520, 290)
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(34, 30, 34, 30)
+        layout.setSpacing(14)
+
+        title = QLabel("Editar garantía para esta venta")
+        title.setStyleSheet("color:#292631;font-size:20px;font-weight:800;")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        message = QLabel(
+            "Define los días de garantía. Usa 0 para indicar que esta venta "
+            "no tendrá garantía."
         )
-        if not accepted:
+        message.setWordWrap(True)
+        message.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        message.setStyleSheet("color:#66606F;font-size:13px;")
+
+        days = QSpinBox()
+        days.setRange(0, 3650)
+        days.setValue(int(current_days))
+        days.setSuffix(" días")
+
+        buttons = QHBoxLayout()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        accept = GlassButton("Guardar", variant=GlassButton.PRIMARY)
+        cancel.clicked.connect(dialog.reject)
+        accept.clicked.connect(dialog.accept)
+        buttons.addWidget(cancel)
+        buttons.addStretch(1)
+        buttons.addWidget(accept)
+
+        layout.addWidget(title)
+        layout.addWidget(message)
+        layout.addWidget(days)
+        layout.addLayout(buttons)
+
+        dialog.show()
+        days.setFocus()
+        days.selectAll()
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
             return
 
-        self.warranty_days_override = int(days)
-        self.warranty_applies_override = bool(days > 0)
+        self.warranty_days_override = int(days.value())
+        self.warranty_applies_override = bool(days.value() > 0)
         self._refresh_warranty_preview()
 
     def _fit_to_available_screen(self):
