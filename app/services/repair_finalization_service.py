@@ -73,7 +73,10 @@ def _ensure_order_is_listo(connection, service_order_id: int):
             balance,
             currency_code,
             failure_description,
-            status
+            status,
+            warranty_days,
+            repair_type_id,
+            repair_variant_id
         FROM service_orders
         WHERE id = ?
         """,
@@ -285,8 +288,10 @@ def finalize_repair(
             rule, warranty_days, warranty_applies = (
                 warranty_rule_service.resolve_warranty_for_service(
                     order[7] or "",
-                    fallback_days=0,
+                    fallback_days=max(int(order[9] or 0), 0),
                     connection=connection,
+                    repair_type_id=order[10],
+                    repair_variant_id=order[11],
                 )
             )
 
