@@ -1,3 +1,16 @@
+## Catálogo de reparaciones y garantías
+
+La arquitectura de reparaciones queda congelada de esta forma:
+
+- El taller administra su propio catálogo desde Configuración.
+- El sistema precarga únicamente reparaciones básicas: Cambio de pantalla, Cambio de batería, Cambio de centro de carga, Diagnóstico y Software.
+- Las reparaciones personalizadas pueden agregarse sin modificar el código.
+- Centro de carga admite variantes iniciales: Tipo C, V8, Pieza completa y Pin de carga.
+- Cada reparación o variante define únicamente si aplica garantía y cuántos días.
+- La garantía se calcula por días, tomando como inicio la entrega definitiva.
+- La selección de reparación se guarda explícitamente en el expediente. La resolución por texto queda únicamente como compatibilidad legacy para expedientes antiguos.
+- Las reparaciones/variantes no se eliminan físicamente, se desactivan para preservar historial.
+
 # eShokFix Roadmap Actualizada
 
 Fecha de actualización: 25 de septiembre de 2026
