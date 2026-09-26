@@ -408,6 +408,8 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 order.customer_phone.strip(),
                 public_token,
                 1 if order.include_qr else 0,
+                order.repair_type_id,
+                order.repair_variant_id,
                 now,
                 now,
             ),
