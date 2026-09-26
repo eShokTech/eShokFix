@@ -49,7 +49,7 @@ def test_underpayment_is_rejected(order, monkeypatch):
 
 def test_usd_payment_uses_exchange_rate(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
-    draft = repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 100, "USD", 20)])
+    monkeypatch.setattr(repair_pos_service, "get_exchange_rate", lambda code, base: 20.0 if code == "USD" else 1.0)\n    draft = repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 100, "USD", 20)])
     assert draft.is_fully_paid
     assert draft.total_applied == pytest.approx(1500)
     assert draft.total_received_base == pytest.approx(2000)
