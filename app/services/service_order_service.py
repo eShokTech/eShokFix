@@ -312,6 +312,8 @@ def _row_to_service_order(row) -> ServiceOrder:
         customer_phone=row[22] or "",
         public_token=row[23] or "",
         include_qr=bool(row[24]),
+        repair_type_id=row[25],
+        repair_variant_id=row[26],
     )
 
 
@@ -379,6 +381,8 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 customer_phone,
                 public_token,
                 include_qr,
+                repair_type_id,
+                repair_variant_id,
                 created_at,
                 updated_at
             )
@@ -546,7 +550,9 @@ def get_service_order(order_id: int, connection=None) -> ServiceOrder | None:
                 customer_name,
                 customer_phone,
                 public_token,
-                include_qr
+                include_qr,
+                repair_type_id,
+                repair_variant_id
             FROM service_orders
             WHERE id = ?
             """,
@@ -767,7 +773,9 @@ def search_service_orders(search_text: str) -> list[ServiceOrder]:
                 so.customer_name,
                 so.customer_phone,
                 so.public_token,
-                so.include_qr
+                so.include_qr,
+                so.repair_type_id,
+                so.repair_variant_id
             FROM service_orders AS so
             LEFT JOIN clients AS c
                 ON c.id = so.client_id
@@ -888,6 +896,8 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
                 customer_name = ?,
                 customer_phone = ?,
                 include_qr = ?,
+                repair_type_id = ?,
+                repair_variant_id = ?,
                 updated_at = ?
             WHERE id = ?
             """,
@@ -909,6 +919,8 @@ def update_service_order(order: ServiceOrder) -> ServiceOrder:
                 order.customer_name.strip(),
                 order.customer_phone.strip(),
                 1 if order.include_qr else 0,
+                order.repair_type_id,
+                order.repair_variant_id,
                 now,
                 order.id,
             ),
