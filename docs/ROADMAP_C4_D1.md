@@ -287,6 +287,8 @@ El POS Normal es independiente del POS de Reparación y está destinado a la ven
 
 ## Arquitectura aprobada C4/D1
 
+**Nota de estructura:** la revisión funcional C4/D1 queda congelada en **9 apartados**. Reportes no constituye un apartado 10 independiente; permanece como capacidad transversal que consume los datos de las operaciones financieras, inventario, POS Técnico, auditoría y clientes.
+
 ### 1. Infraestructura financiera
 - Operaciones financieras unificadas para reparaciones y productos.
 - Pagos múltiples por operación.
@@ -356,10 +358,11 @@ El POS Normal es independiente del POS de Reparación y está destinado a la ven
 - Configuración por Admin.
 - El sistema detecta elegibilidad y avisa; no aplica automáticamente el descuento.
 
-### 10. Reportes
+### Reportes (capacidad transversal, no apartado adicional)
 - Ventas de productos y reparaciones separables o combinables.
 - Métodos de pago, monedas, cortes, costos técnicos, utilidad, técnicos, usuarios y clientes.
 - Los reportes consumen la infraestructura financiera y no recalculan dinero desde vistas.
+
 
 ## Orden de implementación aprobado
 1. Bloque A: infraestructura financiera.
@@ -371,7 +374,7 @@ El POS Normal es independiente del POS de Reparación y está destinado a la ven
 7. Bloque G: cortes y pendientes técnicos.
 8. Bloque H: auditoría.
 9. D1 ampliado: POS normal/productos.
-10. Reportes.
+10. Reportes como capacidad transversal.
 11. Cliente/Fidelidad/Promociones: desarrollo conforme a la revisión funcional y conexión posterior con POS.
 
 ## Migraciones previstas
@@ -400,6 +403,7 @@ Los nombres/números pueden consolidarse durante implementación si la estructur
 - [ARQUITECTURA] Cliente/Fidelidad/Promociones congelada
 - [ARQUITECTURA] Garantías congelada
 - [ARQUITECTURA] POS Normal / Productos congelado
+- [ARQUITECTURA] revisión funcional C4/D1 de 9 apartados congelada
 
 ## Fuera de este bloque
 - Emme.
