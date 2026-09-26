@@ -219,8 +219,69 @@ Las acciones operativas normales, como notas, diagnóstico, estados o consultas,
 - Si en el futuro se requiere liberar espacio, deberá existir un proceso administrativo separado de archivo/liberación, con respaldo verificable y referencia al archivo generado antes de retirar datos del almacenamiento activo.
 - El formato de exportación se decidirá durante la implementación según las necesidades reales del taller; una imagen puede ser una opción de representación, pero no se asume que siempre será el formato más eficiente para almacenamiento.
 
-### Apartado 8. Pendiente de revisión
-**Estado: POR REVISAR**
+### Apartado 8. POS Normal / Productos
+**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
+
+El POS Normal es independiente del POS de Reparación y está destinado a la venta de productos sin necesidad de un expediente de reparación.
+
+#### Venta
+- Permite buscar y seleccionar productos del inventario existente.
+- Permite manejar cantidades.
+- El precio de venta se toma del producto y queda conservado históricamente en la operación.
+- Un cambio posterior del precio del producto no modifica ventas anteriores.
+- El cliente es opcional.
+- El POS Normal comparte el mismo motor financiero que el POS de Reparación.
+- Puede manejar múltiples formas de pago según la configuración financiera.
+- La moneda y el método de pago siguen las reglas generales del sistema.
+- Una venta cerrada genera la operación financiera, registra pagos y realiza el movimiento correspondiente de inventario.
+- Seleccionar un producto durante la captura no descuenta inventario; el descuento ocurre al cierre exitoso de la venta.
+- Puede cobrar e imprimir o cobrar sin ticket mediante la infraestructura de impresión existente.
+
+#### Inventario y piezas de reparación
+- El inventario es único y compartido por el sistema; no se crea un inventario separado para POS Normal, Expediente o POS Técnico.
+- Las piezas de reparación sí pueden provenir del inventario cuando estén disponibles.
+- En Expediente/POS Técnico, una pieza seleccionada del inventario se asocia a la reparación correspondiente y conserva el costo histórico de esa utilización.
+- El hecho de que una pieza pueda utilizarse en una reparación no convierte esa utilización en una venta del POS Normal.
+- POS Normal vende productos directamente; Expediente/POS Técnico consume piezas del mismo inventario para una reparación.
+- Los movimientos de inventario deben conservar trazabilidad histórica.
+
+#### Promociones y descuentos
+- Las promociones se conectan con las reglas de Cliente/Fidelidad/Promociones ya definidas.
+- El POS no inventa ni permite un descuento libre que sustituya las reglas configuradas.
+- Si existe un beneficio elegible, el sistema puede informarlo y aplicar el resultado permitido por la regla.
+- Las ventas históricas conservan el beneficio aplicado.
+
+#### Devoluciones
+- Las devoluciones de productos vendidos directamente pertenecen al POS Normal.
+- Una devolución no modifica silenciosamente la venta original.
+- Debe generar los movimientos compensatorios correspondientes de dinero e inventario.
+- Las devoluciones/correcciones relevantes quedan auditadas.
+- Los problemas posteriores de una reparación se manejan mediante garantía, no como devolución del POS Normal.
+
+#### Cancelación y operaciones cerradas
+- Cancelar una captura antes del cierre no genera una operación financiera.
+- Una operación ya cerrada no se edita para alterar el pasado.
+- Una devolución, reversión o corrección posterior se realiza mediante movimientos compensatorios y conserva auditoría.
+
+#### Verificador de precios
+- El POS Normal tendrá un acceso rápido de mostrador para consultar precios sin iniciar una venta.
+- Atajo inicial definido: F6.
+- F6 abre una ventana flotante UI Glass.
+- La ventana funciona como herramienta independiente, con foco directo en el campo de búsqueda.
+- Permite escanear un código de barras o introducir manualmente el código.
+- Al encontrar el producto muestra al menos nombre y precio actual.
+- Permite consultar otro producto sin entrar al flujo de venta.
+- No agrega productos al carrito.
+- No genera operación financiera.
+- No modifica inventario.
+- No requiere cliente.
+- Puede cerrarse rápidamente y devolver el control al flujo anterior.
+
+#### Reportes y auditoría
+- Las ventas de productos alimentan la infraestructura financiera, inventario, caja, auditoría y reportes comunes.
+- Los reportes consumen los datos registrados y no reconstruyen las ventas desde la interfaz del POS.
+- Las acciones administrativas relevantes del POS Normal quedan sujetas a la bitácora de auditoría.
+- El POS Normal no contiene lógica de diagnóstico, expediente, garantía de reparación ni POS Técnico.
 
 ---
 
@@ -277,12 +338,17 @@ Las acciones operativas normales, como notas, diagnóstico, estados o consultas,
 
 ### 8. POS Normal / Productos
 - POS separado de Reparación.
-- Ventas de productos.
-- Inventario.
-- Promociones.
-- Devoluciones.
-- Reportes.
-- Comparte infraestructura financiera, caja y auditoría.
+- Permite ventas directas de productos del inventario existente.
+- El inventario es único y compartido con Expediente/POS Técnico; no existe un inventario paralelo.
+- Las piezas de reparación sí pueden salir del mismo inventario cuando se utilizan en una reparación, pero esa utilización no se convierte en una venta del POS Normal.
+- Ventas, cantidades y precios históricos.
+- Cliente opcional.
+- Promociones según las reglas de Cliente/Fidelidad/Promociones.
+- Devoluciones mediante movimientos compensatorios, sin alterar silenciosamente operaciones históricas.
+- Comparte infraestructura financiera, caja, inventario, auditoría y reportes.
+- Incluye Verificador de precios como herramienta rápida de mostrador mediante F6.
+- El Verificador de precios abre una ventana flotante UI Glass, permite escaneo o captura de código y muestra el precio sin iniciar una venta ni modificar inventario.
+- No contiene lógica de diagnóstico, expediente, garantía de reparación ni POS Técnico.
 
 ### 9. Promociones
 - Solo clientes registrados pueden ser elegibles.
@@ -333,6 +399,7 @@ Los nombres/números pueden consolidarse durante implementación si la estructur
 - [TRANSICIÓN-C4] entrada a D1 POS normal
 - [ARQUITECTURA] Cliente/Fidelidad/Promociones congelada
 - [ARQUITECTURA] Garantías congelada
+- [ARQUITECTURA] POS Normal / Productos congelado
 
 ## Fuera de este bloque
 - Emme.
