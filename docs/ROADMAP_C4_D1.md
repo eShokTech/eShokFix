@@ -9,6 +9,85 @@ Fecha de actualización: 25 de septiembre de 2026
 - La rama protegida NO debe modificarse.
 - Siguiente trabajo aprobado: mega actualización C4/D1 financiera y POS.
 
+## Revisión funcional por apartados
+
+Esta revisión descompone C4/D1 en apartados funcionales más pequeños. El objetivo es validar primero la arquitectura y las reglas de negocio antes de implementar nuevas piezas.
+
+### Apartado 1. Dinero y monedas
+**Estado: BASE CORRECTA / CONGELADO**
+
+- Moneda principal del sistema: MXN.
+- El expediente puede conservar su moneda base.
+- Un pago tiene su propia moneda.
+- Efectivo puede recibirse en MXN o USD.
+- Tarjeta y transferencia operan en MXN.
+- El tipo de cambio operativo es decidido por el taller desde Configuración.
+- El tipo de cambio operativo se utiliza en POS y queda guardado históricamente en cada pago.
+- Información externa, por ejemplo Banxico, será únicamente referencial/visual.
+- Una referencia externa jamás modifica precios, cobros, operaciones históricas ni el tipo de cambio operativo.
+- Internet no debe ser dependencia del funcionamiento del POS.
+
+### Apartado 2. Pagos y movimientos de caja
+**Estado: BASE CORRECTA / DEUDA FUTURA EN REVERSOS Y DEVOLUCIONES**
+
+- POS → `RepairPaymentLine` → `FinancialPayment` → `CashMovement`.
+- Se permiten múltiples pagos en una misma operación.
+- Método de pago y moneda son conceptos separados.
+- Se conserva importe recibido, importe aplicado, cambio, moneda, tipo de cambio y referencia.
+- Transferencia y tarjeta pueden conservar referencia.
+- El cambio genera movimiento de caja correspondiente.
+- Las operaciones cerradas no deben editarse para alterar el pasado.
+- Correcciones, cancelaciones o devoluciones futuras deben realizarse mediante movimientos compensatorios/reversos y conservar auditoría.
+- Falta implementar formalmente el flujo completo de reversos/devoluciones.
+
+### Apartado 3. Cliente / Fidelidad / Promociones / Descuentos
+**Estado: ARQUITECTURA DEFINIDA / IMPLEMENTACIÓN PENDIENTE / CONGELADO**
+
+La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento editable desde POS.
+
+#### En Clientes
+- Mostrar comportamiento del cliente mediante información y gráficas.
+- Mostrar promociones activas/disponibles únicamente cuando existan.
+- Mostrar promociones y beneficios que ya fueron aplicados.
+- Si el cliente no tiene promociones disponibles, no se mostrará una sección vacía o artificial; se mantiene principalmente la información de comportamiento.
+- La fidelidad debe ser informativa y útil para entender la relación del cliente con el taller.
+
+#### En Configuración
+- El taller/Admin define las reglas de fidelidad y promociones.
+- Las condiciones, vigencia, restricciones y beneficio pertenecen a la promoción/regla, no al cliente como descuento fijo.
+- No se debe permitir que el cajero invente o modifique manualmente el descuento desde POS.
+
+#### Motor de fidelidad
+- El sistema determina si un cliente cumple las condiciones.
+- Una promoción elegible se presenta como beneficio disponible.
+- POS recibe el resultado de elegibilidad.
+- POS informa y permite aplicar la promoción, pero no modifica sus reglas.
+- La aplicación queda registrada históricamente con la promoción/beneficio, importe descontado, operación y fecha.
+- Cambiar una promoción posteriormente no modifica las ventas históricas.
+
+#### Relación con el POS actual
+- La infraestructura financiera existente ya soporta descuento dentro del cálculo de la operación.
+- El descuento actual del POS no se convierte todavía en un motor de fidelidad.
+- Primero se construye Cliente/Fidelidad/Promociones y después se conecta su resultado al POS.
+- No se agrega un campo libre de descuento al POS.
+
+### Apartado 4. Pendiente de revisión
+**Estado: POR REVISAR**
+
+### Apartado 5. Pendiente de revisión
+**Estado: POR REVISAR**
+
+### Apartado 6. Pendiente de revisión
+**Estado: POR REVISAR**
+
+### Apartado 7. Pendiente de revisión
+**Estado: POR REVISAR**
+
+### Apartado 8. Pendiente de revisión
+**Estado: POR REVISAR**
+
+---
+
 ## Arquitectura aprobada C4/D1
 
 ### 1. Infraestructura financiera
