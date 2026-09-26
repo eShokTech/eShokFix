@@ -386,7 +386,7 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
                 created_at,
                 updated_at
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 folio,
@@ -607,7 +607,9 @@ def get_service_order_by_folio(folio: str) -> ServiceOrder | None:
                 customer_name,
                 customer_phone,
                 public_token,
-                include_qr
+                include_qr,
+                repair_type_id,
+                repair_variant_id
             FROM service_orders
             WHERE folio = ?
             """,
@@ -663,7 +665,9 @@ def get_service_order_by_token(
                 customer_name,
                 customer_phone,
                 public_token,
-                include_qr
+                include_qr,
+                repair_type_id,
+                repair_variant_id
             FROM service_orders
             WHERE public_token = ?
             """,
@@ -716,7 +720,9 @@ def get_service_orders() -> list[ServiceOrder]:
                 ) AS customer_name,
                 service_orders.customer_phone,
                 service_orders.public_token,
-                service_orders.include_qr
+                service_orders.include_qr,
+                service_orders.repair_type_id,
+                service_orders.repair_variant_id
             FROM service_orders
             LEFT JOIN clients
                 ON clients.id = service_orders.client_id
