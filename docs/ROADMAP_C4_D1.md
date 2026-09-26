@@ -126,8 +126,37 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 - Las garantías anteriores no se sobreescriben.
 - Una reparación posterior del mismo cliente/equipo genera su propia garantía.
 
-### Apartado 6. Pendiente de revisión
-**Estado: POR REVISAR**
+### Apartado 6. POS Técnico / Rentabilidad
+**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
+
+- POS Técnico es un módulo interno posterior al cobro. Su función es responder cuánto costó realmente la reparación y qué resultado dejó.
+- Puede ser opcional o obligatorio según configuración del taller y puede completarse posteriormente cuando esté pendiente.
+- Modelo simple permitido: costo $200 + ganancia $500 = venta $700.
+- Resultado = venta - costos directos asociados a la reparación.
+- Se permiten resultados negativos cuando representan una pérdida real.
+- No se incluyen como costo directo gastos generales como renta, luz, préstamos, administración o impuestos.
+- El taller puede trabajar con desglose de costos directos o con método por porcentaje, según configuración.
+- La mano de obra, en modo de costos directos, es manual.
+- Pueden existir pieza, mano de obra, consumibles, envío, comisiones, otros y conceptos personalizados. Los conceptos no utilizados no deben aparecer.
+- POS Técnico mantiene una visual limpia. Los desgloses completos pueden aparecer en ticket interno y reportes, no necesariamente en la pantalla principal.
+- Un expediente puede contener múltiples reparaciones. Cada reparación conserva sus propios costos, piezas y resultado, y el sistema puede mostrar resultado por reparación y acumulado del expediente.
+- Cada reparación puede usar múltiples piezas y cantidades mayores a 1. Cuando corresponda, el mismo producto se consolida por cantidad.
+- Las piezas de inventario usan la misma búsqueda de productos del POS normal. Al seleccionarlas, se asocian a la reparación, se descuenta inventario y se toma su costo histórico para esa utilización.
+- Las piezas externas registran pieza, proveedor y costo, con cantidad cuando aplique. Un proveedor escrito manualmente queda solo en esa reparación. Los proveedores preconfigurados son opcionales.
+- Cambios posteriores del costo de inventario no modifican el costo histórico de reparaciones anteriores.
+- Una merma o daño de pieza durante una reparación se registra como movimiento de inventario y puede quedar asociado a la reparación; su costo puede formar parte del resultado real de esa reparación. No se crea un sistema paralelo de mermas dentro de POS Técnico.
+- El técnico responsable se toma automáticamente del usuario que registra. Si quien registra es recepción, puede cambiarlo por un técnico previamente registrado.
+- No se implementará por ahora medición de tiempo de reparación.
+- La rentabilidad no se utilizará como sistema de presión, competencia o evaluación entre técnicos.
+- Mientras esté pendiente/abierto, POS Técnico puede editarse normalmente. Una vez cerrado, las correcciones requieren permiso de administrador.
+- Las correcciones conservan valor anterior, valor nuevo, dato/zona afectada, usuario, fecha y hora y motivo cuando corresponda. No sobrescriben el pasado.
+- Si se corrige una pieza de inventario, se revierte el movimiento anterior y se aplica el nuevo movimiento correspondiente, manteniendo coherencia histórica.
+- Si faltan datos/configuración para calcular rentabilidad, no se inventa un resultado. Se informa que la rentabilidad está pendiente y qué configuración falta.
+- Todo lo numerable puede convertirse en estadísticas/gráficas. Todo lo descriptivo permanece como nota dentro del reporte de la venta/reparación.
+- Las gráficas y métricas se muestran bajo demanda o cuando estén habilitadas. El sistema puede contener mucha información sin contaminar la visual principal.
+- No se implementará rentabilidad por técnico como métrica de presión o evaluación.
+- Las devoluciones pertenecen al POS normal de productos/artículos vendidos sin instalación. En reparaciones, un problema posterior se maneja mediante garantía y su aplicación cuando corresponda.
+- La arquitectura debe ser extensible para agregar nuevos métodos de cálculo, costos, métricas, gráficas y reportes sin reconstruir POS Técnico desde cero.
 
 ### Apartado 7. Pendiente de revisión
 **Estado: POR REVISAR**
