@@ -763,12 +763,12 @@ class GlassHeader(QWidget):
         # SETTINGS
         # -----------------------------------------------------
 
-        settings = SettingsButton(
+        self.settings_button = SettingsButton(
             right_zone
         )
 
         right_layout.addWidget(
-            settings,
+            self.settings_button,
             0,
             Qt.AlignmentFlag.AlignVCenter,
         )
