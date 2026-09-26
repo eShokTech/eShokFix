@@ -2191,6 +2191,16 @@ class NewServiceView(QWidget):
                     f"Referencia: {reference}"
                 )
 
+            if self.selected_repair_type_id is None:
+                raise ValueError("Selecciona el tipo de reparación.")
+
+            selected_repair = get_repair_type(self.selected_repair_type_id)
+            if selected_repair is None or not selected_repair.active:
+                raise ValueError("La reparación seleccionada ya no está disponible.")
+
+            if selected_repair.has_variants and self.selected_repair_variant_id is None:
+                raise ValueError("Selecciona la variante de la reparación.")
+
             order = ServiceOrder(
                 client_id=client_id,
                 device_id=device_id,
