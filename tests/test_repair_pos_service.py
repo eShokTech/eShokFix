@@ -57,6 +57,24 @@ def test_usd_payment_uses_exchange_rate(order, monkeypatch):
     assert draft.payments[0].change_amount == pytest.approx(25)
 
 
+def test_secondary_currency_requires_cash(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    with pytest.raises(ValueError, match="solo puede cobrarse en efectivo"):
+        repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TARJETA", 75, "USD", 20, "ABC")])
+
+
+def test_transfer_requires_reference(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    with pytest.raises(ValueError, match="requiere una referencia"):
+        repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TRANSFERENCIA", 1500, "MXN", 1, "")])
+
+
+def test_card_requires_reference(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    with pytest.raises(ValueError, match="requiere una referencia"):
+        repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TARJETA", 1500, "MXN", 1, "")])
+
+
 def test_print_mode_does_not_change_financial_values(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
     lines = [RepairPaymentLine("EFECTIVO", 1500)]
