@@ -701,6 +701,8 @@ class RepairPOSDialog(QDialog):
             _, resolved_days, resolved_applies = resolve_warranty_for_service(
                 self.order.failure_description or "",
                 fallback_days=max(int(self.order.warranty_days or 0), 0),
+                repair_type_id=self.order.repair_type_id,
+                repair_variant_id=self.order.repair_variant_id,
             )
             current_days = int(resolved_days) if resolved_applies else 0
 
@@ -1191,6 +1193,8 @@ class RepairPOSDialog(QDialog):
             rule, days, applies = resolve_warranty_for_service(
                 self.order.failure_description or "",
                 fallback_days=self.order.warranty_days or 0,
+                repair_type_id=self.order.repair_type_id,
+                repair_variant_id=self.order.repair_variant_id,
             )
             if self.warranty_days_override is not None:
                 days = self.warranty_days_override
