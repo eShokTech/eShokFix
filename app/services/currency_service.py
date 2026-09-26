@@ -144,6 +144,11 @@ def get_exchange_rate(code: str, base_currency: str | None = None) -> float:
     if code == base:
         return 1.0
 
+    if base != get_main_currency():
+        raise ValueError(
+            "El tipo de cambio solo puede consultarse respecto a la moneda principal configurada."
+        )
+
     rates = get_exchange_rates()
     rate = rates.get(code)
     if rate is None or rate <= 0:
@@ -156,6 +161,10 @@ def set_exchange_rate(code: str, rate: float, base_currency: str | None = None) 
     base = (base_currency or get_main_currency()).strip().upper()
     if code not in CURRENCY_CATALOG or base not in CURRENCY_CATALOG:
         raise ValueError("La moneda indicada no existe en el catálogo.")
+    if base != get_main_currency():
+        raise ValueError(
+            "El tipo de cambio solo puede configurarse respecto a la moneda principal."
+        )
     if code == base:
         if abs(float(rate) - 1.0) > 0.000001:
             raise ValueError("La moneda principal siempre debe tener tipo de cambio 1.")
