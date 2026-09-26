@@ -10,7 +10,7 @@ from app.models.repair_pos import RepairPaymentLine
 from app.services.repair_finalization_service import finalize_repair
 from app.services.auth_service import authenticate_admin_password
 from app.services.repair_pos_service import (
-    SUPPORTED_CURRENCIES,
+
     get_enabled_payment_methods,
     get_usd_exchange_rate,
     prepare_repair_pos,
