@@ -10,6 +10,8 @@ class ServiceOrder:
 
     client_id: int | None = None
     device_id: int | None = None
+    repair_type_id: int | None = None
+    repair_variant_id: int | None = None
 
     customer_name: str = ""
     customer_phone: str = ""
