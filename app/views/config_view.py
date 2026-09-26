@@ -27,6 +27,7 @@ from app.services.currency_service import (
     set_main_currency,
 )
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.views.repair_catalog_dialog import RepairCatalogDialog
 
 
 EVIDENCE_STORAGE_SETTING = "evidence_storage_path"
@@ -314,7 +315,45 @@ class ConfigView(QWidget):
         currency_layout.addLayout(currency_buttons)
         root.addWidget(currency_card)
 
+        # ============================================================
+        # REPARACIONES Y GARANTÍAS
+        # ============================================================
+
+        repair_card = QFrame()
+        repair_card.setObjectName("sectionCard")
+        repair_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
+
+        repair_layout = QVBoxLayout(repair_card)
+        repair_layout.setContentsMargins(22, 20, 22, 20)
+        repair_layout.setSpacing(10)
+
+        repair_title = QLabel("Reparaciones y garantías")
+        repair_title.setObjectName("sectionTitle")
+        repair_layout.addWidget(repair_title)
+
+        repair_description = QLabel(
+            "Administra las reparaciones que ofrece el taller y define "
+            "si cada una aplica garantía y por cuántos días."
+        )
+        repair_description.setObjectName("sectionDescription")
+        repair_description.setWordWrap(True)
+        repair_layout.addWidget(repair_description)
+
+        repair_button_row = QHBoxLayout()
+        repair_button_row.addStretch()
+        self.repair_catalog_button = QPushButton("Administrar reparaciones")
+        self.repair_catalog_button.setObjectName("saveButton")
+        self.repair_catalog_button.clicked.connect(self.open_repair_catalog)
+        repair_button_row.addWidget(self.repair_catalog_button)
+        repair_layout.addLayout(repair_button_row)
+
+        root.addWidget(repair_card)
+
         root.addStretch()
+
+    def open_repair_catalog(self):
+        dialog = RepairCatalogDialog(self)
+        dialog.exec()
 
     # ================================================================
     # MONEDAS
