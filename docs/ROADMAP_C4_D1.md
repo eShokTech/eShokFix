@@ -71,11 +71,60 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 - Primero se construye Cliente/Fidelidad/Promociones y después se conecta su resultado al POS.
 - No se agrega un campo libre de descuento al POS.
 
-### Apartado 4. Pendiente de revisión
-**Estado: POR REVISAR**
+### Apartado 4. Servicios / Órdenes / Estados
+**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
 
-### Apartado 5. Pendiente de revisión
-**Estado: POR REVISAR**
+- Los estados son principalmente una ayuda visual y operativa.
+- No se convierten en un sistema complejo de permisos, roles o flujos obligatorios.
+- Sirven para identificar rápidamente en qué proceso se encuentra un equipo, especialmente en talleres con técnico y recepcionista.
+- En un taller administrado por una sola persona, el dueño/técnico simplemente actualiza el estado hasta `LISTO` para habilitar Entregar/Cobrar.
+- Estados internos actuales: `REGISTRADO`, `DIAGNÓSTICO`, `ESPERANDO AUTORIZACIÓN`, `EN REPARACIÓN`, `LISTO`, `ENTREGADO`, `CANCELADO`.
+- La representación visual simplificada puede mostrar: `RECIBIDO`, `EN PROCESO`, `LISTO`, `ENTREGADO`.
+- `LISTO` significa reparación terminada y preparada para entrega/cobro.
+- El flujo `LISTO → Entregar/Cobrar → POS → cierre financiero → ENTREGADO` es el camino de entrega.
+- `ENTREGADO` es terminal para cambios operativos.
+- Fuera de Expediente, no se requiere un botón independiente de Estado; los controles de estado deben poder activarse directamente.
+- El comportamiento visual dentro de Expediente queda sin cambios por ahora.
+- Los permisos quedan reservados para acciones sensibles como configuración, excepciones de garantía, cancelaciones/reversiones, promociones y administración.
+
+### Apartado 5. Garantías
+**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
+
+#### Reglas
+- La garantía se define directamente según el tipo de reparación/servicio seleccionado.
+- No se dependerá principalmente de interpretar texto libre para detectar qué garantía corresponde.
+- Cada tipo de reparación puede tener una regla configurable por el taller.
+- La regla define duración y si el servicio tiene o no garantía.
+- Ejemplos de referencia actuales: pantalla 90 días, batería 90 días, centro de carga 30 días, software 7 días, diagnóstico sin garantía.
+- Las reglas pueden cambiar para servicios futuros sin modificar garantías históricas.
+- 0 días significa sin garantía.
+
+#### Condiciones
+- Cada regla de garantía tendrá condiciones escritas configurables por el taller.
+- El texto puede indicar qué cubre y qué no cubre.
+- Ejemplo: defecto de la pantalla sí; golpes, caídas, humedad, líquidos, presión, daño físico o manipulación de terceros no.
+- Las condiciones efectivamente aplicadas se copian a la garantía histórica del servicio.
+- El texto de garantía debe poder imprimirse en el ticket.
+
+#### Aplicación
+- La garantía oficial nace únicamente durante el cierre definitivo de la reparación.
+- La garantía aplicada pertenece al servicio realizado, no al cliente ni al equipo.
+- La información histórica debe conservar días otorgados, fecha de inicio, fecha de vencimiento y condiciones originales.
+- Un cambio posterior en Configuración no modifica garantías anteriores.
+- Un override administrativo queda sujeto a auditoría.
+
+#### Consulta y visual
+- Debe poder consultarse si la garantía está vigente, vencida o si el servicio no tiene garantía.
+- Mostrar fecha de inicio, fecha de vencimiento y días restantes.
+- La visual aprobada será una línea de tiempo clara que muestre dónde comenzó la garantía, cuánto ha transcurrido y cuánto falta hasta el vencimiento.
+- Ejemplo conceptual: `INICIO → avance actual → VENCIMIENTO`, acompañado de días restantes.
+- La visual debe funcionar tanto para garantías vigentes como vencidas, mostrando claramente el punto de inicio y el final del periodo.
+- La gráfica es parte de la experiencia funcional de garantía, no un adorno independiente.
+
+#### Historial
+- Cada garantía aplicada queda registrada.
+- Las garantías anteriores no se sobreescriben.
+- Una reparación posterior del mismo cliente/equipo genera su propia garantía.
 
 ### Apartado 6. Pendiente de revisión
 **Estado: POR REVISAR**
@@ -170,6 +219,7 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 8. Bloque H: auditoría.
 9. D1 ampliado: POS normal/productos.
 10. Reportes.
+11. Cliente/Fidelidad/Promociones: desarrollo conforme a la revisión funcional y conexión posterior con POS.
 
 ## Migraciones previstas
 - 011 financial_operations
@@ -194,6 +244,8 @@ Los nombres/números pueden consolidarse durante implementación si la estructur
 - [PROGRESO-C4] auditoría
 - [COMPLETADO-C4] cierre de mega actualización C4
 - [TRANSICIÓN-C4] entrada a D1 POS normal
+- [ARQUITECTURA] Cliente/Fidelidad/Promociones congelada
+- [ARQUITECTURA] Garantías congelada
 
 ## Fuera de este bloque
 - Emme.
