@@ -158,8 +158,66 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 - Las devoluciones pertenecen al POS normal de productos/artículos vendidos sin instalación. En reparaciones, un problema posterior se maneja mediante garantía y su aplicación cuando corresponda.
 - La arquitectura debe ser extensible para agregar nuevos métodos de cálculo, costos, métricas, gráficas y reportes sin reconstruir POS Técnico desde cero.
 
-### Apartado 7. Pendiente de revisión
-**Estado: POR REVISAR**
+### Apartado 7. Auditoría
+**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
+
+La auditoría es una bitácora administrativa de integridad del sistema. Su objetivo es conservar evidencia de las acciones relevantes, especialmente aquellas que pueden afectar dinero, inventario, servicios, garantías, configuración, seguridad o integridad histórica.
+
+#### Qué se registra
+- Solo se registran acciones y cambios relevantes.
+- Se registran operaciones financieras y cambios que afecten dinero.
+- Se registran cancelaciones, reversiones, devoluciones y correcciones administrativas cuando correspondan.
+- Se registran movimientos relevantes de inventario.
+- Se registran correcciones de POS Técnico y cambios sobre información ya cerrada.
+- Se registran excepciones o cambios administrativos de garantías.
+- Se registran cambios relevantes de precios, promociones y configuración sensible.
+- Se registran altas, bajas o cambios delicados de usuarios y permisos.
+- Se registran otras acciones administrativas que puedan comprometer la integridad del sistema.
+- No se registran acciones triviales de interfaz como abrir una pantalla, cambiar de pestaña, realizar búsquedas, seleccionar algo y cancelar, ni actividad visual sin efecto real.
+
+#### Estructura del evento
+Cada evento de auditoría conserva, cuando corresponda:
+- Usuario que realizó la acción.
+- Módulo/contexto.
+- Entidad afectada.
+- Acción realizada.
+- Fecha y hora.
+- Valor anterior y valor nuevo cuando exista un cambio.
+- Referencia relacionada con la operación.
+- Motivo, cuando la acción lo requiera.
+
+#### Motivo obligatorio
+El motivo no se solicita para absolutamente todo. Solo será obligatorio en acciones realmente delicadas, por ejemplo:
+- Override de garantía.
+- Reversión o devolución.
+- Corrección de una operación ya cerrada.
+- Corrección histórica de POS Técnico.
+- Ajuste importante de inventario.
+- Cambios sensibles de configuración.
+- Cambios de usuarios/permisos.
+- Cancelaciones administrativas delicadas.
+
+Las acciones operativas normales, como notas, diagnóstico, estados o consultas, no deben convertirse artificialmente en trámites administrativos.
+
+#### Consulta administrativa
+- La bitácora completa se almacena internamente de forma unificada.
+- La consulta visual pertenece al administrador.
+- El administrador selecciona un único módulo/contexto para consultar en pantalla. No se mezclan dos módulos distintos en la misma vista de consulta.
+- La selección debe permitir ver exactamente el contexto que el administrador busca.
+- Se podrán aplicar filtros por fecha, usuario, acción, entidad y referencia cuando exista.
+- La vista debe permitir abrir el detalle de un evento y consultar sus valores anterior/nuevo, usuario, fecha/hora, módulo, entidad, acción, referencia y motivo cuando aplique.
+
+#### Integridad
+- La auditoría es append-only.
+- No se puede eliminar un evento desde el uso normal de la aplicación.
+- Las correcciones nunca modifican ni sobrescriben el evento original; generan un nuevo evento relacionado.
+- La bitácora debe conservar suficiente información para reconstruir qué ocurrió y quién realizó la acción.
+
+#### Exportación y almacenamiento
+- La auditoría podrá exportarse para respaldo, revisión o entrega administrativa.
+- La exportación no implica borrar automáticamente la bitácora.
+- Si en el futuro se requiere liberar espacio, deberá existir un proceso administrativo separado de archivo/liberación, con respaldo verificable y referencia al archivo generado antes de retirar datos del almacenamiento activo.
+- El formato de exportación se decidirá durante la implementación según las necesidades reales del taller; una imagen puede ser una opción de representación, pero no se asume que siempre será el formato más eficiente para almacenamiento.
 
 ### Apartado 8. Pendiente de revisión
 **Estado: POR REVISAR**
