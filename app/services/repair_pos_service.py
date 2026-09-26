@@ -3,23 +3,21 @@ from dataclasses import replace
 
 from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
 from app.services.config_service import get_setting, set_setting
+from app.services.currency_service import (
+    get_enabled_currencies,
+    get_exchange_rate,
+    get_main_currency,
+)
 from app.services.service_order_service import STATUS_LISTO, get_service_order
 
 
 PAYMENT_METHODS_SETTING = "payment_methods_enabled"
-USD_EXCHANGE_RATE_SETTING = "usd_exchange_rate"
 DEFAULT_PAYMENT_METHODS = ("EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO")
-SUPPORTED_CURRENCIES = {"MXN", "USD"}
 
 
 def get_usd_exchange_rate() -> float:
-    """Obtiene el tipo de cambio USD configurado por el negocio."""
-    raw = get_setting(USD_EXCHANGE_RATE_SETTING, "1")
-    try:
-        rate = float(raw)
-    except (TypeError, ValueError):
-        rate = 1.0
-    return rate if rate > 0 else 1.0
+    """Compatibilidad temporal para código/UI anterior al motor multimoneda."""
+    return get_exchange_rate("USD")
 
 
 def _money(value: float) -> float:
@@ -59,30 +57,43 @@ def set_enabled_payment_methods(methods: list[str]) -> list[str]:
 def _validate_payment_line(line: RepairPaymentLine, base_currency: str) -> None:
     method = (line.payment_method or "").strip().upper()
     currency = (line.currency_code or "").strip().upper()
+    enabled_currencies = get_enabled_currencies()
+
     if not method:
         raise ValueError("El método de pago es obligatorio.")
     if method not in get_enabled_payment_methods():
         raise ValueError(f"El método de pago {method} no está habilitado.")
-    if currency not in SUPPORTED_CURRENCIES:
-        raise ValueError("La moneda del pago no es compatible.")
-    if base_currency not in SUPPORTED_CURRENCIES:
-        raise ValueError("La moneda del expediente no es compatible.")
+    if currency not in enabled_currencies:
+        raise ValueError(f"La moneda {currency} no está habilitada para este negocio.")
+    if base_currency not in enabled_currencies:
+        raise ValueError(f"La moneda base {base_currency} no está habilitada.")
     if line.received_amount <= 0:
         raise ValueError("El importe recibido debe ser mayor que cero.")
-    configured_rate = get_usd_exchange_rate()
 
-    if currency == "USD":
-        if abs(line.exchange_rate - configured_rate) > 0.000001:
-            raise ValueError(
-                "El tipo de cambio del dólar debe usar el valor configurado en eShokFix."
-            )
-    elif abs(line.exchange_rate - 1) > 0.000001:
+    # Las monedas distintas de la moneda base solo se aceptan en efectivo.
+    # Transferencias y tarjetas permanecen en la moneda base del negocio.
+    if currency != base_currency and method != "EFECTIVO":
         raise ValueError(
-            "La moneda local no puede usar un tipo de cambio distinto de 1."
+            "Una moneda distinta de la moneda principal solo puede cobrarse en efectivo."
+        )
+
+    if method in {"TRANSFERENCIA", "TARJETA"} and not (line.reference or "").strip():
+        raise ValueError(
+            f"{method.title()} requiere una referencia."
+        )
+
+    configured_rate = get_exchange_rate(currency, base_currency)
+    if abs(line.exchange_rate - configured_rate) > 0.000001:
+        raise ValueError(
+            f"El tipo de cambio de {currency} debe usar el valor configurado en eShokFix."
         )
 
 
-def _allocate_payments(lines: list[RepairPaymentLine], balance_due: float, base_currency: str) -> tuple[list[RepairPaymentLine], float, float, float]:
+def _allocate_payments(
+    lines: list[RepairPaymentLine],
+    balance_due: float,
+    base_currency: str,
+) -> tuple[list[RepairPaymentLine], float, float, float]:
     remaining = _money(balance_due)
     total_received_base = 0.0
     total_change_base = 0.0
@@ -108,7 +119,12 @@ def _allocate_payments(lines: list[RepairPaymentLine], balance_due: float, base_
     return allocated, total_applied, total_received_base, total_change_base
 
 
-def prepare_repair_pos(order_id: int, payment_lines: list[RepairPaymentLine] | None = None, discount: float = 0.0, print_ticket: bool = True) -> RepairPOSDraft:
+def prepare_repair_pos(
+    order_id: int,
+    payment_lines: list[RepairPaymentLine] | None = None,
+    discount: float = 0.0,
+    print_ticket: bool = True,
+) -> RepairPOSDraft:
     order = get_service_order(order_id)
     if order is None:
         raise ValueError("El expediente no existe.")
@@ -127,7 +143,11 @@ def prepare_repair_pos(order_id: int, payment_lines: list[RepairPaymentLine] | N
 
     lines = list(payment_lines or [])
     if lines:
-        allocated, applied, received, change = _allocate_payments(lines, balance_due, order.currency_code)
+        allocated, applied, received, change = _allocate_payments(
+            lines,
+            balance_due,
+            order.currency_code,
+        )
     else:
         allocated, applied, received, change = [], 0.0, 0.0, 0.0
 
@@ -152,4 +172,10 @@ def prepare_repair_pos(order_id: int, payment_lines: list[RepairPaymentLine] | N
 
 def cancel_repair_pos(draft: RepairPOSDraft) -> RepairPOSDraft:
     """Cancela el checkout temporal sin tocar caja, garantía ni estado del expediente."""
-    return replace(draft, payments=[], total_applied=0.0, total_received_base=0.0, total_change_base=0.0)
+    return replace(
+        draft,
+        payments=[],
+        total_applied=0.0,
+        total_received_base=0.0,
+        total_change_base=0.0,
+    )
