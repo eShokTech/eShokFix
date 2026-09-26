@@ -11,6 +11,7 @@ from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_selection import GlassRadioButton
+from app.services.repair_type_service import get_repair_types, get_repair_type
 
 
 class PatternWidget(QWidget):
@@ -198,6 +199,8 @@ class NewServiceView(QWidget):
         self.current_page = 0
         self.selected_client_id = None
         self.selected_device_id = None
+        self.selected_repair_type_id = None
+        self.selected_repair_variant_id = None
 
         self.setObjectName("NewServiceView")
 
@@ -397,6 +400,7 @@ class NewServiceView(QWidget):
         """)
 
         self.build_ui()
+        self.load_repair_catalog()
 
     def build_ui(self):
         root = QVBoxLayout(self)
@@ -778,18 +782,24 @@ class NewServiceView(QWidget):
         service_layout.addLayout(service_header)
 
         self.service_combo = GlassComboBox()
-        self.service_combo.addItems([
-            "Cambio de pantalla",
-            "Cambio de batería",
-            "Cambio de centro de carga",
-            "Diagnóstico",
-            "Liberación / IMEI",
-            "Otro",
-        ])
-
-        service_layout.addWidget(
-            self.service_combo
+        self.service_combo.setPlaceholderText("Selecciona la reparación")
+        self.service_combo.currentIndexChanged.connect(
+            self.on_repair_type_changed
         )
+        service_layout.addWidget(self.service_combo)
+
+        self.variant_label = QLabel("Tipo / variante")
+        self.variant_label.setObjectName("Hint")
+        self.variant_label.hide()
+        service_layout.addWidget(self.variant_label)
+
+        self.variant_combo = GlassComboBox()
+        self.variant_combo.setPlaceholderText("Selecciona la variante")
+        self.variant_combo.currentIndexChanged.connect(
+            self.on_repair_variant_changed
+        )
+        self.variant_combo.hide()
+        service_layout.addWidget(self.variant_combo)
 
         self.failure_input = QTextEdit()
         self.failure_input.setPlaceholderText(
@@ -2001,6 +2011,42 @@ class NewServiceView(QWidget):
         self.current_page = 0
         self.update_balance()
 
+    def load_repair_catalog(self):
+        if not hasattr(self, "service_combo"):
+            return
+        self.service_combo.clear()
+        self.variant_combo.clear()
+        self.selected_repair_type_id = None
+        self.selected_repair_variant_id = None
+        for repair in get_repair_types(active_only=True):
+            self.service_combo.addItem(repair.name, repair.id)
+        if self.service_combo.count() > 0:
+            self.service_combo.setCurrentIndex(0)
+
+    def on_repair_type_changed(self, *_):
+        self.selected_repair_type_id = self.service_combo.currentData()
+        self.selected_repair_variant_id = None
+        self.variant_combo.clear()
+        if self.selected_repair_type_id is None:
+            self.variant_label.hide()
+            self.variant_combo.hide()
+            return
+        repair = get_repair_type(self.selected_repair_type_id)
+        if repair is None or not repair.has_variants:
+            self.variant_label.hide()
+            self.variant_combo.hide()
+            return
+        for variant in repair.variants:
+            if variant.active:
+                self.variant_combo.addItem(variant.name, variant.id)
+        self.variant_label.show()
+        self.variant_combo.show()
+        if self.variant_combo.count() == 1:
+            self.variant_combo.setCurrentIndex(0)
+
+    def on_repair_variant_changed(self, *_):
+        self.selected_repair_variant_id = self.variant_combo.currentData()
+
     def create_service(self):
         if not self.validate_payment():
             return
@@ -2148,6 +2194,8 @@ class NewServiceView(QWidget):
             order = ServiceOrder(
                 client_id=client_id,
                 device_id=device_id,
+                repair_type_id=self.selected_repair_type_id,
+                repair_variant_id=self.selected_repair_variant_id,
                 customer_name=client_name,
                 customer_phone=client_phone,
                 failure_description=full_failure,
