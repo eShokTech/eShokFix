@@ -2,6 +2,7 @@ import re
 
 from app.database.database import get_connection
 from app.models.warranty_rule import WarrantyRule
+from app.services.repair_type_service import resolve_repair_warranty
 
 
 def _normalize_text(value: str | None) -> str:
@@ -276,17 +277,27 @@ def resolve_warranty_rule(
 
 
 def resolve_warranty_for_service(
-    repair_description: str,
+    repair_description: str = "",
     fallback_days: int = 0,
     connection=None,
+    repair_type_id: int | None = None,
+    repair_variant_id: int | None = None,
 ) -> tuple[WarrantyRule | None, int, bool]:
-    """Devuelve (regla, días, aplica_garantía).
+    """Resuelve garantía desde el catálogo explícito y conserva compatibilidad legacy.
 
-    Si no existe una regla específica, conserva el fallback configurado.
-    Un fallback de 0 significa que no hay garantía.
+    La ruta definitiva usa repair_type_id/repair_variant_id. Si un expediente
+    antiguo todavía no tiene esos IDs, se conserva temporalmente la resolución
+    anterior por texto y, finalmente, warranty_days como último fallback.
     """
-
     fallback_days = max(int(fallback_days or 0), 0)
+
+    if repair_type_id is not None:
+        repair, days, applies = resolve_repair_warranty(
+            repair_type_id,
+            variant_id=repair_variant_id,
+            connection=connection,
+        )
+        return None, days, applies
 
     rule = resolve_warranty_rule(
         repair_description,
