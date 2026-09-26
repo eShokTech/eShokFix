@@ -251,6 +251,7 @@ def finalize_repair(
                 status = ?,
                 balance = 0,
                 payment_method = ?,
+                delivered_at = ?,
                 updated_at = ?
             WHERE id = ?
             """,
@@ -259,6 +260,7 @@ def finalize_repair(
                 "MIXTO" if len(draft.payments) > 1 else (
                     draft.payments[0].payment_method if draft.payments else "LIQUIDADO"
                 ),
+                now,
                 now,
                 service_order_id,
             ),
