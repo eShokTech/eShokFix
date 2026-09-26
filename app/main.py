@@ -125,6 +125,10 @@ class MainWindow(QMainWindow):
                 lambda checked=False, i=index: self.change_page(i)
             )
 
+        self.glass_header.settings_button.clicked.connect(
+            lambda: self.change_page(6)
+        )
+
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
         )
