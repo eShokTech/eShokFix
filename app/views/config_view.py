@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QComboBox,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QVBoxLayout,
     QWidget,
+    QScrollArea,
 )
 
 from app.services.config_service import get_setting, set_setting
@@ -26,6 +28,7 @@ from app.services.currency_service import (
     set_exchange_rate,
     set_main_currency,
 )
+from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.repair_catalog_dialog import RepairCatalogDialog
 
@@ -49,10 +52,20 @@ class ConfigView(QWidget):
         self.load_settings()
 
     def setup_ui(self):
+        # ============================================================
+        # CONFIGURACIÓN · PANEL PRINCIPAL
+        # ============================================================
+        #
+        # Esta vista es deliberadamente un mapa visual completo.
+        # Cada GlassButton representa un apartado independiente de
+        # configuración. Las acciones se irán conectando por módulo,
+        # sin volver a rediseñar esta pantalla.
+        #
+
         self.setStyleSheet(
             """
             QWidget#configView {
-                background-color: #F7F7FA;
+                background: transparent;
             }
 
             QLabel#pageTitle {
@@ -66,290 +79,153 @@ class ConfigView(QWidget):
                 font-size: 13px;
             }
 
-            QFrame#sectionCard {
-                background-color: #FFFFFF;
-                border: 1px solid #ECEAF0;
-                border-radius: 14px;
-            }
-
-            QLabel#sectionTitle {
-                color: #292631;
-                font-size: 17px;
-                font-weight: 700;
-            }
-
-            QLabel#sectionDescription {
-                color: #898391;
-                font-size: 13px;
-            }
-
-            QLabel#fieldLabel {
-                color: #5F5A68;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            QLineEdit#pathInput,
-            QComboBox#configCombo,
-            QListWidget#currencyList {
-                background-color: #FFFFFF;
-                border: 1px solid #DDD9E5;
-                border-radius: 9px;
-                color: #292631;
-                font-size: 13px;
-            }
-
-            QLineEdit#pathInput {
-                padding: 9px 11px;
-            }
-
-            QComboBox#configCombo {
-                padding: 8px 10px;
-                min-height: 18px;
-            }
-
-            QComboBox#configCombo::drop-down {
+            QScrollArea#configScroll {
+                background: transparent;
                 border: none;
-                width: 28px;
             }
 
-            QListWidget#currencyList {
-                padding: 5px;
-            }
-
-            QListWidget#currencyList::item {
-                padding: 6px 8px;
-            }
-
-            QLineEdit#pathInput:focus,
-            QComboBox#configCombo:focus,
-            QListWidget#currencyList:focus {
-                border: 1px solid #8B72D6;
-            }
-
-            QPushButton#browseButton {
-                background-color: #EEEAF9;
-                color: #6C4AB6;
-                border: 1px solid #D8CEF4;
-                border-radius: 9px;
-                padding: 9px 15px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-
-            QPushButton#browseButton:hover {
-                background-color: #E4DCF8;
-            }
-
-            QPushButton#saveButton {
-                background-color: #6C4AB6;
-                color: #FFFFFF;
-                border: none;
-                border-radius: 9px;
-                padding: 10px 20px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-
-            QPushButton#saveButton:hover {
-                background-color: #5F3FA6;
-            }
-
-            QLabel#statusLabel {
-                color: #6C4AB6;
-                font-size: 12px;
-                font-weight: 600;
-            }
-
-            QLabel#rateHint {
-                color: #898391;
-                font-size: 11px;
+            QWidget#configScrollContent {
+                background: transparent;
             }
             """
         )
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(35, 30, 35, 30)
-        root.setSpacing(20)
+        root.setContentsMargins(35, 30, 35, 24)
+        root.setSpacing(8)
 
         title = QLabel("Configuración")
         title.setObjectName("pageTitle")
         root.addWidget(title)
 
         subtitle = QLabel(
-            "Administra las preferencias generales de eShokFix."
+            "Administra desde un solo lugar todo lo que define "
+            "el funcionamiento del taller."
         )
         subtitle.setObjectName("pageSubtitle")
         root.addWidget(subtitle)
 
-        # ============================================================
-        # ALMACENAMIENTO
-        # ============================================================
+        root.addSpacing(16)
 
-        storage_card = QFrame()
-        storage_card.setObjectName("sectionCard")
-        storage_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-
-        storage_layout = QVBoxLayout(storage_card)
-        storage_layout.setContentsMargins(22, 20, 22, 20)
-        storage_layout.setSpacing(12)
-
-        storage_title = QLabel("Almacenamiento")
-        storage_title.setObjectName("sectionTitle")
-        storage_layout.addWidget(storage_title)
-
-        storage_description = QLabel(
-            "Define dónde se guardarán físicamente las fotografías y "
-            "evidencias de los expedientes."
+        scroll = QScrollArea()
+        scroll.setObjectName("configScroll")
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(
+            Qt.ScrollBarPolicy.ScrollBarAlwaysOff
         )
-        storage_description.setObjectName("sectionDescription")
-        storage_description.setWordWrap(True)
-        storage_layout.addWidget(storage_description)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
 
-        storage_layout.addSpacing(8)
+        content = QWidget()
+        content.setObjectName("configScrollContent")
 
-        evidence_label = QLabel("Ruta de almacenamiento de evidencias")
-        evidence_label.setObjectName("fieldLabel")
-        storage_layout.addWidget(evidence_label)
+        grid = QGridLayout(content)
+        grid.setContentsMargins(2, 2, 12, 12)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(14)
 
-        path_layout = QHBoxLayout()
-        path_layout.setSpacing(8)
+        # ------------------------------------------------------------
+        # Mapa completo de configuración.
+        # ------------------------------------------------------------
+        #
+        # El texto secundario es parte del diseño: permite identificar
+        # rápidamente qué contiene cada apartado sin abrirlo.
+        #
+        sections = [
+            (
+                "🏪  EMPRESA",
+                "Datos del taller, identidad, logo e información general",
+            ),
+            (
+                "💰  DINERO Y MONEDAS",
+                "Moneda principal, monedas aceptadas y tipo de cambio",
+            ),
+            (
+                "💳  PAGOS Y CAJA",
+                "Métodos de pago, movimientos y reglas de caja",
+            ),
+            (
+                "🔧  REPARACIONES",
+                "Catálogo de reparaciones y variantes",
+            ),
+            (
+                "🛡  GARANTÍAS",
+                "Reglas, duración, condiciones y aplicación",
+            ),
+            (
+                "📋  SERVICIOS Y ÓRDENES",
+                "Políticas, flujo, estados y comportamiento del servicio",
+            ),
+            (
+                "🧾  TICKETS E IMPRESIÓN",
+                "Formatos 58 mm, 80 mm, carta y copias",
+            ),
+            (
+                "📦  INVENTARIO",
+                "Productos, categorías, costos y reglas de inventario",
+            ),
+            (
+                "🛒  POS Y RENTABILIDAD",
+                "Venta, costos directos y configuración técnica",
+            ),
+            (
+                "👤  CLIENTES",
+                "Datos, historial y comportamiento del cliente",
+            ),
+            (
+                "🎁  FIDELIDAD Y PROMOCIONES",
+                "Beneficios, promociones, vigencias y restricciones",
+            ),
+            (
+                "👥  USUARIOS Y PERMISOS",
+                "Usuarios, roles y acciones restringidas",
+            ),
+            (
+                "🔐  SEGURIDAD Y AUDITORÍA",
+                "Accesos, acciones sensibles y registro de cambios",
+            ),
+            (
+                "📸  EVIDENCIA Y ALMACENAMIENTO",
+                "Fotografías, evidencias y ubicación de archivos",
+            ),
+            (
+                "💾  SISTEMA Y RESPALDOS",
+                "Base de datos, respaldos y mantenimiento del sistema",
+            ),
+        ]
 
-        self.evidence_path_input = QLineEdit()
-        self.evidence_path_input.setObjectName("pathInput")
-        self.evidence_path_input.setPlaceholderText(
-            r"C:\eShokFix\data\Evidencias"
+        self.config_buttons = {}
+
+        for index, (title_text, description) in enumerate(sections):
+            button = GlassButton(
+                f"{title_text}\n{description}",
+                variant=GlassButton.SECONDARY,
+            )
+            button.setMinimumHeight(112)
+            button.setMaximumHeight(132)
+            button.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Expanding,
+            )
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+
+            # Identificador estable para conectar cada apartado después.
+            key = title_text.split("  ", 1)[-1].lower()
+            button.setProperty("config_section", key)
+
+            row = index // 3
+            column = index % 3
+            grid.addWidget(button, row, column)
+            self.config_buttons[key] = button
+
+        # Reparaciones es el primer apartado que ya tiene contenido
+        # funcional construido. Los demás quedan visualmente listos.
+        repair_key = "reparaciones"
+        self.config_buttons[repair_key].clicked.connect(
+            self.open_repair_catalog
         )
-        path_layout.addWidget(self.evidence_path_input, 1)
 
-        self.browse_button = QPushButton("Examinar...")
-        self.browse_button.setObjectName("browseButton")
-        self.browse_button.clicked.connect(self.browse_evidence_path)
-        path_layout.addWidget(self.browse_button)
-
-        storage_layout.addLayout(path_layout)
-
-        self.status_label = QLabel("")
-        self.status_label.setObjectName("statusLabel")
-        self.status_label.setWordWrap(True)
-        storage_layout.addWidget(self.status_label)
-
-        buttons_layout = QHBoxLayout()
-        buttons_layout.addStretch()
-
-        self.save_button = QPushButton("Guardar")
-        self.save_button.setObjectName("saveButton")
-        self.save_button.clicked.connect(self.save_settings)
-        buttons_layout.addWidget(self.save_button)
-
-        storage_layout.addLayout(buttons_layout)
-        root.addWidget(storage_card)
-
-        # ============================================================
-        # MONEDAS
-        # ============================================================
-
-        currency_card = QFrame()
-        currency_card.setObjectName("sectionCard")
-        currency_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-
-        currency_layout = QVBoxLayout(currency_card)
-        currency_layout.setContentsMargins(22, 20, 22, 20)
-        currency_layout.setSpacing(12)
-
-        currency_title = QLabel("Monedas")
-        currency_title.setObjectName("sectionTitle")
-        currency_layout.addWidget(currency_title)
-
-        currency_description = QLabel(
-            "Define la moneda principal del negocio, las monedas aceptadas "
-            "y el tipo de cambio de cada moneda secundaria."
-        )
-        currency_description.setObjectName("sectionDescription")
-        currency_description.setWordWrap(True)
-        currency_layout.addWidget(currency_description)
-
-        main_label = QLabel("Moneda principal")
-        main_label.setObjectName("fieldLabel")
-        currency_layout.addWidget(main_label)
-
-        self.main_currency_combo = QComboBox()
-        self.main_currency_combo.setObjectName("configCombo")
-        self.main_currency_combo.currentIndexChanged.connect(
-            self.on_main_currency_changed
-        )
-        currency_layout.addWidget(self.main_currency_combo)
-
-        enabled_label = QLabel("Monedas habilitadas")
-        enabled_label.setObjectName("fieldLabel")
-        currency_layout.addWidget(enabled_label)
-
-        self.currency_list = QListWidget()
-        self.currency_list.setObjectName("currencyList")
-        self.currency_list.setMinimumHeight(170)
-        self.currency_list.setMaximumHeight(220)
-        self.currency_list.itemChanged.connect(self.refresh_rate_inputs)
-        currency_layout.addWidget(self.currency_list)
-
-        rates_label = QLabel("Tipos de cambio")
-        rates_label.setObjectName("fieldLabel")
-        currency_layout.addWidget(rates_label)
-
-        self.rates_container = QVBoxLayout()
-        self.rates_container.setSpacing(8)
-        currency_layout.addLayout(self.rates_container)
-
-        self.currency_status_label = QLabel("")
-        self.currency_status_label.setObjectName("statusLabel")
-        self.currency_status_label.setWordWrap(True)
-        currency_layout.addWidget(self.currency_status_label)
-
-        currency_buttons = QHBoxLayout()
-        currency_buttons.addStretch()
-
-        self.currency_save_button = QPushButton("Guardar monedas")
-        self.currency_save_button.setObjectName("saveButton")
-        self.currency_save_button.clicked.connect(self.save_currency_settings)
-        currency_buttons.addWidget(self.currency_save_button)
-
-        currency_layout.addLayout(currency_buttons)
-        root.addWidget(currency_card)
-
-        # ============================================================
-        # REPARACIONES Y GARANTÍAS
-        # ============================================================
-
-        repair_card = QFrame()
-        repair_card.setObjectName("sectionCard")
-        repair_card.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Maximum)
-
-        repair_layout = QVBoxLayout(repair_card)
-        repair_layout.setContentsMargins(22, 20, 22, 20)
-        repair_layout.setSpacing(10)
-
-        repair_title = QLabel("Reparaciones y garantías")
-        repair_title.setObjectName("sectionTitle")
-        repair_layout.addWidget(repair_title)
-
-        repair_description = QLabel(
-            "Administra las reparaciones que ofrece el taller y define "
-            "si cada una aplica garantía y por cuántos días."
-        )
-        repair_description.setObjectName("sectionDescription")
-        repair_description.setWordWrap(True)
-        repair_layout.addWidget(repair_description)
-
-        repair_button_row = QHBoxLayout()
-        repair_button_row.addStretch()
-        self.repair_catalog_button = QPushButton("Administrar reparaciones")
-        self.repair_catalog_button.setObjectName("saveButton")
-        self.repair_catalog_button.clicked.connect(self.open_repair_catalog)
-        repair_button_row.addWidget(self.repair_catalog_button)
-        repair_layout.addLayout(repair_button_row)
-
-        root.addWidget(repair_card)
-
-        root.addStretch()
+        scroll.setWidget(content)
+        root.addWidget(scroll, 1)
 
     def open_repair_catalog(self):
         dialog = RepairCatalogDialog(self)
