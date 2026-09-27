@@ -17,6 +17,7 @@ from app.services.repair_pos_service import (
 )
 from app.services.service_order_service import get_service_order
 from app.services.device_service import get_device
+from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -1318,6 +1319,40 @@ class RepairPOSDialog(QDialog):
                 raise ValueError(
                     "La reparación no está completamente pagada."
                 )
+
+            # C3: antes del cierre definitivo se advierte si todavía no
+            # existe evidencia. No bloqueamos la entrega.
+            evidence_count = get_service_order_evidence_count(self.order_id)
+            if evidence_count == 0:
+                warning = QMessageBox(self)
+                warning.setIcon(QMessageBox.Icon.Warning)
+                warning.setWindowTitle("Falta evidencia final")
+                warning.setText(
+                    "Falta evidencia final. Se recomienda agregarla antes de cerrar."
+                )
+                warning.setInformativeText(
+                    "Puedes agregar evidencia ahora o continuar con la entrega. "
+                    "Si continúas sin evidencia, el expediente conservará "
+                    "permanentemente una advertencia de que fue entregado sin evidencia final."
+                )
+
+                add_button = warning.addButton(
+                    "Agregar evidencia",
+                    QMessageBox.ButtonRole.AcceptRole,
+                )
+                continue_button = warning.addButton(
+                    "Continuar sin evidencia",
+                    QMessageBox.ButtonRole.DestructiveRole,
+                )
+
+                warning.exec()
+
+                if warning.clickedButton() is add_button:
+                    self.done(2)
+                    return
+
+                if warning.clickedButton() is not continue_button:
+                    return
 
             result = finalize_repair(
                 self.order_id,
