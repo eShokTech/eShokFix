@@ -455,6 +455,30 @@ def create_service_order(order: ServiceOrder) -> ServiceOrder:
 
 
 
+def has_final_evidence_warning(order_id: int) -> bool:
+    """Indica si el expediente fue entregado sin evidencia final."""
+
+    if order_id is None:
+        return False
+
+    connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT final_evidence_missing
+            FROM service_orders
+            WHERE id = ?
+            """,
+            (order_id,),
+        ).fetchone()
+
+        return bool(row and row[0])
+
+    finally:
+        connection.close()
+
+
 def get_service_order_status_history(order_id: int) -> list[dict]:
     """Obtiene la línea de tiempo de estados de un expediente."""
     connection = get_connection()
