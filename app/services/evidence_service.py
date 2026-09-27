@@ -260,6 +260,33 @@ def update_evidence(
         connection.close()
 
 
+def get_service_order_evidence_count(service_order_id: int, connection=None) -> int:
+    """Cuenta las evidencias registradas para un expediente."""
+
+    _validate_service_order_id(service_order_id)
+
+    owns_connection = connection is None
+
+    if owns_connection:
+        connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT COUNT(*)
+            FROM service_order_evidence
+            WHERE service_order_id = ?
+            """,
+            (service_order_id,),
+        ).fetchone()
+
+        return int(row[0] or 0) if row is not None else 0
+
+    finally:
+        if owns_connection:
+            connection.close()
+
+
 def delete_evidence(evidence_id: int) -> None:
     """Elimina el registro de una evidencia."""
 
