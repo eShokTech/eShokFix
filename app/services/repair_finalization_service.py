@@ -6,6 +6,7 @@ from app.models.financial_operation import FinancialOperation
 from app.models.financial_payment import FinancialPayment
 from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
 from app.services import financial_service
+from app.services.evidence_service import get_service_order_evidence_count
 from app.services import repair_pos_service
 from app.services import warranty_rule_service
 from app.services.warranty_service import (
@@ -275,6 +276,22 @@ def finalize_repair(
             changed_by,
             f"Cierre definitivo de reparación. Operación {operation.operation_number}.",
         )
+
+        # C3: la evidencia faltante se determina dentro de la misma
+        # transacción del cierre. La marca es histórica y no se recalcula.
+        evidence_count = get_service_order_evidence_count(
+            service_order_id,
+            connection=connection,
+        )
+        if evidence_count == 0:
+            connection.execute(
+                """
+                UPDATE service_orders
+                SET final_evidence_missing = 1
+                WHERE id = ? AND final_evidence_missing = 0
+                """,
+                (service_order_id,),
+            )
 
         if warranty_days_override is not None:
             warranty_days = max(int(warranty_days_override), 0)
