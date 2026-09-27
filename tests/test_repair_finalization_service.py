@@ -42,11 +42,22 @@ def connection(monkeypatch):
         created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (service_order_id) REFERENCES service_orders(id) ON DELETE CASCADE
     );
+    CREATE TABLE service_order_evidence (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        service_order_id INTEGER NOT NULL,
+        file_path TEXT NOT NULL,
+        evidence_type TEXT DEFAULT '',
+        description TEXT DEFAULT '',
+        created_by INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (service_order_id) REFERENCES service_orders(id) ON DELETE CASCADE
+    );
     """)
     for name in ("008_service_order_status_timestamps.sql",
                  "010_create_service_order_warranties.sql",
                  "011_financial_core.sql",
-                 "015_warranty_rules.sql"):
+                 "015_warranty_rules.sql",
+                 "023_final_evidence_warning.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
@@ -121,6 +132,9 @@ def test_finalize_closes_everything(connection, order):
 
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
+    ).fetchone()[0] == 1
+    assert connection.execute(
+        "SELECT final_evidence_missing FROM service_orders WHERE id=?", (order,)
     ).fetchone()[0] == 1
 
 
