@@ -36,7 +36,6 @@ from app.services.diagnosis_service import (
 )
 from app.services.client_service import get_client, update_client
 from app.services.device_service import get_device
-from app.services.evidence_service import get_service_order_evidence_count
 from app.utils.identifiers import (
     format_client_code,
     format_device_code,
