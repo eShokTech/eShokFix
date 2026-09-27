@@ -35,6 +35,7 @@ from app.services.diagnosis_service import (
 )
 from app.services.client_service import get_client, update_client
 from app.services.device_service import get_device
+from app.services.evidence_service import get_service_order_evidence_count
 from app.utils.identifiers import (
     format_client_code,
     format_device_code,
@@ -79,6 +80,16 @@ class ExpedienteView(QWidget):
                 background: white;
                 border: 1px solid #e4e4eb;
                 border-radius: 12px;
+            }
+
+            QLabel#finalEvidenceWarning {
+                color: #8A5A00;
+                background: #FFF4D6;
+                border: 1px solid #E8C76A;
+                border-radius: 8px;
+                padding: 7px 10px;
+                font-size: 12px;
+                font-weight: 700;
             }
 
             QPushButton#backButton {
@@ -1006,6 +1017,24 @@ class ExpedienteView(QWidget):
         )
 
         evidence_container.addStretch()
+        self.final_evidence_warning = QLabel(
+            "⚠️  Evidencia final no registrada al entregar"
+        )
+        self.final_evidence_warning.setObjectName(
+            "finalEvidenceWarning"
+        )
+        self.final_evidence_warning.setWordWrap(True)
+        self.final_evidence_warning.setToolTip(
+            "Esta advertencia se conserva porque el expediente fue entregado sin evidencia final."
+        )
+        self.final_evidence_warning.setVisible(False)
+
+        evidence_container.addWidget(
+            self.final_evidence_warning,
+            0,
+            Qt.AlignVCenter,
+        )
+        evidence_container.addSpacing(10)
         evidence_container.addWidget(
             self.evidence_button,
             0,
