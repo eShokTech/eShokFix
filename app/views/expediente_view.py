@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 from app.services.service_order_service import (
     get_service_order,
+    has_final_evidence_warning,
     get_service_order_status_history,
     update_service_order,
     get_available_actions,
@@ -1204,6 +1205,13 @@ class ExpedienteView(QWidget):
         status = order.status or "REGISTRADO"
         visual = get_status_visual(status)
 
+        # C3: la advertencia es histórica. No se oculta aunque posteriormente
+        # se agregue evidencia al expediente.
+        self.final_evidence_warning.setVisible(
+            status == STATUS_ENTREGADO
+            and has_final_evidence_warning(self.order_id)
+        )
+
         self.status_label.setText(
             visual["label"]
         )
@@ -1693,6 +1701,12 @@ class ExpedienteView(QWidget):
                 f"No se pudo abrir el POS de reparación.\n\n{exc}",
             )
             return
+        if result == 2:
+            self.edit_mode = False
+            self.load_data()
+            self.evidence_requested.emit()
+            return
+
         if result:
             self.edit_mode = False
             self.load_data()
