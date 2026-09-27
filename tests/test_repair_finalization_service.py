@@ -138,6 +138,29 @@ def test_finalize_closes_everything(connection, order):
     ).fetchone()[0] == 1
 
 
+def test_finalize_with_existing_evidence_does_not_mark_warning(connection, order):
+    connection.execute(
+        """
+        INSERT INTO service_order_evidence
+        (service_order_id, file_path, evidence_type, description, created_by)
+        VALUES (?, ?, ?, ?, ?)
+        """,
+        (order, "foto-final.jpg", "FINAL", "Prueba final", 1),
+    )
+    connection.commit()
+
+    repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        changed_by=1,
+        connection=connection,
+    )
+
+    assert connection.execute(
+        "SELECT final_evidence_missing FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == 0
+
+
 def test_finalize_multiple_payments_and_change(connection, order):
     result = repair_finalization_service.finalize_repair(
         order,
