@@ -9,7 +9,6 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
-    QDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -20,6 +19,7 @@ from PySide6.QtWidgets import (
 from app.services.auth_service import authenticate
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_dialog import GlassDialog
 
 
 class EyeButton(QToolButton):
@@ -209,13 +209,13 @@ class EyeButton(QToolButton):
         painter.end()
 
 
-class LoginDialog(QDialog):
+class LoginDialog(GlassDialog):
     """
     Ventana de inicio de sesión de eShokFix.
     """
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, title="Iniciar sesión")
 
         self.authenticated_user = None
 
@@ -339,9 +339,6 @@ class LoginDialog(QDialog):
     def setup_ui(self):
         self.setStyleSheet(
             """
-            QDialog {
-                background-color: #F7F4FA;
-            }
 
             QLabel#loginLogo {
                 background: transparent;
