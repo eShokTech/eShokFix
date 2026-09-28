@@ -34,9 +34,8 @@ class GlassStartup(QWidget):
 
     El logo es el protagonista del arranque.
 
-    Una pasada de acabado platino recorre el logo tres veces,
-    con pausas suaves entre cada pasada para dar sensación
-    de carga sin sentirse acelerada.
+    El acabado platino recorre el logo tres veces,
+    con pausas suaves para dar sensación de carga.
 
     Al terminar completamente la animación de salida,
     emite la señal `finished` para que el flujo principal
@@ -111,6 +110,11 @@ class GlassStartup(QWidget):
         self._started = False
         self._finished = False
 
+        # -----------------------------------------------------
+        # Posición
+        # -----------------------------------------------------
+
+        self._center_window()
 
     # ---------------------------------------------------------
     # Properties
@@ -168,7 +172,6 @@ class GlassStartup(QWidget):
         set_glow,
     )
 
-
     # ---------------------------------------------------------
     # Position
     # ---------------------------------------------------------
@@ -209,63 +212,368 @@ class GlassStartup(QWidget):
 
         self._started = True
         self._finished = False
-
         self._center_window()
 
-        self._timer.start()
+        self._fade_animation = QPropertyAnimation(self, b"opacity", self)
+        self._fade_animation.setDuration(850)
+        self._fade_animation.setStartValue(0.0)
+        self._fade_animation.setEndValue(1.0)
+        self._fade_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
-        # -----------------------------------------------------
-        # Opacidad
-        # -----------------------------------------------------
+        self._glow_animation = QPropertyAnimation(self, b"glow", self)
+        self._glow_animation.setDuration(900)
+        self._glow_animation.setStartValue(0.0)
+        self._glow_animation.setEndValue(1.0)
+        self._glow_animation.setEasingCurve(QEasingCurve.Type.OutCubic)
 
-        self._fade_animation = QPropertyAnimation(
+        self._scale_animation = QPropertyAnimation(self, b"scale", self)
+        self._scale_animation.setDuration(950)
+        self._scale_animation.setStartValue(0.72)
+        self._scale_animation.setEndValue(1.0)
+        self._scale_animation.setEasingCurve(QEasingCurve.Type.OutBack)
+
+        # Tres pasadas platino con pausas, para que se sientan
+        # como una carga elegante y no como tres destellos seguidos.
+        sweep_group = QSequentialAnimationGroup(self)
+
+        for index in range(3):
+            sweep = QPropertyAnimation(self, b"sweep", self)
+            sweep.setDuration(820)
+            sweep.setStartValue(0.0)
+            sweep.setEndValue(1.0)
+            sweep.setEasingCurve(QEasingCurve.Type.InOutCubic)
+            sweep.finished.connect(lambda: self.set_sweep(0.0))
+            sweep_group.addAnimation(sweep)
+
+            if index < 2:
+                sweep_group.addAnimation(QPauseAnimation(500))
+
+        self._sweep_group = sweep_group
+
+        self._fade_animation.start()
+        self._glow_animation.start()
+        self._scale_animation.start()
+
+        QTimer.singleShot(900, self._sweep_group.start)
+        QTimer.singleShot(5000, self._start_exit)
+
+    # ---------------------------------------------------------
+    # Exit
+    # ---------------------------------------------------------
+
+    def _start_exit(self):
+        if self._finished:
+            return
+
+        fade_out = QPropertyAnimation(
             self,
             b"opacity",
             self,
         )
 
-        self._fade_animation.setDuration(
-            850
+        fade_out.setDuration(650)
+
+        fade_out.setStartValue(self._opacity)
+        fade_out.setEndValue(0.0)
+
+        fade_out.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
         )
 
-        self._fade_animation.setStartValue(
-            0.0
+        fade_out.finished.connect(
+            self._finish_startup
         )
 
-        self._fade_animation.setEndValue(
-            1.0
+        self._exit_animation = fade_out
+
+        fade_out.start()
+
+    def _finish_startup(self):
+        if self._finished:
+            return
+
+        self._finished = True
+
+
+        self.ready_for_login.emit()
+
+
+    def finish_without_transition(self):
+        self._opacity = 0.0
+        self.update()
+        self.close()
+
+    def _cropped_logo(self):
+        image = self._logo.toImage().convertToFormat(
+            self._logo.toImage().format()
         )
 
-        self._fade_animation.setEasingCurve(
+        width = image.width()
+        height = image.height()
+        min_x, min_y = width, height
+        max_x, max_y = -1, -1
+
+        for y in range(height):
+            for x in range(width):
+                if image.pixelColor(x, y).alpha() > 12:
+                    min_x = min(min_x, x)
+                    min_y = min(min_y, y)
+                    max_x = max(max_x, x)
+                    max_y = max(max_y, y)
+
+        if max_x < min_x or max_y < min_y:
+            return self._logo
+
+        return QPixmap.fromImage(
+            image.copy(
+                min_x,
+                min_y,
+                max_x - min_x + 1,
+                max_y - min_y + 1,
+            )
+        )
+
+    def transition_to_login(self, login_dialog):
+        """
+        Transición simple y estable: el login aparece con fade + zoom.
+        visibles hasta que el acceso queda listo.
+        """
+        if self._transition_animation is not None:
+            return
+
+        login_dialog.prepare_logo_transition()
+        login_dialog.center_for_logo_transition()
+        login_dialog.show()
+
+        app = QApplication.instance()
+        if app is not None:
+            app.processEvents()
+
+        final_geometry = login_dialog.geometry()
+        center = final_geometry.center()
+
+        start_width = max(
+            1,
+            int(final_geometry.width() * 0.97),
+        )
+        start_height = max(
+            1,
+            int(final_geometry.height() * 0.97),
+        )
+
+        start_geometry = QRect(
+            center.x() - start_width // 2,
+            center.y() - start_height // 2,
+            start_width,
+            start_height,
+        )
+
+        login_dialog.setGeometry(start_geometry)
+        login_dialog.setWindowOpacity(0.0)
+        login_dialog.finish_logo_transition()
+
+        login_animation = QPropertyAnimation(
+            login_dialog,
+            b"geometry",
+            login_dialog,
+        )
+        login_animation.setDuration(520)
+        login_animation.setStartValue(start_geometry)
+        login_animation.setEndValue(final_geometry)
+        login_animation.setEasingCurve(
             QEasingCurve.Type.OutCubic
         )
 
-        # -----------------------------------------------------
-        # Halo
-        # -----------------------------------------------------
-
-        self._glow_animation = QPropertyAnimation(
-            self,
-            b"glow",
-            self,
+        login_opacity = QPropertyAnimation(
+            login_dialog,
+            b"windowOpacity",
+            login_dialog,
         )
-
-        self._glow_animation.setDuration(
-            900
-        )
-
-        self._glow_animation.setStartValue(
-            0.0
-        )
-
-        self._glow_animation.setEndValue(
-            1.0
-        )
-
-        self._glow_animation.setEasingCurve(
+        login_opacity.setDuration(520)
+        login_opacity.setStartValue(0.0)
+        login_opacity.setEndValue(1.0)
+        login_opacity.setEasingCurve(
             QEasingCurve.Type.OutCubic
         )
 
+        splash_opacity = QPropertyAnimation(
+            self,
+            b"opacity",
+            self,
+        )
+        splash_opacity.setDuration(650)
+        splash_opacity.setStartValue(self._opacity)
+        splash_opacity.setEndValue(0.0)
+        splash_opacity.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+
+        def finish():
+            login_dialog.setGeometry(final_geometry)
+            login_dialog.setWindowOpacity(1.0)
+
+            self._transition_animation = None
+            self._transition_opacity = None
+
+            self.close()
+
+        login_animation.finished.connect(finish)
+
+        self._transition_animation = login_animation
+        self._transition_opacity = splash_opacity
+
+        # El splash se desvanece lentamente mientras el login entra.
+        login_animation.start()
+        login_opacity.start()
+        splash_opacity.start()
+
+    # ---------------------------------------------------------
+    # Paint
+    # ---------------------------------------------------------
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+
+        if not painter.isActive():
+            return
+
+        painter.setRenderHint(
+            QPainter.RenderHint.Antialiasing,
+            True,
+        )
+
+        painter.setRenderHint(
+            QPainter.RenderHint.SmoothPixmapTransform,
+            True,
+        )
+
+        opacity = max(
+            0.0,
+            min(
+                1.0,
+                self._opacity,
+            ),
+        )
+
+        if opacity <= 0.0:
+            painter.end()
+            return
+
+        # -----------------------------------------------------
+        # Logo
+        # -----------------------------------------------------
+
+        if self._logo.isNull():
+            painter.end()
+            return
+
+        logo_size = max(
+            1,
+            int(self._logo_size * self._scale),
+        )
+
+        target_pixmap = self._logo.scaled(
+            logo_size,
+            logo_size,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        draw_x = (
+            self.width()
+            - target_pixmap.width()
+        ) // 2
+
+        draw_y = (
+            self.height()
+            - target_pixmap.height()
+        ) // 2
+
+        center_x = (
+            draw_x
+            + target_pixmap.width() / 2
+        )
+
+        center_y = (
+            draw_y
+            + target_pixmap.height() / 2
+        )
+
+        # -----------------------------------------------------
+        # Halo lila
+        # -----------------------------------------------------
+
+        glow_strength = (
+            self._glow
+            * opacity
+        )
+
+        if glow_strength > 0.0:
+            radius = (
+                target_pixmap.width()
+                * 0.68
+            )
+
+            gradient = QRadialGradient(
+                QPointF(
+                    center_x,
+                    center_y,
+                ),
+                radius,
+            )
+
+            gradient.setColorAt(
+                0.0,
+                QColor(
+                    157,
+                    103,
+                    210,
+                    int(
+                        34
+                        * glow_strength
+                    ),
+                ),
+            )
+
+            gradient.setColorAt(
+                0.45,
+                QColor(
+                    180,
+                    135,
+                    220,
+                    int(
+                        17
+                        * glow_strength
+                    ),
+                ),
+            )
+
+            gradient.setColorAt(
+                1.0,
+                QColor(
+                    200,
+                    170,
+                    235,
+                    0,
+                ),
+            )
+
+            painter.setPen(
+                Qt.PenStyle.NoPen
+            )
+
+            painter.setBrush(
+                gradient
+            )
+
+            painter.drawEllipse(
+                QPointF(
+                    center_x,
+                    center_y,
+                ),
+                radius,
+                radius,
+            )
 
         # -----------------------------------------------------
         # PNG
