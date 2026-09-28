@@ -409,6 +409,14 @@ class RepairPOSDialog(GlassDialog):
         self.total_card.value_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
         )
+        total_caption = self.total_card.findChild(
+            QLabel,
+            "SummaryCaption",
+        )
+        if total_caption is not None:
+            total_caption.setAlignment(
+                Qt.AlignmentFlag.AlignCenter
+            )
 
         self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValue")
         self.balance_card = self._make_summary_card(
