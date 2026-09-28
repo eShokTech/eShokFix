@@ -1,29 +1,60 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
-    QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
-    QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QCheckBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QMessageBox,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
 )
 
 from app.models.repair_type import RepairType, RepairTypeVariant
 from app.services.repair_type_service import (
-    deactivate_repair_type, get_repair_type, get_repair_types,
-    save_repair_type, save_repair_variant,
+    deactivate_repair_type,
+    get_repair_type,
+    get_repair_types,
+    save_repair_type,
+    save_repair_variant,
 )
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
-class RepairTypeDialog(QDialog):
+class RepairTypeDialog(GlassDialog):
     def __init__(self, repair=None, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, "Reparación")
         self.repair = repair
         self.setWindowTitle("Reparación")
-        self.setMinimumWidth(430)
-        form = QFormLayout(self)
+        self.setMinimumSize(520, 420)
+        self.resize(560, 470)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(36, 34, 36, 30)
+        root.setSpacing(14)
+
+        title = QLabel("Reparación")
+        title.setStyleSheet("color:#292631; font-size:22px; font-weight:700; background:transparent;")
+        root.addWidget(title)
+
+        form = QFormLayout()
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(10)
+
         self.name = QLineEdit(repair.name if repair else "")
         self.code = QLineEdit(repair.code if repair else "")
-        self.days = QSpinBox(); self.days.setRange(0, 3650); self.days.setValue(repair.warranty_days if repair else 0)
+        self.days = QSpinBox()
+        self.days.setRange(0, 3650)
+        self.days.setValue(repair.warranty_days if repair else 0)
         self.applies = QCheckBox("Aplica garantía")
         self.applies.setChecked(repair.applies_warranty if repair else True)
         self.variants = QCheckBox("Tiene variantes")
@@ -31,131 +62,408 @@ class RepairTypeDialog(QDialog):
         self.active = QCheckBox("Activa")
         self.active.setChecked(repair.active if repair else True)
         self.notes = QLineEdit(repair.notes if repair else "")
-        form.addRow("Nombre", self.name); form.addRow("Código", self.code)
-        form.addRow("Garantía (días)", self.days); form.addRow("", self.applies)
-        form.addRow("", self.variants); form.addRow("", self.active); form.addRow("Notas", self.notes)
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
-        buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); form.addRow(buttons)
+
+        for label, widget in (
+            ("Nombre", self.name),
+            ("Código", self.code),
+            ("Garantía (días)", self.days),
+            ("", self.applies),
+            ("", self.variants),
+            ("", self.active),
+            ("Notas", self.notes),
+        ):
+            form.addRow(label, widget)
+
+        root.addLayout(form)
+        root.addStretch(1)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.GHOST)
+        save = GlassButton("Guardar", variant=GlassButton.PRIMARY)
+        cancel.clicked.connect(self.reject)
+        save.clicked.connect(self.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
 
     def value(self):
         return RepairType(
             id=self.repair.id if self.repair else None,
-            code=self.code.text(), name=self.name.text(), has_variants=self.variants.isChecked(),
-            warranty_days=self.days.value(), applies_warranty=self.applies.isChecked(),
-            active=self.active.isChecked(), notes=self.notes.text(),
+            code=self.code.text(),
+            name=self.name.text(),
+            has_variants=self.variants.isChecked(),
+            warranty_days=self.days.value(),
+            applies_warranty=self.applies.isChecked(),
+            active=self.active.isChecked(),
+            notes=self.notes.text(),
         )
 
 
-class VariantDialog(QDialog):
+class VariantDialog(GlassDialog):
     def __init__(self, repair_type_id, variant=None, parent=None):
-        super().__init__(parent); self.variant=variant
-        self.setWindowTitle("Variante de reparación"); self.setMinimumWidth(420)
-        form=QFormLayout(self)
-        self.name=QLineEdit(variant.name if variant else "")
-        self.code=QLineEdit(variant.code if variant else "")
-        self.days=QSpinBox(); self.days.setRange(0,3650); self.days.setValue(variant.warranty_days if variant else 0)
-        self.applies=QCheckBox("Aplica garantía"); self.applies.setChecked(variant.applies_warranty if variant else True)
-        self.active=QCheckBox("Activa"); self.active.setChecked(variant.active if variant else True)
-        self.notes=QLineEdit(variant.notes if variant else "")
-        for label,w in (("Nombre",self.name),("Código",self.code),("Garantía (días)",self.days),("",self.applies),("",self.active),("Notas",self.notes)): form.addRow(label,w)
-        buttons=QDialogButtonBox(QDialogButtonBox.Save|QDialogButtonBox.Cancel); buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); form.addRow(buttons)
-        self.repair_type_id=repair_type_id
+        super().__init__(parent, "Variante de reparación")
+        self.variant = variant
+        self.repair_type_id = repair_type_id
+        self.setWindowTitle("Variante de reparación")
+        self.setMinimumSize(500, 380)
+        self.resize(540, 430)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(36, 34, 36, 30)
+        root.setSpacing(14)
+
+        title = QLabel("Variante de reparación")
+        title.setStyleSheet("color:#292631; font-size:22px; font-weight:700; background:transparent;")
+        root.addWidget(title)
+
+        form = QFormLayout()
+        form.setHorizontalSpacing(18)
+        form.setVerticalSpacing(10)
+
+        self.name = QLineEdit(variant.name if variant else "")
+        self.code = QLineEdit(variant.code if variant else "")
+        self.days = QSpinBox()
+        self.days.setRange(0, 3650)
+        self.days.setValue(variant.warranty_days if variant else 0)
+        self.applies = QCheckBox("Aplica garantía")
+        self.applies.setChecked(variant.applies_warranty if variant else True)
+        self.active = QCheckBox("Activa")
+        self.active.setChecked(variant.active if variant else True)
+        self.notes = QLineEdit(variant.notes if variant else "")
+
+        for label, widget in (
+            ("Nombre", self.name),
+            ("Código", self.code),
+            ("Garantía (días)", self.days),
+            ("", self.applies),
+            ("", self.active),
+            ("Notas", self.notes),
+        ):
+            form.addRow(label, widget)
+
+        root.addLayout(form)
+        root.addStretch(1)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.GHOST)
+        save = GlassButton("Guardar", variant=GlassButton.PRIMARY)
+        cancel.clicked.connect(self.reject)
+        save.clicked.connect(self.accept)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
 
     def value(self):
-        return RepairTypeVariant(id=self.variant.id if self.variant else None, repair_type_id=self.repair_type_id, code=self.code.text(), name=self.name.text(), warranty_days=self.days.value(), applies_warranty=self.applies.isChecked(), active=self.active.isChecked(), notes=self.notes.text())
+        return RepairTypeVariant(
+            id=self.variant.id if self.variant else None,
+            repair_type_id=self.repair_type_id,
+            code=self.code.text(),
+            name=self.name.text(),
+            warranty_days=self.days.value(),
+            applies_warranty=self.applies.isChecked(),
+            active=self.active.isChecked(),
+            notes=self.notes.text(),
+        )
 
 
 class RepairCatalogView(QWidget):
     back_requested = Signal()
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("repairCatalogView")
         self.setMinimumHeight(420)
-        root=QVBoxLayout(self)
-        root.addWidget(QLabel("Catálogo de reparaciones"))
-        root.addWidget(QLabel("Cada reparación define únicamente si tiene garantía y cuántos días. Las variantes permiten casos como Tipo C, V8, pieza completa y pin de carga."))
-        self.table=QTableWidget(0,5); self.table.setHorizontalHeaderLabels(["Reparación","Garantía","Días","Variantes","Estado"]); self.table.setSelectionBehavior(QTableWidget.SelectRows); self.table.setEditTriggers(QTableWidget.NoEditTriggers); root.addWidget(self.table)
-        buttons=QHBoxLayout()
-        for text,slot in (("Nueva",self.add_repair),("Editar",self.edit_repair),("Variantes",self.manage_variants),("Desactivar",self.deactivate)):
-            b=QPushButton(text); b.clicked.connect(slot); buttons.addWidget(b)
-        buttons.addStretch()
-        back=QPushButton("← Regresar")
-        back.clicked.connect(self.back_requested.emit)
-        buttons.addWidget(back)
-        root.addLayout(buttons)
+        self._build_ui()
         self.load()
 
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(35, 30, 35, 24)
+        root.setSpacing(14)
+
+        header = QHBoxLayout()
+        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
+        back.setFixedWidth(125)
+        back.clicked.connect(self.back_requested.emit)
+
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
+        title = QLabel("Catálogo de reparaciones")
+        title.setStyleSheet("color:#292631; font-size:26px; font-weight:700; background:transparent;")
+        subtitle = QLabel(
+            "Cada reparación define únicamente si tiene garantía y cuántos días. "
+            "Las variantes permiten casos como Tipo C, V8, pieza completa y pin de carga."
+        )
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet("color:#898391; font-size:13px; background:transparent;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+
+        header.addWidget(back)
+        header.addSpacing(12)
+        header.addLayout(title_box, 1)
+        root.addLayout(header)
+
+        card = GlassCard(radius=24, shadow=True, tint="soft")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(22, 20, 22, 20)
+        card_layout.setSpacing(14)
+
+        section = QLabel("REPARACIONES")
+        section.setStyleSheet("color:#5f5869; font-size:12px; font-weight:700; letter-spacing:1px; background:transparent;")
+        card_layout.addWidget(section)
+
+        self.table = QTableWidget(0, 5)
+        self.table.setHorizontalHeaderLabels(
+            ["Reparación", "Garantía", "Días", "Variantes", "Estado"]
+        )
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(False)
+        self.table.setStyleSheet(
+            """
+            QTableWidget {
+                background: rgba(255,255,255,92);
+                border: 1px solid rgba(255,255,255,150);
+                border-radius: 16px;
+                color: #403849;
+                gridline-color: rgba(170,150,190,45);
+                selection-background-color: rgba(147,103,207,55);
+                selection-color: #3d2c4c;
+                padding: 6px;
+            }
+            QHeaderView::section {
+                background: rgba(247,243,251,175);
+                color: #6d6477;
+                border: none;
+                padding: 9px 7px;
+                font-weight: 700;
+            }
+            """
+        )
+        card_layout.addWidget(self.table, 1)
+
+        buttons = QHBoxLayout()
+        for text, slot in (
+            ("Nueva", self.add_repair),
+            ("Editar", self.edit_repair),
+            ("Variantes", self.manage_variants),
+            ("Desactivar", self.deactivate),
+        ):
+            button = GlassButton(text, variant=GlassButton.SECONDARY)
+            button.setFixedWidth(112)
+            button.clicked.connect(slot)
+            buttons.addWidget(button)
+        buttons.addStretch()
+        card_layout.addLayout(buttons)
+
+        root.addWidget(card, 1)
+
     def load(self):
-        self.items=get_repair_types()
+        self.items = get_repair_types()
         self.table.setRowCount(0)
+
         for repair in self.items:
-            row=self.table.rowCount(); self.table.insertRow(row)
-            vals=[repair.name,"Sí" if repair.applies_warranty else "No",str(repair.warranty_days),"Sí" if repair.has_variants else "No","Activa" if repair.active else "Inactiva"]
-            for col,val in enumerate(vals): self.table.setItem(row,col,QTableWidgetItem(val))
-            self.table.item(row,0).setData(Qt.UserRole,repair.id)
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+
+            values = [
+                repair.name,
+                "Sí" if repair.applies_warranty else "No",
+                str(repair.warranty_days),
+                "Sí" if repair.has_variants else "No",
+                "Activa" if repair.active else "Inactiva",
+            ]
+
+            for col, value in enumerate(values):
+                self.table.setItem(row, col, QTableWidgetItem(value))
+
+            self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, repair.id)
+
         self.table.resizeColumnsToContents()
         self.table.horizontalHeader().setStretchLastSection(True)
 
     def selected(self):
-        row=self.table.currentRow()
-        if row < 0: return None
-        rid=self.table.item(row,0).data(Qt.UserRole)
-        return get_repair_type(rid)
+        row = self.table.currentRow()
+        if row < 0:
+            return None
+
+        repair_id = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+        return get_repair_type(repair_id)
 
     def add_repair(self):
-        d=RepairTypeDialog(parent=self)
-        if d.exec()!=QDialog.Accepted: return
-        try: save_repair_type(d.value()); self.load()
-        except Exception as exc: GlassMessageBox.warning(self,"No se pudo guardar",str(exc))
+        dialog = RepairTypeDialog(parent=self)
+        if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
+            return
+
+        try:
+            save_repair_type(dialog.value())
+            self.load()
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
 
     def edit_repair(self):
-        repair=self.selected()
-        if not repair: return
-        d=RepairTypeDialog(repair,parent=self)
-        if d.exec()!=QDialog.Accepted: return
-        try: save_repair_type(d.value()); self.load()
-        except Exception as exc: GlassMessageBox.warning(self,"No se pudo guardar",str(exc))
+        repair = self.selected()
+        if not repair:
+            return
+
+        dialog = RepairTypeDialog(repair, self)
+        if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
+            return
+
+        try:
+            save_repair_type(dialog.value())
+            self.load()
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
 
     def deactivate(self):
-        repair=self.selected()
-        if not repair: return
-        if not GlassMessageBox.question(self,"Desactivar reparación",f"¿Desactivar {repair.name}?\nLos registros históricos no se eliminan.",QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes: return
-        try: deactivate_repair_type(repair.id); self.load()
-        except Exception as exc: GlassMessageBox.warning(self,"No se pudo desactivar",str(exc))
+        repair = self.selected()
+        if not repair:
+            return
+
+        result = GlassMessageBox.question(
+            self,
+            "Desactivar reparación",
+            f"¿Desactivar {repair.name}?\nLos registros históricos no se eliminan.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+
+        if result != QMessageBox.StandardButton.Yes:
+            return
+
+        try:
+            deactivate_repair_type(repair.id)
+            self.load()
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo desactivar", str(exc))
 
     def manage_variants(self):
-        repair=self.selected()
-        if not repair: return
-        if not repair.has_variants:
-            GlassMessageBox.information(self,"Sin variantes","Esta reparación no está configurada para usar variantes.")
+        repair = self.selected()
+        if not repair:
             return
-        dialog=VariantManagerDialog(repair,self); dialog.exec(); self.load()
+
+        if not repair.has_variants:
+            GlassMessageBox.information(
+                self,
+                "Sin variantes",
+                "Esta reparación no está configurada para usar variantes.",
+            )
+            return
+
+        dialog = VariantManagerDialog(repair, self)
+        dialog.exec()
+        self.load()
 
 
-class VariantManagerDialog(QDialog):
+class VariantManagerDialog(GlassDialog):
     def __init__(self, repair, parent=None):
-        super().__init__(parent); self.repair=repair; self.setWindowTitle(f"Variantes · {repair.name}"); self.resize(650,420)
-        root=QVBoxLayout(self); self.list=QListWidget(); root.addWidget(self.list)
-        row=QHBoxLayout()
-        for text,slot in (("Nueva",self.add),("Editar",self.edit),("Cerrar",self.accept)): b=QPushButton(text); b.clicked.connect(slot); row.addWidget(b)
-        root.addLayout(row); self.load()
+        super().__init__(parent, f"Variantes · {repair.name}")
+        self.repair = repair
+        self.setWindowTitle(f"Variantes · {repair.name}")
+        self.setMinimumSize(620, 420)
+        self.resize(680, 470)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(36, 34, 36, 30)
+        root.setSpacing(14)
+
+        title = QLabel(f"Variantes · {repair.name}")
+        title.setStyleSheet("color:#292631; font-size:22px; font-weight:700; background:transparent;")
+        root.addWidget(title)
+
+        card = GlassCard(radius=20, shadow=False, tint="clear")
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(16, 16, 16, 16)
+
+        self.list = QListWidget()
+        self.list.setStyleSheet(
+            """
+            QListWidget {
+                background: rgba(255,255,255,90);
+                border: 1px solid rgba(255,255,255,145);
+                border-radius: 14px;
+                color: #403849;
+                padding: 6px;
+            }
+            QListWidget::item {
+                padding: 10px;
+                border-radius: 10px;
+            }
+            QListWidget::item:selected {
+                background: rgba(147,103,207,55);
+                color: #3d2c4c;
+            }
+            """
+        )
+        card_layout.addWidget(self.list)
+        root.addWidget(card, 1)
+
+        row = QHBoxLayout()
+        new_button = GlassButton("Nueva", variant=GlassButton.SECONDARY)
+        edit_button = GlassButton("Editar", variant=GlassButton.SECONDARY)
+        close_button = GlassButton("Cerrar", variant=GlassButton.GHOST)
+        new_button.clicked.connect(self.add)
+        edit_button.clicked.connect(self.edit)
+        close_button.clicked.connect(self.accept)
+        row.addWidget(new_button)
+        row.addWidget(edit_button)
+        row.addStretch()
+        row.addWidget(close_button)
+        root.addLayout(row)
+
+        self.load()
+
     def load(self):
-        self.list.clear(); self.repair=get_repair_type(self.repair.id)
-        for v in self.repair.variants:
-            item=QListWidgetItem(f"{v.name} · {'Sí' if v.applies_warranty else 'No'} · {v.warranty_days} días · {'Activa' if v.active else 'Inactiva'}"); item.setData(Qt.UserRole,v.id); self.list.addItem(item)
+        self.list.clear()
+        self.repair = get_repair_type(self.repair.id)
+
+        for variant in self.repair.variants:
+            item = QListWidgetItem(
+                f"{variant.name} · "
+                f"{'Sí' if variant.applies_warranty else 'No'} · "
+                f"{variant.warranty_days} días · "
+                f"{'Activa' if variant.active else 'Inactiva'}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, variant.id)
+            self.list.addItem(item)
+
     def selected(self):
-        item=self.list.currentItem()
-        if not item:return None
-        vid=item.data(Qt.UserRole); return next((v for v in self.repair.variants if v.id==vid),None)
+        item = self.list.currentItem()
+        if not item:
+            return None
+
+        variant_id = item.data(Qt.ItemDataRole.UserRole)
+        return next(
+            (v for v in self.repair.variants if v.id == variant_id),
+            None,
+        )
+
     def add(self):
-        d=VariantDialog(self.repair.id,parent=self)
-        if d.exec()==QDialog.Accepted:
-            try: save_repair_variant(d.value()); self.load()
-            except Exception as exc: GlassMessageBox.warning(self,"No se pudo guardar",str(exc))
+        dialog = VariantDialog(self.repair.id, parent=self)
+        if dialog.exec() != VariantDialog.DialogCode.Accepted:
+            return
+
+        try:
+            save_repair_variant(dialog.value())
+            self.load()
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
+
     def edit(self):
-        v=self.selected()
-        if not v:return
-        d=VariantDialog(self.repair.id,v,parent=self)
-        if d.exec()==QDialog.Accepted:
-            try: save_repair_variant(d.value()); self.load()
-            except Exception as exc: GlassMessageBox.warning(self,"No se pudo guardar",str(exc))
+        variant = self.selected()
+        if not variant:
+            return
+
+        dialog = VariantDialog(self.repair.id, variant, self)
+        if dialog.exec() != VariantDialog.DialogCode.Accepted:
+            return
+
+        try:
+            save_repair_variant(dialog.value())
+            self.load()
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
