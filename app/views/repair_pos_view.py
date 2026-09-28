@@ -956,6 +956,7 @@ class RepairPOSDialog(GlassDialog):
         amount = self.payment_rows[index][4]
         amount.setValue(self._parse_cobro())
         self._update_cobro_conversion()
+        self.refresh_summary()
         self.refresh_payment_totals()
 
     def _update_cobro_conversion(self):
@@ -1212,10 +1213,25 @@ class RepairPOSDialog(GlassDialog):
             )
         )
 
+        balance_currency = code
+        balance_value = draft.balance_due
+
+        if self.payment_rows:
+            active_index = min(
+                max(getattr(self, "active_payment_index", 0), 0),
+                len(self.payment_rows) - 1,
+            )
+            selected_currency = self.payment_rows[active_index][2].currentText().strip().upper()
+            if selected_currency == "USD":
+                rate = get_usd_exchange_rate()
+                if rate:
+                    balance_value = draft.balance_due / rate
+                    balance_currency = "USD"
+
         self.balance_card.value_label.setText(
             "$ {:,.2f} {}".format(
-                draft.balance_due,
-                code,
+                balance_value,
+                balance_currency,
             )
         )
 
