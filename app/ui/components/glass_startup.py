@@ -16,6 +16,7 @@ from PySide6.QtGui import (
     QPainter,
     QPixmap,
     QRadialGradient,
+    QLinearGradient,
 )
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
@@ -870,6 +871,65 @@ class GlassStartup(QWidget):
             draw_y,
             target_pixmap,
         )
+
+        if self._sweep > 0.0:
+            painter.save()
+
+            mask = target_pixmap.mask()
+            if not mask.isNull():
+                painter.translate(
+                    draw_x,
+                    draw_y,
+                )
+                painter.setClipRegion(mask)
+
+                sweep_x = (
+                    -target_pixmap.width() * 0.30
+                    + target_pixmap.width() * 1.60 * self._sweep
+                )
+
+                gradient = QLinearGradient(
+                    sweep_x - target_pixmap.width() * 0.16,
+                    0,
+                    sweep_x + target_pixmap.width() * 0.16,
+                    0,
+                )
+
+                gradient.setColorAt(
+                    0.0,
+                    QColor(255, 255, 255, 0),
+                )
+                gradient.setColorAt(
+                    0.46,
+                    QColor(255, 255, 255, 25),
+                )
+                gradient.setColorAt(
+                    0.50,
+                    QColor(255, 255, 255, 220),
+                )
+                gradient.setColorAt(
+                    0.54,
+                    QColor(255, 255, 255, 25),
+                )
+                gradient.setColorAt(
+                    1.0,
+                    QColor(255, 255, 255, 0),
+                )
+
+                painter.setPen(
+                    Qt.PenStyle.NoPen
+                )
+                painter.setBrush(
+                    gradient
+                )
+                painter.drawRect(
+                    0,
+                    0,
+                    target_pixmap.width(),
+                    target_pixmap.height(),
+                )
+
+            painter.restore()
 
         painter.end()
 
