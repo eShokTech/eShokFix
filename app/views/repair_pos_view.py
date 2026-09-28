@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
-    QSpinBox, QGraphicsOpacityEffect, QMessageBox,
+    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent
 from PySide6.QtGui import QGuiApplication
@@ -150,6 +150,57 @@ class RepairPOSDialog(GlassDialog):
                 background: rgba(255, 255, 255, 185);
                 border: 1px solid rgba(220, 207, 234, 210);
                 border-radius: 14px;
+            }
+
+            QFrame#PaymentRow:hover {
+                background: rgba(250, 247, 253, 225);
+                border: 1px solid rgba(189, 159, 220, 220);
+            }
+
+            QFrame#PaymentRow[selected="true"] {
+                background: rgba(239, 229, 249, 235);
+                border: 1px solid #B99BDD;
+            }
+
+            QComboBox#PaymentSelector {
+                background: rgba(255, 255, 255, 225);
+                color: #342A3E;
+                border: 1px solid rgba(210, 194, 226, 230);
+                border-radius: 9px;
+                padding: 6px 9px;
+                min-height: 34px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+
+            QComboBox#PaymentSelector:hover {
+                border: 1px solid #B99BDD;
+                background: #FFFFFF;
+            }
+
+            QComboBox#PaymentSelector:focus {
+                border: 1px solid #9568C9;
+            }
+
+            QComboBox#PaymentSelector QAbstractItemView {
+                background: #FFFFFF;
+                color: #342A3E;
+                selection-background-color: #E7D8F6;
+                selection-color: #342A3E;
+            }
+
+            QLabel#PaymentReceived {
+                color: #5E437F;
+                font-size: 13px;
+                font-weight: 800;
+                padding-left: 4px;
+            }
+
+            QLabel#PaymentBreakdown {
+                color: #6F637B;
+                font-size: 11px;
+                font-weight: 600;
+                padding: 5px 8px;
             }
 
             QDoubleSpinBox,
@@ -378,6 +429,7 @@ class RepairPOSDialog(GlassDialog):
             ("FORMA DE PAGO", 2),
             ("MONEDA", 1),
             ("REFERENCIA", 2),
+            ("RECIBIDO", 1),
             ("INFORMACIÓN", 2),
             ("", 0),
         ):
@@ -390,6 +442,12 @@ class RepairPOSDialog(GlassDialog):
         self.rows_host = QVBoxLayout()
         self.rows_host.setSpacing(7)
         pl.addLayout(self.rows_host)
+
+        self.payment_breakdown = QLabel("")
+        self.payment_breakdown.setObjectName("PaymentBreakdown")
+        self.payment_breakdown.setWordWrap(True)
+        pl.addWidget(self.payment_breakdown)
+
         pl.addStretch()
 
         body.addWidget(payments, 4)
@@ -840,7 +898,20 @@ class RepairPOSDialog(GlassDialog):
         self.cobro_input.selectAll()
 
     def eventFilter(self, obj, event):
-        if event.type() != QEvent.Type.KeyPress or not self.isVisible() or not self.isActiveWindow():
+        if not self.isVisible() or not self.isActiveWindow():
+            return super().eventFilter(obj, event)
+
+        if event.type() == QEvent.Type.MouseButtonPress:
+            for index, item in enumerate(self.payment_rows):
+                row = item[0]
+                widget = obj
+                while widget is not None:
+                    if widget is row:
+                        self._set_active_payment_index(index)
+                        break
+                    widget = widget.parentWidget()
+
+        if event.type() != QEvent.Type.KeyPress:
             return super().eventFilter(obj, event)
 
         widget = obj if hasattr(obj, "parentWidget") else None
@@ -906,10 +977,59 @@ class RepairPOSDialog(GlassDialog):
             widget = new
             while widget is not None:
                 if widget is row:
-                    self.active_payment_index = index
-                    self._sync_cobro_from_active()
+                    self._set_active_payment_index(index)
                     return
                 widget = widget.parentWidget()
+
+    def _set_active_payment_index(self, index, refresh=True):
+        if not self.payment_rows:
+            return
+
+        index = min(max(int(index), 0), len(self.payment_rows) - 1)
+        self.active_payment_index = index
+
+        for row_index, item in enumerate(self.payment_rows):
+            row = item[0]
+            row.setProperty("selected", row_index == index)
+            row.style().unpolish(row)
+            row.style().polish(row)
+            row.update()
+
+        self._sync_cobro_from_active()
+
+        if refresh:
+            self._update_cobro_conversion()
+            self.refresh_summary()
+            self.refresh_payment_totals()
+
+    def _update_payment_received_label(self, item):
+        row, method, currency, reference, amount, info, received_label = item
+        code = currency.currentText().strip().upper() or "MXN"
+        received_label.setText("$ {:,.2f} {}".format(amount.value(), code))
+
+    def _payment_amount_changed(self, item):
+        self._update_payment_received_label(item)
+        self._update_payment_breakdown()
+        self.refresh_payment_totals()
+
+    def _update_payment_breakdown(self):
+        entries = []
+        for item in self.payment_rows:
+            amount = item[4].value()
+            if amount <= 0:
+                continue
+            method = item[1].currentText().strip().upper()
+            currency = item[2].currentText().strip().upper()
+            entries.append("{}: $ {:,.2f} {}".format(method, amount, currency))
+
+        if entries:
+            self.payment_breakdown.setText(
+                "Cobros registrados  ·  " + "   +   ".join(entries)
+            )
+        else:
+            self.payment_breakdown.setText(
+                "Cobros registrados  ·  todavía no hay importes capturados."
+            )
 
     def _sync_cobro_from_active(self):
         if not self.payment_rows:
@@ -927,6 +1047,9 @@ class RepairPOSDialog(GlassDialog):
         self.cobro_input.blockSignals(True)
         self.cobro_input.setText(text)
         self.cobro_input.blockSignals(False)
+        self._update_cobro_conversion()
+        self._update_payment_received_label(self.payment_rows[index])
+        self._update_payment_breakdown()
 
     def _parse_cobro(self):
         text = self.cobro_input.text().strip()
@@ -957,6 +1080,8 @@ class RepairPOSDialog(GlassDialog):
         amount = self.payment_rows[index][4]
         amount.setValue(self._parse_cobro())
         self._update_cobro_conversion()
+        self._update_payment_received_label(self.payment_rows[index])
+        self._update_payment_breakdown()
         self.refresh_summary()
         self.refresh_payment_totals()
 
@@ -1052,13 +1177,16 @@ class RepairPOSDialog(GlassDialog):
         layout.setContentsMargins(9, 6, 8, 6)
         layout.setSpacing(8)
 
-        method = GlassComboBox()
+        method = QComboBox()
+        method.setObjectName("PaymentSelector")
+        method.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         enabled_methods = get_enabled_payment_methods()
         method.addItems(enabled_methods)
         if enabled_methods:
             method.setCurrentIndex(0)
 
-        currency = GlassComboBox()
+        currency = QComboBox()
+        currency.setObjectName("PaymentSelector")
         currency.addItems(["MXN", "USD"])
         currency.setCurrentText("MXN")
         currency.setMinimumWidth(88)
@@ -1079,6 +1207,11 @@ class RepairPOSDialog(GlassDialog):
         reference.setPlaceholderText("Referencia")
         reference.hide()
 
+        received_label = QLabel("$ 0.00 MXN")
+        received_label.setObjectName("PaymentReceived")
+        received_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        received_label.setMinimumWidth(92)
+
         info = QLabel("")
         info.setObjectName("PaymentInfo")
         info.setWordWrap(True)
@@ -1091,21 +1224,25 @@ class RepairPOSDialog(GlassDialog):
         layout.addWidget(method, 2)
         layout.addWidget(currency, 1)
         layout.addWidget(reference, 2)
+        layout.addWidget(received_label, 1)
         layout.addWidget(info, 2)
         layout.addWidget(remove, 0)
 
         self.rows_host.addWidget(row)
 
-        item = (row, method, currency, reference, amount, info)
+        item = (row, method, currency, reference, amount, info, received_label)
         self.payment_rows.append(item)
-        self.active_payment_index = len(self.payment_rows) - 1
 
         method.currentTextChanged.connect(lambda _text: self._payment_method_changed(item))
         currency.currentTextChanged.connect(lambda _text: self._payment_currency_changed(item))
+        amount.valueChanged.connect(lambda _value: self._payment_amount_changed(item))
         reference.textChanged.connect(lambda _text: self.refresh_payment_totals())
         remove.clicked.connect(lambda: self.remove_payment_row(row))
 
+        self._set_active_payment_index(len(self.payment_rows) - 1, refresh=False)
         self._payment_method_changed(item)
+        self._update_payment_received_label(item)
+        self._update_payment_breakdown()
         self.refresh_payment_totals()
 
         if self.isVisible():
@@ -1113,7 +1250,7 @@ class RepairPOSDialog(GlassDialog):
             QTimer.singleShot(0, self._focus_cobro)
 
     def _payment_method_changed(self, item):
-        row, method, currency, reference, amount, info = item
+        row, method, currency, reference, amount, info, received_label = item
         selected = method.currentText().strip().upper()
         is_transfer = selected == "TRANSFERENCIA"
         is_card = selected == "TARJETA"
@@ -1139,18 +1276,30 @@ class RepairPOSDialog(GlassDialog):
         else:
             info.setText("MXN")
 
+        self._set_active_payment_index(
+            self.payment_rows.index(item),
+            refresh=False,
+        )
         self._sync_cobro_from_active()
         self._update_cobro_conversion()
+        self._update_payment_received_label(item)
+        self._update_payment_breakdown()
         self.refresh_payment_totals()
 
     def _payment_currency_changed(self, item):
-        row, method, currency, reference, amount, info = item
+        row, method, currency, reference, amount, info, received_label = item
         if method.currentText().strip().upper() == "EFECTIVO" and currency.currentText() == "USD":
             info.setText("Tipo de cambio configurado: 1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
         elif method.currentText().strip().upper() == "EFECTIVO":
             info.setText("")
+        self._set_active_payment_index(
+            self.payment_rows.index(item),
+            refresh=False,
+        )
         self._sync_cobro_from_active()
         self._update_cobro_conversion()
+        self._update_payment_received_label(item)
+        self._update_payment_breakdown()
         self.refresh_summary()
         self.refresh_payment_totals()
 
@@ -1181,12 +1330,13 @@ class RepairPOSDialog(GlassDialog):
                 self.payment_rows.remove(item)
                 item[0].deleteLater()
 
-                self.active_payment_index = min(
-                    removed_index,
-                    len(self.payment_rows) - 1,
+                self._set_active_payment_index(
+                    min(removed_index, len(self.payment_rows) - 1),
+                    refresh=False,
                 )
 
                 self._sync_cobro_from_active()
+                self._update_payment_breakdown()
                 self.refresh_payment_totals()
                 return
 
@@ -1337,7 +1487,7 @@ class RepairPOSDialog(GlassDialog):
     def collect_lines(self):
         lines = []
 
-        for (row, method, currency, reference, amount, info) in self.payment_rows:
+        for (row, method, currency, reference, amount, info, received_label) in self.payment_rows:
             if amount.value() > 0:
                 selected_currency = currency.currentText()
                 rate = get_usd_exchange_rate() if selected_currency == "USD" else 1.0
