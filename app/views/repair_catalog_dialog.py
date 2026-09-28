@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout,
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
@@ -65,11 +65,12 @@ class VariantDialog(QDialog):
         return RepairTypeVariant(id=self.variant.id if self.variant else None, repair_type_id=self.repair_type_id, code=self.code.text(), name=self.name.text(), warranty_days=self.days.value(), applies_warranty=self.applies.isChecked(), active=self.active.isChecked(), notes=self.notes.text())
 
 
-class RepairCatalogDialog(QDialog):
+class RepairCatalogView(QWidget):
+    back_requested = Signal()
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("Reparaciones y garantías")
-        self.resize(900, 560)
+        self.setObjectName("repairCatalogView")
+        self.setMinimumHeight(420)
         root=QVBoxLayout(self)
         root.addWidget(QLabel("Catálogo de reparaciones"))
         root.addWidget(QLabel("Cada reparación define únicamente si tiene garantía y cuántos días. Las variantes permiten casos como Tipo C, V8, pieza completa y pin de carga."))
@@ -77,7 +78,11 @@ class RepairCatalogDialog(QDialog):
         buttons=QHBoxLayout()
         for text,slot in (("Nueva",self.add_repair),("Editar",self.edit_repair),("Variantes",self.manage_variants),("Desactivar",self.deactivate)):
             b=QPushButton(text); b.clicked.connect(slot); buttons.addWidget(b)
-        buttons.addStretch(); close=QPushButton("Cerrar"); close.clicked.connect(self.accept); buttons.addWidget(close); root.addLayout(buttons)
+        buttons.addStretch()
+        back=QPushButton("← Regresar")
+        back.clicked.connect(self.back_requested.emit)
+        buttons.addWidget(back)
+        root.addLayout(buttons)
         self.load()
 
     def load(self):
