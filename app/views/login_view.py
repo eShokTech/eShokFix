@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 from app.services.auth_service import authenticate
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_dialog import GlassDialog
 
 
@@ -515,13 +516,9 @@ class LoginDialog(GlassDialog):
             username_label
         )
 
-        self.username_input = QLineEdit()
+        self.username_input = GlassInput()
 
-        self.username_input.setObjectName(
-            "loginField"
-        )
-
-        self.username_input.setPlaceholderText(
+                self.username_input.setPlaceholderText(
             "Escribe tu usuario"
         )
 
@@ -559,13 +556,9 @@ class LoginDialog(GlassDialog):
             6
         )
 
-        self.password_input = QLineEdit()
+        self.password_input = GlassInput()
 
-        self.password_input.setObjectName(
-            "loginField"
-        )
-
-        self.password_input.setPlaceholderText(
+                self.password_input.setPlaceholderText(
             "Escribe tu contraseña"
         )
 
