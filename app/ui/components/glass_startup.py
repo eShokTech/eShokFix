@@ -873,16 +873,15 @@ class GlassStartup(QWidget):
         )
 
         if self._sweep > 0.0:
+            # La luz no debe parecer una barra que cruza el logo.
+            # Convierte temporalmente la zona alcanzada en acabado
+            # platino y deja un destello muy fino en su centro.
             logo_layer = QPixmap(target_pixmap.size())
             logo_layer.fill(
                 Qt.GlobalColor.transparent
             )
 
             logo_painter = QPainter(logo_layer)
-            logo_painter.setRenderHint(
-                QPainter.RenderHint.SmoothPixmapTransform,
-                True,
-            )
             logo_painter.drawPixmap(
                 0,
                 0,
@@ -890,47 +889,51 @@ class GlassStartup(QWidget):
             )
 
             sweep_x = (
-                -target_pixmap.width() * 0.30
-                + target_pixmap.width() * 1.60 * self._sweep
+                -target_pixmap.width() * 0.22
+                + target_pixmap.width() * 1.44 * self._sweep
             )
 
-            gradient = QLinearGradient(
-                sweep_x - target_pixmap.width() * 0.16,
+            platinum = QLinearGradient(
+                sweep_x - target_pixmap.width() * 0.30,
                 0,
-                sweep_x + target_pixmap.width() * 0.16,
+                sweep_x + target_pixmap.width() * 0.30,
                 0,
             )
 
-            gradient.setColorAt(
+            platinum.setColorAt(
                 0.0,
-                QColor(255, 255, 255, 0),
+                QColor(220, 220, 226, 0),
             )
-            gradient.setColorAt(
-                0.46,
-                QColor(255, 255, 255, 20),
+            platinum.setColorAt(
+                0.34,
+                QColor(232, 234, 240, 70),
             )
-            gradient.setColorAt(
+            platinum.setColorAt(
+                0.47,
+                QColor(250, 250, 255, 150),
+            )
+            platinum.setColorAt(
                 0.50,
-                QColor(255, 255, 255, 235),
+                QColor(255, 255, 255, 225),
             )
-            gradient.setColorAt(
-                0.54,
-                QColor(255, 255, 255, 20),
+            platinum.setColorAt(
+                0.53,
+                QColor(250, 250, 255, 150),
             )
-            gradient.setColorAt(
+            platinum.setColorAt(
+                0.66,
+                QColor(232, 234, 240, 70),
+            )
+            platinum.setColorAt(
                 1.0,
-                QColor(255, 255, 255, 0),
+                QColor(220, 220, 226, 0),
             )
 
             logo_painter.setCompositionMode(
                 QPainter.CompositionMode.CompositionMode_SourceIn
             )
-            logo_painter.setPen(
-                Qt.PenStyle.NoPen
-            )
-            logo_painter.setBrush(
-                gradient
-            )
+            logo_painter.setPen(Qt.PenStyle.NoPen)
+            logo_painter.setBrush(platinum)
             logo_painter.drawRect(
                 0,
                 0,
