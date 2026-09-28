@@ -25,6 +25,154 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 
 
+class PlatinumRevealOverlay(QWidget):
+    """Cortina platino para revelar y recorrer una ventana GlassUI."""
+
+    def __init__(self, target, parent=None):
+        super().__init__(parent)
+
+        self._target = target
+        self._progress = 0.0
+        self._mode = "reveal"
+
+        self.setWindowFlags(
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.Tool
+            | Qt.WindowType.WindowStaysOnTopHint
+        )
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+            True,
+        )
+        self.setAttribute(
+            Qt.WidgetAttribute.WA_DeleteOnClose,
+            True,
+        )
+
+        self._sync_geometry()
+
+    def get_progress(self):
+        return self._progress
+
+    def set_progress(self, value):
+        self._progress = float(value)
+        self.update()
+
+    progress = Property(
+        float,
+        get_progress,
+        set_progress,
+    )
+
+    def set_mode(self, mode):
+        self._mode = mode
+        self.update()
+
+    def _sync_geometry(self):
+        self.setGeometry(self._target.frameGeometry())
+
+    def _band_x(self):
+        width = max(1, self.width())
+        if self._mode == "reveal":
+            return -width * 0.08 + width * 1.08 * self._progress
+        return -width * 0.22 + width * 1.44 * self._progress
+
+    def _draw_platinum_band(self, painter, x):
+        width = max(1.0, float(self.width()))
+        band = width * (0.24 if self._mode == "reveal" else 0.18)
+
+        gradient = QLinearGradient(
+            x - band,
+            0,
+            x + band,
+            0,
+        )
+        gradient.setColorAt(0.00, QColor(220, 220, 226, 0))
+        gradient.setColorAt(0.28, QColor(232, 234, 240, 55))
+        gradient.setColorAt(0.44, QColor(248, 249, 253, 125))
+        gradient.setColorAt(0.50, QColor(255, 255, 255, 235))
+        gradient.setColorAt(0.56, QColor(248, 249, 253, 125))
+        gradient.setColorAt(0.72, QColor(232, 234, 240, 55))
+        gradient.setColorAt(1.00, QColor(220, 220, 226, 0))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRect(
+            QRectF(
+                x - band,
+                0,
+                band * 2,
+                self.height(),
+            )
+        )
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(
+            QPainter.RenderHint.Antialiasing,
+            True,
+        )
+
+        rect = QRectF(
+            0.5,
+            0.5,
+            max(1.0, self.width() - 1.0),
+            max(1.0, self.height() - 1.0),
+        )
+
+        painter.save()
+        painter.setClipPath(
+            self._rounded_path(rect, 30.0)
+        )
+
+        if self._mode == "reveal":
+            painter.fillRect(
+                rect,
+                QColor(246, 246, 250, 252),
+            )
+
+            reveal_width = rect.width() * self._progress
+            if reveal_width > 0:
+                painter.setCompositionMode(
+                    QPainter.CompositionMode.CompositionMode_Clear
+                )
+                painter.fillRect(
+                    QRectF(
+                        rect.left(),
+                        rect.top(),
+                        reveal_width,
+                        rect.height(),
+                    ),
+                    Qt.GlobalColor.transparent,
+                )
+                painter.setCompositionMode(
+                    QPainter.CompositionMode.CompositionMode_SourceOver
+                )
+
+        self._draw_platinum_band(
+            painter,
+            self._band_x(),
+        )
+
+        painter.restore()
+        painter.end()
+
+    def _rounded_path(self, rect, radius):
+        from PySide6.QtGui import QPainterPath
+
+        path = QPainterPath()
+        path.addRoundedRect(
+            rect,
+            radius,
+            radius,
+        )
+        return path
+
+
 class GlassStartup(QWidget):
     """
     eShokFix UIGlass Startup V0.3.
