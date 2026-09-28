@@ -479,6 +479,7 @@ class GlassStartup(QWidget):
             return
 
         login_dialog.prepare_logo_transition()
+        login_dialog.center_for_logo_transition()
         login_dialog.show()
         login_dialog.raise_()
 
@@ -488,8 +489,7 @@ class GlassStartup(QWidget):
 
         target = login_dialog.logo_global_geometry()
         source = self._cropped_logo().scaled(
-            360,
-            135,
+            login_dialog.logo.pixmap().size(),
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
