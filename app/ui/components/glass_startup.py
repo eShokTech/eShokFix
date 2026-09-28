@@ -26,14 +26,13 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 
 class PlatinumRevealOverlay(QWidget):
-    """Cortina platino para revelar y recorrer una ventana GlassUI."""
+    """Pasada platino rápida para rematar la aparición de una ventana GlassUI."""
 
     def __init__(self, target, parent=None):
         super().__init__(parent)
 
         self._target = target
         self._progress = 0.0
-        self._mode = "reveal"
 
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -68,47 +67,12 @@ class PlatinumRevealOverlay(QWidget):
         set_progress,
     )
 
-    def set_mode(self, mode):
-        self._mode = mode
-        self.update()
-
     def _sync_geometry(self):
         self.setGeometry(self._target.frameGeometry())
 
     def _band_x(self):
         width = max(1, self.width())
-        if self._mode == "reveal":
-            return -width * 0.08 + width * 1.08 * self._progress
         return -width * 0.22 + width * 1.44 * self._progress
-
-    def _draw_platinum_band(self, painter, x):
-        width = max(1.0, float(self.width()))
-        band = width * (0.24 if self._mode == "reveal" else 0.18)
-
-        gradient = QLinearGradient(
-            x - band,
-            0,
-            x + band,
-            0,
-        )
-        gradient.setColorAt(0.00, QColor(180, 135, 220, 0))
-        gradient.setColorAt(0.28, QColor(196, 155, 232, 65))
-        gradient.setColorAt(0.44, QColor(224, 196, 245, 145))
-        gradient.setColorAt(0.50, QColor(252, 245, 255, 245))
-        gradient.setColorAt(0.56, QColor(248, 249, 253, 125))
-        gradient.setColorAt(0.72, QColor(232, 234, 240, 55))
-        gradient.setColorAt(1.00, QColor(180, 135, 220, 0))
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(gradient)
-        painter.drawRect(
-            QRectF(
-                x - band,
-                0,
-                band * 2,
-                self.height(),
-            )
-        )
 
     def paintEvent(self, event):
         painter = QPainter(self)
@@ -129,33 +93,37 @@ class PlatinumRevealOverlay(QWidget):
             self._rounded_path(rect, 30.0)
         )
 
-        if self._mode == "reveal":
-            painter.fillRect(
-                rect,
-                QColor(128, 82, 178, 235),
+        width = max(1.0, float(self.width()))
+        band = width * 0.18
+        x = self._band_x()
+
+        gradient = QLinearGradient(
+            x - band,
+            0,
+            x + band,
+            0,
+        )
+
+        # Platino limpio, con un toque lila muy sutil en los bordes.
+        gradient.setColorAt(0.00, QColor(190, 160, 220, 0))
+        gradient.setColorAt(0.26, QColor(205, 180, 228, 42))
+        gradient.setColorAt(0.42, QColor(232, 220, 242, 105))
+        gradient.setColorAt(0.49, QColor(252, 250, 255, 210))
+        gradient.setColorAt(0.50, QColor(255, 255, 255, 245))
+        gradient.setColorAt(0.51, QColor(252, 250, 255, 210))
+        gradient.setColorAt(0.58, QColor(232, 220, 242, 105))
+        gradient.setColorAt(0.74, QColor(205, 180, 228, 42))
+        gradient.setColorAt(1.00, QColor(190, 160, 220, 0))
+
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(gradient)
+        painter.drawRect(
+            QRectF(
+                x - band,
+                0,
+                band * 2,
+                self.height(),
             )
-
-            reveal_width = rect.width() * self._progress
-            if reveal_width > 0:
-                painter.setCompositionMode(
-                    QPainter.CompositionMode.CompositionMode_Clear
-                )
-                painter.fillRect(
-                    QRectF(
-                        rect.left(),
-                        rect.top(),
-                        reveal_width,
-                        rect.height(),
-                    ),
-                    Qt.GlobalColor.transparent,
-                )
-                painter.setCompositionMode(
-                    QPainter.CompositionMode.CompositionMode_SourceOver
-                )
-
-        self._draw_platinum_band(
-            painter,
-            self._band_x(),
         )
 
         painter.restore()
@@ -549,70 +517,66 @@ class GlassStartup(QWidget):
 
     def transition_to_login(self, login_dialog):
         """
-        Dos momentos distintos:
+        Transición limpia y elegante:
 
-        1. El logo termina sus tres platinados y desaparece.
-        2. El login ya está colocado detrás de una cortina. Un platinado
-           de izquierda a derecha va revelando la ventana.
-        3. Cuando queda completamente visible, otro platinado rápido
-           recorre toda la ventana como acabado final.
+        1. El splash se desvanece.
+        2. El login aparece suavemente en el mismo sitio, sin moverlo ni
+           hacer zoom.
+        3. Una pasada platino rápida recorre toda la ventana como acabado.
         """
         if self._transition_animation is not None:
             return
 
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
-        login_dialog.setWindowOpacity(1.0)
+        login_dialog.setWindowOpacity(0.0)
         login_dialog.show()
 
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
 
+        # Se centra una sola vez mientras sigue invisible. No hay animación
+        # geométrica, así que la ventana no "salta" al entrar.
         login_dialog.center_for_logo_transition()
         login_dialog.finish_logo_transition()
-        login_dialog.setWindowOpacity(1.0)
 
         overlay = PlatinumRevealOverlay(login_dialog)
         overlay._sync_geometry()
+        overlay.set_progress(0.0)
         overlay.show()
         overlay.raise_()
 
         if app is not None:
             app.processEvents()
 
-        self._opacity = 0.0
-        self.update()
+        login_fade = QPropertyAnimation(
+            login_dialog,
+            b"windowOpacity",
+            login_dialog,
+        )
+        login_fade.setDuration(620)
+        login_fade.setStartValue(0.0)
+        login_fade.setEndValue(1.0)
+        login_fade.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
 
-        reveal = QPropertyAnimation(
+        platinum = QPropertyAnimation(
             overlay,
             b"progress",
             overlay,
         )
-        reveal.setDuration(900)
-        reveal.setStartValue(0.0)
-        reveal.setEndValue(1.0)
-        reveal.setEasingCurve(
+        platinum.setDuration(480)
+        platinum.setStartValue(0.0)
+        platinum.setEndValue(1.0)
+        platinum.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
 
-        sweep = QPropertyAnimation(
-            overlay,
-            b"progress",
-            overlay,
-        )
-        sweep.setDuration(460)
-        sweep.setStartValue(0.0)
-        sweep.setEndValue(1.0)
-        sweep.setEasingCurve(
-            QEasingCurve.Type.InOutCubic
-        )
-
-        def start_final_sweep():
-            overlay.set_mode("sweep")
-            overlay.set_progress(0.0)
+        def start_platinum():
             overlay.raise_()
-            sweep.start()
+            platinum.start()
 
         def finish_transition():
             overlay.close()
@@ -622,13 +586,29 @@ class GlassStartup(QWidget):
             self._transition_opacity = None
             self.close()
 
-        reveal.finished.connect(start_final_sweep)
-        sweep.finished.connect(finish_transition)
+        login_fade.finished.connect(start_platinum)
+        platinum.finished.connect(finish_transition)
 
-        self._transition_animation = reveal
-        self._transition_opacity = sweep
+        self._transition_animation = login_fade
+        self._transition_opacity = platinum
 
-        reveal.start()
+        # El login nace con un fade muy limpio. Después llega el brillo
+        # platino rápido, como firma visual del cambio de escena.
+        login_fade.start()
+
+        fade_out = QPropertyAnimation(
+            self,
+            b"opacity",
+            self,
+        )
+        fade_out.setDuration(560)
+        fade_out.setStartValue(self._opacity)
+        fade_out.setEndValue(0.0)
+        fade_out.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+        self._transition_logo = fade_out
+        fade_out.start()
 
     # ---------------------------------------------------------
     # Fireflies
