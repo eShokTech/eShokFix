@@ -65,7 +65,7 @@ class GlassDialog(QDialog):
         self.minimize_button.setToolTip("Minimizar")
         self.minimize_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.minimize_button.setFixedSize(30, 26)
-        self.minimize_button.clicked.connect(self.showMinimized)
+        self.minimize_button.clicked.connect(self._minimize_window)
 
         self.close_button = QToolButton(self)
         self.close_button.setText("×")
@@ -114,14 +114,17 @@ class GlassDialog(QDialog):
         super().resizeEvent(event)
 
     def _position_window_controls(self):
-        top = 14
-        right = 14
+        top = 20
+        right = 22
         gap = 6
         self.close_button.move(self.width() - right - self.close_button.width(), top)
         self.minimize_button.move(
             self.width() - right - self.close_button.width() - gap - self.minimize_button.width(),
             top,
         )
+
+    def _minimize_window(self):
+        self.setWindowState(self.windowState() | Qt.WindowState.WindowMinimized)
 
     def getHoverProgress(self):
         return self._hover_progress
