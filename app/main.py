@@ -96,9 +96,8 @@ class MainWindow(QMainWindow):
 
         self.stack = QStackedWidget()
         self.stack.setObjectName("mainStack")
-        self.stack.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
+        self.stack.setStyleSheet(
+            "QStackedWidget#mainStack { background: transparent; border: none; }"
         )
 
         main_layout.addWidget(self.stack, 1)
