@@ -1,3 +1,5 @@
+import math
+import random
 import sys
 
 from PySide6.QtCore import (
@@ -5,8 +7,6 @@ from PySide6.QtCore import (
     QPointF,
     Property,
     QPropertyAnimation,
-    QPauseAnimation,
-    QSequentialAnimationGroup,
     QRect,
     QTimer,
     Qt,
@@ -95,11 +95,13 @@ class GlassStartup(QWidget):
         self._sweep = 0.0
 
         self._glow = 0.0
+        self._firefly_strength = 0.0
 
         self._fade_animation = None
         self._glow_animation = None
         self._scale_animation = None
-        self._sweep_group = None
+        self._sweep_animation = None
+        self._firefly_animation = None
         self._exit_animation = None
         self._transition_logo = None
         self._transition_overlay = None
@@ -109,6 +111,30 @@ class GlassStartup(QWidget):
         # Evita iniciar dos veces el splash.
         self._started = False
         self._finished = False
+
+        # -----------------------------------------------------
+        # Luciérnagas del splash
+        # -----------------------------------------------------
+
+        random.seed(42)
+        self._fireflies = []
+
+        for index in range(12):
+            self._fireflies.append(
+                {
+                    "angle": random.uniform(0.0, math.tau),
+                    "radius": random.uniform(135.0, 235.0),
+                    "speed": random.uniform(0.35, 0.75),
+                    "phase": random.uniform(0.0, math.tau),
+                    "size": random.uniform(2.0, 4.0),
+                    "alpha": random.uniform(0.55, 1.0),
+                }
+            )
+
+        self._firefly_time = 0.0
+        self._timer = QTimer(self)
+        self._timer.setInterval(16)
+        self._timer.timeout.connect(self._animate_fireflies)
 
         # -----------------------------------------------------
         # Posición
@@ -170,6 +196,19 @@ class GlassStartup(QWidget):
         float,
         get_glow,
         set_glow,
+    )
+
+    def get_firefly_strength(self):
+        return self._firefly_strength
+
+    def set_firefly_strength(self, value):
+        self._firefly_strength = float(value)
+        self.update()
+
+    firefly_strength = Property(
+        float,
+        get_firefly_strength,
+        set_firefly_strength,
     )
 
     # ---------------------------------------------------------
@@ -250,9 +289,24 @@ class GlassStartup(QWidget):
 
         self._sweep_group = sweep_group
 
+        self._timer.start()
+
+        self._firefly_animation = QPropertyAnimation(
+            self,
+            b"firefly_strength",
+            self,
+        )
+        self._firefly_animation.setDuration(900)
+        self._firefly_animation.setStartValue(0.0)
+        self._firefly_animation.setEndValue(1.0)
+        self._firefly_animation.setEasingCurve(
+            QEasingCurve.Type.OutCubic
+        )
+
         self._fade_animation.start()
         self._glow_animation.start()
         self._scale_animation.start()
+        self._firefly_animation.start()
 
         QTimer.singleShot(900, self._sweep_group.start)
         QTimer.singleShot(5000, self._start_exit)
@@ -293,6 +347,7 @@ class GlassStartup(QWidget):
             return
 
         self._finished = True
+        self._timer.stop()
 
 
         self.ready_for_login.emit()
@@ -426,6 +481,14 @@ class GlassStartup(QWidget):
         login_animation.start()
         login_opacity.start()
         splash_opacity.start()
+
+    # ---------------------------------------------------------
+    # Fireflies
+    # ---------------------------------------------------------
+
+    def _animate_fireflies(self):
+        self._firefly_time += 0.016
+        self.update()
 
     # ---------------------------------------------------------
     # Paint
@@ -574,6 +637,62 @@ class GlassStartup(QWidget):
                 radius,
                 radius,
             )
+
+        # -----------------------------------------------------
+        # Luciérnagas del splash
+        # -----------------------------------------------------
+
+        firefly_strength = self._firefly_strength * opacity
+
+        if firefly_strength > 0.0:
+            for firefly in self._fireflies:
+                t = self._firefly_time
+                angle = firefly["angle"] + t * firefly["speed"]
+                radius = firefly["radius"] + math.sin(
+                    t * 1.3 + firefly["phase"]
+                ) * 18.0
+
+                x = center_x + math.cos(angle) * radius
+                y = center_y + math.sin(angle) * radius * 0.72
+
+                pulse = 0.55 + 0.45 * math.sin(
+                    t * 2.8 + firefly["phase"]
+                )
+                strength = (
+                    firefly_strength
+                    * firefly["alpha"]
+                    * pulse
+                )
+                radius_light = firefly["size"] * (1.5 + pulse)
+
+                light = QRadialGradient(
+                    QPointF(x, y),
+                    radius_light * 3.5,
+                )
+                light.setColorAt(
+                    0.0,
+                    QColor(255, 255, 255, int(220 * strength)),
+                )
+                light.setColorAt(
+                    0.22,
+                    QColor(224, 198, 245, int(145 * strength)),
+                )
+                light.setColorAt(
+                    0.60,
+                    QColor(184, 139, 220, int(45 * strength)),
+                )
+                light.setColorAt(
+                    1.0,
+                    QColor(180, 135, 220, 0),
+                )
+
+                painter.setPen(Qt.PenStyle.NoPen)
+                painter.setBrush(light)
+                painter.drawEllipse(
+                    QPointF(x, y),
+                    radius_light * 3.5,
+                    radius_light * 3.5,
+                )
 
         # -----------------------------------------------------
         # PNG
