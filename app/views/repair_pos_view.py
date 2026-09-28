@@ -115,6 +115,13 @@ class RepairPOSDialog(GlassDialog):
             }
 
             QLabel#SummaryValueBurgundy {
+                color: #2A2233;
+                font-size: 22px;
+                font-weight: 800;
+                font-style: italic;
+            }
+
+            QLabel#SummaryValueBourbon {
                 color: #7A3E52;
                 font-size: 22px;
                 font-weight: 800;
@@ -498,7 +505,7 @@ class RepairPOSDialog(GlassDialog):
 
         self.change_card = self._make_summary_card(
             "CAMBIO",
-            "SummaryValueBurgundy",
+            "SummaryValueBourbon",
         )
         self.change_card.value_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
@@ -1142,10 +1149,18 @@ class RepairPOSDialog(GlassDialog):
         self._update_cobro_conversion()
         self.refresh_payment_totals()
 
-        # El popup del combo toma el foco temporalmente. Al elegir MXN/USD
-        # el POS debe devolver el teclado al campo COBRO para que la captura
-        # continúe inmediatamente, sin dejar el foco atrapado en el combo.
-        QTimer.singleShot(0, self._focus_cobro)
+        # El popup del combo es una ventana Qt independiente. Al elegir
+        # MXN/USD debemos devolver explícitamente la activación al POS y el
+        # foco al campo COBRO. El pequeño retardo evita que el cierre del
+        # popup vuelva a robar el foco después de esta llamada.
+        def restore_cobro_focus():
+            if not self.isVisible():
+                return
+            self.raise_()
+            self.activateWindow()
+            self._focus_cobro()
+
+        QTimer.singleShot(40, restore_cobro_focus)
 
     def remove_payment_row(self, row):
         # Siempre debe existir una forma de pago disponible para cobrar.
