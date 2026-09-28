@@ -658,11 +658,18 @@ class VariantManagerDialog(GlassDialog):
             )
             detail.setStyleSheet("color:#62596c; font-size:11px; font-weight:650; background:transparent;")
             status = QLabel("ACTIVA" if variant.active else "INACTIVA")
-            status.setStyleSheet(
-                "color:#4f3b5f; font-size:10px; font-weight:700; "
-                "background:rgba(120,190,150,72); border:1px solid rgba(105,166,132,120); "
-                "border-radius:10px; padding:5px 9px;"
-            )
+            if variant.active:
+                status.setStyleSheet(
+                    "color:#285a3c; font-size:10px; font-weight:800; "
+                    "background:rgba(120,190,150,82); border:1px solid "
+                    "rgba(82,145,110,150); border-radius:10px; padding:5px 9px;"
+                )
+            else:
+                status.setStyleSheet(
+                    "color:#6f5961; font-size:10px; font-weight:800; "
+                    "background:rgba(220,205,210,92); border:1px solid "
+                    "rgba(168,145,153,145); border-radius:10px; padding:5px 9px;"
+                )
             layout.addWidget(name, 2)
             layout.addWidget(detail, 2)
             layout.addWidget(status, 0, Qt.AlignmentFlag.AlignRight)
