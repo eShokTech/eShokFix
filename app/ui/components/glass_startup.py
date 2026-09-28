@@ -7,6 +7,8 @@ from PySide6.QtCore import (
     QPointF,
     Property,
     QPropertyAnimation,
+    QSequentialAnimationGroup,
+    QPauseAnimation,
     QRect,
     QTimer,
     Qt,
