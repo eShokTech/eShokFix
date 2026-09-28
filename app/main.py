@@ -244,24 +244,32 @@ def run_startup():
                 return
 
         login_dialog = LoginDialog()
-        result = login_dialog.exec()
 
-        if result != LoginDialog.DialogCode.Accepted:
-            app.quit()
-            return
+        def open_login():
+            result = login_dialog.exec()
 
-        window = MainWindow(
-            user=getattr(
-                login_dialog,
-                "authenticated_user",
-                None,
+            if result != LoginDialog.DialogCode.Accepted:
+                app.quit()
+                return
+
+            window = MainWindow(
+                user=getattr(
+                    login_dialog,
+                    "authenticated_user",
+                    None,
+                )
             )
+
+            window.showMaximized()
+            app._main_window = window
+
+        startup.finished.connect(
+            lambda: QTimer.singleShot(0, open_login)
         )
 
-        window.showMaximized()
-        app._main_window = window
+        startup.transition_to_login(login_dialog)
 
-    startup.finished.connect(
+    startup.ready_for_login.connect(
         lambda: QTimer.singleShot(0, continue_startup)
     )
 
