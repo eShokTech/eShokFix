@@ -236,14 +236,7 @@ class RepairPOSDialog(GlassDialog):
         )
 
     def _build_ui(self):
-        outer = QVBoxLayout(self)
-        outer.setContentsMargins(8, 8, 8, 8)
-
-        surface = GlassCard(radius=28, shadow=True, tint="soft")
-        surface.setProperty("dark_border", True)
-        outer.addWidget(surface)
-
-        root = QVBoxLayout(surface)
+        root = QVBoxLayout(self)
         root.setContentsMargins(22, 18, 22, 16)
         root.setSpacing(10)
 
