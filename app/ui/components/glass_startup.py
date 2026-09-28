@@ -392,54 +392,24 @@ class GlassStartup(QWidget):
 
     def transition_to_login(self, login_dialog):
         """
-        Transición simple y estable: el login aparece con fade + zoom.
-        visibles hasta que el acceso queda listo.
+        Transición estable: el login aparece en su posición final
+        y únicamente hace fade-in. No se anima la geometría para
+        evitar cualquier desplazamiento visual de la ventana.
         """
         if self._transition_animation is not None:
             return
 
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
+        login_dialog.setWindowOpacity(0.0)
         login_dialog.show()
 
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
 
-        final_geometry = login_dialog.geometry()
-        center = final_geometry.center()
-
-        start_width = max(
-            1,
-            int(final_geometry.width() * 0.97),
-        )
-        start_height = max(
-            1,
-            int(final_geometry.height() * 0.97),
-        )
-
-        start_geometry = QRect(
-            center.x() - start_width // 2,
-            center.y() - start_height // 2,
-            start_width,
-            start_height,
-        )
-
-        login_dialog.setGeometry(start_geometry)
         login_dialog.setWindowOpacity(0.0)
         login_dialog.finish_logo_transition()
-
-        login_animation = QPropertyAnimation(
-            login_dialog,
-            b"geometry",
-            login_dialog,
-        )
-        login_animation.setDuration(520)
-        login_animation.setStartValue(start_geometry)
-        login_animation.setEndValue(final_geometry)
-        login_animation.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
 
         login_opacity = QPropertyAnimation(
             login_dialog,
@@ -466,21 +436,16 @@ class GlassStartup(QWidget):
         )
 
         def finish():
-            login_dialog.setGeometry(final_geometry)
             login_dialog.setWindowOpacity(1.0)
-
             self._transition_animation = None
             self._transition_opacity = None
-
             self.close()
 
-        login_animation.finished.connect(finish)
+        login_opacity.finished.connect(finish)
 
-        self._transition_animation = login_animation
+        self._transition_animation = login_opacity
         self._transition_opacity = splash_opacity
 
-        # El splash se desvanece lentamente mientras el login entra.
-        login_animation.start()
         login_opacity.start()
         splash_opacity.start()
 
