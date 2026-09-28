@@ -163,6 +163,7 @@ class GlassStartup(QWidget):
     finished = Signal()
     ready_for_login = Signal()
     platinum_finished = Signal()
+    transition_finished = Signal()
 
     def __init__(self):
         super().__init__()
@@ -603,6 +604,7 @@ class GlassStartup(QWidget):
                 self._transition_animation = None
                 self._transition_opacity = None
                 self.close()
+                self.transition_finished.emit()
 
             login_fade.finished.connect(start_platinum)
             platinum.finished.connect(finish_transition)
