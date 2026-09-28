@@ -3,6 +3,7 @@ from pathlib import Path
 
 from app.models.warranty_rule import WarrantyRule
 from app.services import warranty_rule_service
+from app.services.repair_type_service import get_repair_types
 
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "015_warranty_rules.sql"
@@ -11,6 +12,7 @@ MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "015_warranty_r
 def connection():
     conn = sqlite3.connect(":memory:")
     conn.executescript(MIGRATION.read_text(encoding="utf-8"))
+    conn.executescript(REPAIR_CATALOG_MIGRATION.read_text(encoding="utf-8"))
     return conn
 
 
@@ -42,6 +44,58 @@ def test_rule_resolution_uses_priority():
         assert rule is not None
         assert rule.code == "PANTALLA"
         assert rule.warranty_days == 90
+    finally:
+        conn.close()
+
+
+def test_explicit_repair_type_wins_over_failure_text():
+    conn = connection()
+
+    try:
+        conn.executescript(SERVICE_ORDER_REPAIR_MIGRATION.read_text(encoding="utf-8"))
+        screen = next(
+            repair
+            for repair in get_repair_types(connection=conn)
+            if repair.code == "CAMBIO_PANTALLA"
+        )
+
+        rule, days, applies = warranty_rule_service.resolve_warranty_for_service(
+            "Diagnóstico general",
+            fallback_days=15,
+            connection=conn,
+            repair_type_id=screen.id,
+        )
+
+        assert rule is None
+        assert days == 90
+        assert applies is True
+    finally:
+        conn.close()
+
+
+def test_explicit_repair_variant_overrides_parent_warranty():
+    conn = connection()
+
+    try:
+        conn.executescript(SERVICE_ORDER_REPAIR_MIGRATION.read_text(encoding="utf-8"))
+        center = next(
+            repair
+            for repair in warranty_rule_service.get_repair_types_for_test(connection=conn)
+            if repair.code == "CENTRO_CARGA"
+        )
+        variant = next(v for v in center.variants if v.code == "TIPO_C")
+
+        rule, days, applies = warranty_rule_service.resolve_warranty_for_service(
+            "Pantalla OLED",
+            fallback_days=120,
+            connection=conn,
+            repair_type_id=center.id,
+            repair_variant_id=variant.id,
+        )
+
+        assert rule is None
+        assert days == 30
+        assert applies is True
     finally:
         conn.close()
 
