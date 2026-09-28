@@ -45,7 +45,32 @@ def get_repair_types(active_only=False, connection=None):
         if active_only:
             query += " WHERE active = 1"
         query += " ORDER BY active DESC, name COLLATE NOCASE ASC, id ASC"
-        return [_row_type(row) for row in connection.execute(query).fetchall()]
+        repairs = []
+        for row in connection.execute(query).fetchall():
+            variants = [
+                _row_variant(item)
+                for item in connection.execute(
+                    """
+                    SELECT
+                        id,
+                        repair_type_id,
+                        code,
+                        name,
+                        warranty_days,
+                        applies_warranty,
+                        active,
+                        notes,
+                        created_at,
+                        updated_at
+                    FROM repair_type_variants
+                    WHERE repair_type_id = ?
+                    ORDER BY active DESC, name COLLATE NOCASE ASC, id ASC
+                    """,
+                    (row[0],),
+                ).fetchall()
+            ]
+            repairs.append(_row_type(row, variants))
+        return repairs
     finally:
         if owns:
             connection.close()
