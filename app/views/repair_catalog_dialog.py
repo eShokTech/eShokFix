@@ -36,6 +36,39 @@ class RepairTypeDialog(GlassDialog):
         self.resize(560, 470)
 
         root = QVBoxLayout(self)
+        self.setStyleSheet("""
+            QSpinBox {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 24px;
+            }
+            QSpinBox:hover {
+                border: 1px solid rgba(174,136,211,145);
+            }
+            QCheckBox {
+                color: #625a69;
+                spacing: 8px;
+                background: transparent;
+            }
+            QCheckBox::indicator {
+                width: 19px;
+                height: 19px;
+                border-radius: 6px;
+                border: 1px solid rgba(181,151,211,125);
+                background: rgba(255,255,255,190);
+            }
+            QCheckBox::indicator:hover {
+                border: 1px solid rgba(174,136,211,185);
+                background: rgba(245,239,250,220);
+            }
+            QCheckBox::indicator:checked {
+                border: 1px solid rgba(137,91,181,190);
+                background: rgba(147,103,207,145);
+            }
+        """)
         root.setContentsMargins(36, 34, 36, 30)
         root.setSpacing(14)
 
@@ -47,8 +80,10 @@ class RepairTypeDialog(GlassDialog):
         form.setHorizontalSpacing(18)
         form.setVerticalSpacing(10)
 
-        self.name = GlassInput(repair.name if repair else "")
-        self.code = GlassInput(repair.code if repair else "")
+        self.name = GlassInput()
+        self.name.setText(repair.name if repair else "")
+        self.code = GlassInput()
+        self.code.setText(repair.code if repair else "")
         self.days = QSpinBox()
         self.days.setRange(0, 3650)
         self.days.setValue(repair.warranty_days if repair else 0)
@@ -58,7 +93,8 @@ class RepairTypeDialog(GlassDialog):
         self.variants.setChecked(repair.has_variants if repair else False)
         self.active = QCheckBox("Activa")
         self.active.setChecked(repair.active if repair else True)
-        self.notes = GlassInput(repair.notes if repair else "")
+        self.notes = GlassInput()
+        self.notes.setText(repair.notes if repair else "")
 
         for label, widget in (
             ("Nombre", self.name),
@@ -107,6 +143,39 @@ class VariantDialog(GlassDialog):
         self.resize(540, 430)
 
         root = QVBoxLayout(self)
+        self.setStyleSheet("""
+            QSpinBox {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 24px;
+            }
+            QSpinBox:hover {
+                border: 1px solid rgba(174,136,211,145);
+            }
+            QCheckBox {
+                color: #625a69;
+                spacing: 8px;
+                background: transparent;
+            }
+            QCheckBox::indicator {
+                width: 19px;
+                height: 19px;
+                border-radius: 6px;
+                border: 1px solid rgba(181,151,211,125);
+                background: rgba(255,255,255,190);
+            }
+            QCheckBox::indicator:hover {
+                border: 1px solid rgba(174,136,211,185);
+                background: rgba(245,239,250,220);
+            }
+            QCheckBox::indicator:checked {
+                border: 1px solid rgba(137,91,181,190);
+                background: rgba(147,103,207,145);
+            }
+        """)
         root.setContentsMargins(36, 34, 36, 30)
         root.setSpacing(14)
 
@@ -118,8 +187,10 @@ class VariantDialog(GlassDialog):
         form.setHorizontalSpacing(18)
         form.setVerticalSpacing(10)
 
-        self.name = GlassInput(variant.name if variant else "")
-        self.code = GlassInput(variant.code if variant else "")
+        self.name = GlassInput()
+        self.name.setText(variant.name if variant else "")
+        self.code = GlassInput()
+        self.code.setText(variant.code if variant else "")
         self.days = QSpinBox()
         self.days.setRange(0, 3650)
         self.days.setValue(variant.warranty_days if variant else 0)
@@ -127,7 +198,8 @@ class VariantDialog(GlassDialog):
         self.applies.setChecked(variant.applies_warranty if variant else True)
         self.active = QCheckBox("Activa")
         self.active.setChecked(variant.active if variant else True)
-        self.notes = GlassInput(variant.notes if variant else "")
+        self.notes = GlassInput()
+        self.notes.setText(variant.notes if variant else "")
 
         for label, widget in (
             ("Nombre", self.name),
@@ -177,6 +249,39 @@ class RepairCatalogView(QWidget):
 
     def _build_ui(self):
         root = QVBoxLayout(self)
+        self.setStyleSheet("""
+            QSpinBox {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 24px;
+            }
+            QSpinBox:hover {
+                border: 1px solid rgba(174,136,211,145);
+            }
+            QCheckBox {
+                color: #625a69;
+                spacing: 8px;
+                background: transparent;
+            }
+            QCheckBox::indicator {
+                width: 19px;
+                height: 19px;
+                border-radius: 6px;
+                border: 1px solid rgba(181,151,211,125);
+                background: rgba(255,255,255,190);
+            }
+            QCheckBox::indicator:hover {
+                border: 1px solid rgba(174,136,211,185);
+                background: rgba(245,239,250,220);
+            }
+            QCheckBox::indicator:checked {
+                border: 1px solid rgba(137,91,181,190);
+                background: rgba(147,103,207,145);
+            }
+        """)
         root.setContentsMargins(35, 30, 35, 24)
         root.setSpacing(14)
 
@@ -437,6 +542,39 @@ class VariantManagerDialog(GlassDialog):
         self.resize(680, 470)
 
         root = QVBoxLayout(self)
+        self.setStyleSheet("""
+            QSpinBox {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 24px;
+            }
+            QSpinBox:hover {
+                border: 1px solid rgba(174,136,211,145);
+            }
+            QCheckBox {
+                color: #625a69;
+                spacing: 8px;
+                background: transparent;
+            }
+            QCheckBox::indicator {
+                width: 19px;
+                height: 19px;
+                border-radius: 6px;
+                border: 1px solid rgba(181,151,211,125);
+                background: rgba(255,255,255,190);
+            }
+            QCheckBox::indicator:hover {
+                border: 1px solid rgba(174,136,211,185);
+                background: rgba(245,239,250,220);
+            }
+            QCheckBox::indicator:checked {
+                border: 1px solid rgba(137,91,181,190);
+                background: rgba(147,103,207,145);
+            }
+        """)
         root.setContentsMargins(36, 34, 36, 30)
         root.setSpacing(14)
 
