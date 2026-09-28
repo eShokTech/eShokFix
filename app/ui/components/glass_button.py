@@ -236,6 +236,15 @@ class GlassButton(QPushButton):
             -1000,
         )
 
+        # The click flash is transient. Leaving the button must never
+        # leave a purple glow painted on the control.
+        self._glow_animation.stop()
+        self._glow_animation.setStartValue(
+            self._glow_progress
+        )
+        self._glow_animation.setEndValue(0.0)
+        self._glow_animation.start()
+
         super().leaveEvent(event)
 
     def mouseMoveEvent(self, event):
@@ -276,6 +285,15 @@ class GlassButton(QPushButton):
         self._press_animation.setEndValue(0.0)
 
         self._press_animation.start()
+
+        # The purple illumination is only click feedback, never a
+        # persistent selected state.
+        self._glow_animation.stop()
+        self._glow_animation.setStartValue(
+            self._glow_progress
+        )
+        self._glow_animation.setEndValue(0.0)
+        self._glow_animation.start()
 
         super().mouseReleaseEvent(event)
 
