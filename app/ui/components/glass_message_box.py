@@ -15,7 +15,11 @@ class GlassMessageBox(GlassDialog):
     """Mensaje modal Glass para avisos, errores, información y confirmaciones."""
 
     def __init__(self, title, message, buttons, parent=None):
-        super().__init__(parent=parent, title=title)
+        super().__init__(
+            parent=parent,
+            title=title,
+            window_controls=False,
+        )
 
         self.setWindowTitle(str(title))
         self.setMinimumSize(430, 220)
