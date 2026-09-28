@@ -236,6 +236,8 @@ def run_startup():
         setup_complete = is_initial_setup_completed()
 
         if not setup_complete:
+            startup.finish_without_transition()
+
             setup_dialog = SetupDialog()
             result = setup_dialog.exec()
 
@@ -263,11 +265,13 @@ def run_startup():
             window.showMaximized()
             app._main_window = window
 
-        startup.finished.connect(
-            lambda: QTimer.singleShot(0, open_login)
-        )
-
-        startup.transition_to_login(login_dialog)
+        if setup_complete:
+            startup.finished.connect(
+                lambda: QTimer.singleShot(0, open_login)
+            )
+            startup.transition_to_login(login_dialog)
+        else:
+            QTimer.singleShot(0, open_login)
 
     startup.ready_for_login.connect(
         lambda: QTimer.singleShot(0, continue_startup)
