@@ -453,7 +453,8 @@ class RepairPOSDialog(GlassDialog):
         cb.setContentsMargins(14, 8, 14, 8)
         cb.setSpacing(3)
 
-        cobro_caption = QLabel("COBRO")
+        cobro_caption = QLabel("COBRO · MXN")
+        self.cobro_caption = cobro_caption
         cobro_caption.setObjectName("SummaryCaption")
         cobro_caption.setStyleSheet(
             "color: #6C4AB6; font-weight: 800;"
@@ -961,23 +962,23 @@ class RepairPOSDialog(GlassDialog):
 
     def _update_cobro_conversion(self):
         if not self.payment_rows:
+            self.cobro_caption.setText("COBRO · MXN")
             self.cobro_conversion.setText("")
             return
 
-        index = min(max(getattr(self, "active_payment_index", 0), 0), len(self.payment_rows) - 1)
-        item = self.payment_rows[index]
-        currency = item[2].currentText()
-        amount_mxn = item[4].value()
+        index = min(
+            max(getattr(self, "active_payment_index", 0), 0),
+            len(self.payment_rows) - 1,
+        )
+        currency = self.payment_rows[index][2].currentText().strip().upper()
 
-        if currency == "USD":
-            rate = get_usd_exchange_rate()
-            amount_usd = amount_mxn / rate if rate else 0.0
-            self.cobro_conversion.setText(
-                "COBRO EN MONEDA PRINCIPAL: $" + "{:,.2f}".format(amount_mxn) +
-                " MXN  ·  EQUIVALENTE: $" + "{:,.2f}".format(amount_usd) + " USD"
-            )
-        else:
-            self.cobro_conversion.setText("")
+        # El importe que captura el cajero siempre está expresado en la
+        # moneda seleccionada para ese pago. No mostramos una conversión
+        # debajo de COBRO: la moneda debe quedar clara en el encabezado.
+        self.cobro_caption.setText(
+            "COBRO · {}".format(currency or "MXN")
+        )
+        self.cobro_conversion.setText("")
 
     def _confirm_cobro_entry(self):
         self._cobro_text_changed(self.cobro_input.text())
