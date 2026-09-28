@@ -125,6 +125,12 @@ class RepairPOSDialog(GlassDialog):
                 font-weight: 800;
             }
 
+            QLabel#TotalValuePurple {
+                color: #6C4AB6;
+                font-size: 31px;
+                font-weight: 900;
+            }
+
             QLabel#PaymentHeader {
                 color: #746981;
                 font-size: 10px;
@@ -398,20 +404,24 @@ class RepairPOSDialog(GlassDialog):
         )
         fl.addWidget(ft)
 
-        self.total_card = self._make_summary_card("TOTAL", "SummaryValue")
+        self.total_card = self._make_summary_card("TOTAL", "TotalValuePurple")
+        self.total_card.setFixedWidth(190)
+        self.total_card.value_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
         self.advance_card = self._make_summary_card("ANTICIPO", "SummaryValue")
         self.balance_card = self._make_summary_card(
             "SALDO PENDIENTE",
             "SummaryValueBurgundy",
         )
 
-        # Primero lo que ya se pagó y lo que falta. Después el total.
+        # Primero lo que ya se pagó y lo que falta.
         top_financial = QHBoxLayout()
         top_financial.setSpacing(8)
         top_financial.addWidget(self.advance_card, 1)
         top_financial.addWidget(self.balance_card, 1)
         fl.addLayout(top_financial)
-        fl.addWidget(self.total_card)
 
         self.discount_notice = GlassButton("", variant=GlassButton.SECONDARY)
         self.discount_notice.setObjectName("DiscountNotice")
@@ -466,6 +476,14 @@ class RepairPOSDialog(GlassDialog):
         cb.addWidget(self.cobro_conversion)
 
         fl.addWidget(cobro_box)
+
+        # TOTAL: bloque compacto, centrado y colocado debajo de COBRO.
+        total_row = QHBoxLayout()
+        total_row.setContentsMargins(0, 2, 0, 2)
+        total_row.addStretch()
+        total_row.addWidget(self.total_card)
+        total_row.addStretch()
+        fl.addLayout(total_row)
 
         self.change_card = self._make_summary_card(
             "CAMBIO",
