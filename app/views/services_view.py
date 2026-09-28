@@ -522,27 +522,6 @@ class ServicesView(QWidget):
             self.open_expediente_button
         )
 
-        self.change_status_button = GlassButton(
-            "✦ Estado",
-            variant=GlassButton.SECONDARY,
-        )
-        self.change_status_button.setObjectName(
-            "stateGlassButton"
-        )
-        self.change_status_button.setToolTip(
-            "Mostrar las opciones de cambio de estado"
-        )
-        self.change_status_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
-        self.change_status_button.clicked.connect(
-            self.toggle_status_actions
-        )
-
-        detail_actions.addWidget(
-            self.change_status_button
-        )
-
         self.detail_close_button = GlassButton(
             "Cerrar detalle",
             variant=GlassButton.SECONDARY,
@@ -1040,15 +1019,7 @@ class ServicesView(QWidget):
             selected_order.status
         )
 
-        can_change = (
-            selected_order.status != STATUS_ENTREGADO
-            and selected_order.status != STATUS_CANCELADO
-            and bool(get_available_actions(selected_order.status))
-        )
-
-        self.change_status_button.setEnabled(can_change)
-        self.detail_status_actions_frame.setVisible(False)
-
+        self.detail_status_actions_frame.setVisible(True)
         self.detail_frame.setVisible(
             True
         )
@@ -1129,11 +1100,7 @@ class ServicesView(QWidget):
                 ),
             )
 
-            button.setObjectName(
-                self.get_action_button_object_name(
-                    action
-                )
-            )
+            button.setObjectName("stateGlassButton")
 
             button.setCursor(
                 Qt.CursorShape.PointingHandCursor
@@ -1415,18 +1382,7 @@ class ServicesView(QWidget):
 
         self.table.clearSelection()
 
-        if hasattr(self, "change_status_button"):
-            self.change_status_button.setEnabled(False)
-
         self.detail_status_actions_frame.setVisible(False)
-
-    def toggle_status_actions(self):
-        if not self.change_status_button.isEnabled():
-            return
-
-        self.detail_status_actions_frame.setVisible(
-            not self.detail_status_actions_frame.isVisible()
-        )
 
     # =========================================================
     # EXPEDIENTE
