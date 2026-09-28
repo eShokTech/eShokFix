@@ -77,7 +77,6 @@ def test_explicit_repair_variant_overrides_parent_warranty():
     conn = connection()
 
     try:
-        conn.executescript(SERVICE_ORDER_REPAIR_MIGRATION.read_text(encoding="utf-8"))
         center = next(
             repair
             for repair in get_repair_types(connection=conn)
