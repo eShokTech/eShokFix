@@ -6,6 +6,7 @@ from PySide6.QtCore import (
     QSize,
     Qt,
     Signal,
+    QPoint,
     QRect,
 )
 from PySide6.QtGui import (
@@ -241,32 +242,24 @@ class GlassComboBox(QWidget):
 
         self._opens_upward = False
 
+        # IMPORTANTE: estas superficies son widgets hijos del diálogo,
+        # no ventanas Qt independientes. Un Qt.Popup/Qt.Tool puede tomar
+        # el grab de teclado/mouse de toda la aplicación en Windows.
+        # Eso era exactamente lo que dejaba "muerto" el teclado después
+        # de seleccionar una moneda.
         self._surface = GlassComboSurface()
-        self._surface.setWindowFlags(
-            Qt.WindowType.Tool
-            | Qt.WindowType.FramelessWindowHint
-        )
         self._surface.setFocusPolicy(
             Qt.FocusPolicy.NoFocus
         )
         self._surface.setAttribute(
-            Qt.WidgetAttribute.WA_ShowWithoutActivating,
+            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
             True,
         )
         self._surface.hide()
 
-        # Dropdown independiente, pero NO debe convertirse en el dueño
-        # del foco de la aplicación. La captura de teclado pertenece al
-        # control que estaba activo antes de abrir el combo.
         self._list = GlassComboList()
-        # Popup real de Qt: debe recibir mouse/hover directamente para que
-        # GlassList pueda animar las filas y procesar la selección.
-        self._list.setWindowFlags(
-            Qt.WindowType.Popup
-            | Qt.WindowType.FramelessWindowHint
-        )
         self._list.setFocusPolicy(
-            Qt.FocusPolicy.StrongFocus
+            Qt.FocusPolicy.NoFocus
         )
 
         self._list.setFrameShape(
@@ -751,19 +744,52 @@ class GlassComboBox(QWidget):
                 + self.LIST_PADDING
             )
 
-        # _list es un popup Qt real, por lo que su geometría usa
-        # coordenadas globales y recibe directamente hover/click.
-        self._surface.show()
-        self._surface.raise_()
+        # Las capas son widgets hijos del diálogo. Convertimos las
+        # coordenadas globales a coordenadas del host para mantener el
+        # dropdown en la posición correcta sin crear otra ventana nativa.
+        host = self.window()
+        if host is None:
+            return
+
+        if self._surface.parentWidget() is not host:
+            self._surface.setParent(host)
+            self._surface.setWindowFlags(Qt.WindowType.Widget)
+            self._surface.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self._surface.setAttribute(
+                Qt.WidgetAttribute.WA_TransparentForMouseEvents,
+                True,
+            )
+
+        if self._list.parentWidget() is not host:
+            self._list.setParent(host)
+            self._list.setWindowFlags(Qt.WindowType.Widget)
+            self._list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+
+        surface_pos = host.mapFromGlobal(
+            QPoint(int(global_top.x()), int(surface_top))
+        )
+        list_pos = host.mapFromGlobal(
+            QPoint(int(list_global_x), int(list_global_y))
+        )
+
+        self._surface.setGeometry(
+            surface_pos.x(),
+            surface_pos.y(),
+            self.width(),
+            int(current_height),
+        )
+        self._apply_rounded_mask(self._surface)
 
         self._list.setGeometry(
-            list_global_x,
-            list_global_y,
+            list_pos.x(),
+            list_pos.y(),
             self.width(),
             list_height,
         )
         self._apply_rounded_mask(self._list)
 
+        self._surface.show()
+        self._surface.raise_()
         self._list.show()
         self._list.raise_()
 
