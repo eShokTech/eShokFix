@@ -244,9 +244,6 @@ class RepairCatalogView(QWidget):
         self._catalog_rows = []
 
         buttons = QHBoxLayout()
-        card_layout.addWidget(self.table, 1)
-
-        buttons = QHBoxLayout()
         for text, slot in (
             ("Nueva", self.add_repair),
             ("Editar", self.edit_repair),
