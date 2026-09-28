@@ -1,8 +1,7 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
-    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
 from app.views.repair_catalog_dialog import RepairCatalogView
 
 
@@ -55,7 +55,7 @@ class ConfigSectionPage(QWidget):
 
         root.addSpacing(12)
 
-        card = QFrame()
+        card = GlassCard(radius=24, shadow=True, tint="soft")
         card.setObjectName("configSectionCard")
 
         card_layout = QVBoxLayout(card)
@@ -120,12 +120,6 @@ class ConfigView(QWidget):
             QLabel#sectionDescription {
                 color: #9a94a1;
                 font-size: 11px;
-            }
-
-            QFrame#configSectionCard {
-                background: rgba(255, 255, 255, 150);
-                border: 1px solid rgba(255, 255, 255, 190);
-                border-radius: 24px;
             }
 
             QScrollArea#configScroll {
@@ -309,31 +303,7 @@ class ConfigView(QWidget):
         if current is target:
             return
 
-        effect = self.pages.graphicsEffect()
-        if not isinstance(effect, QGraphicsOpacityEffect):
-            effect = QGraphicsOpacityEffect(self.pages)
-            self.pages.setGraphicsEffect(effect)
-
-        effect.setOpacity(1.0)
-
-        fade_out = QPropertyAnimation(effect, b"opacity", self)
-        fade_out.setDuration(140)
-        fade_out.setStartValue(1.0)
-        fade_out.setEndValue(0.0)
-        fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
-
-        fade_in = QPropertyAnimation(effect, b"opacity", self)
-        fade_in.setDuration(220)
-        fade_in.setStartValue(0.0)
-        fade_in.setEndValue(1.0)
-        fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        def finish():
-            self.pages.setCurrentWidget(target)
-            fade_in.start()
-
-        fade_out.finished.connect(finish)
-
-        self._fade_out = fade_out
-        self._fade_in = fade_in
-        fade_out.start()
+        # Cambio inmediato y estable. La animación de opacidad sobre el
+        # QStackedWidget disparaba repaints simultáneos en GlassUI y
+        # provocaba los errores QPainter vistos durante la navegación.
+        self.pages.setCurrentWidget(target)
