@@ -26,11 +26,11 @@ from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_dialog import GlassDialog
 
 
-class RepairPOSDialog(QDialog):
+class RepairPOSDialog(GlassDialog):
     """Checkout de reparación con el sistema visual de eShokFix."""
 
     def __init__(self, order_id: int, parent=None, user=None):
-        super().__init__(parent)
+        super().__init__(parent, "Cobro de reparación")
 
         self.order_id = order_id
         self.user = user or getattr(parent, "user", None)
@@ -55,14 +55,6 @@ class RepairPOSDialog(QDialog):
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
-        self.setWindowFlags(
-            Qt.WindowType.Dialog
-            | Qt.WindowType.FramelessWindowHint
-        )
-        self.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
-        )
         self._fit_to_available_screen()
 
         self._apply_style()
@@ -81,11 +73,6 @@ class RepairPOSDialog(QDialog):
     def _apply_style(self):
         self.setStyleSheet(
             """
-            QDialog {
-                background: transparent;
-                border: none;
-            }
-
             QLabel#Title {
                 color: #211A2A;
                 font-size: 25px;
