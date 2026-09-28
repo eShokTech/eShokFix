@@ -46,6 +46,7 @@ class GlassStartup(QWidget):
 
     finished = Signal()
     ready_for_login = Signal()
+    platinum_finished = Signal()
 
     def __init__(self):
         super().__init__()
@@ -290,6 +291,7 @@ class GlassStartup(QWidget):
                 sweep_group.addAnimation(QPauseAnimation(750))
 
         self._sweep_group = sweep_group
+        self._sweep_group.finished.connect(self._on_platinum_finished)
 
         self._timer.start()
 
@@ -311,7 +313,15 @@ class GlassStartup(QWidget):
         self._firefly_animation.start()
 
         QTimer.singleShot(1100, self._sweep_group.start)
-        QTimer.singleShot(7600, self._start_exit)
+
+    # ---------------------------------------------------------
+    # Platinum reveal
+    # ---------------------------------------------------------
+
+    def _on_platinum_finished(self):
+        if self._finished or self._transition_animation is not None:
+            return
+        self.platinum_finished.emit()
 
     # ---------------------------------------------------------
     # Exit
@@ -350,8 +360,7 @@ class GlassStartup(QWidget):
 
         self._finished = True
         self._timer.stop()
-
-
+        self.finished.emit()
         self.ready_for_login.emit()
 
 
@@ -399,6 +408,8 @@ class GlassStartup(QWidget):
         if self._transition_animation is not None:
             return
 
+        # El login se prepara completamente invisible. Qt crea la ventana
+        # antes de la revelacion, sin mostrar ajustes de posicion al usuario.
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
         login_dialog.setWindowOpacity(0.0)
@@ -408,6 +419,7 @@ class GlassStartup(QWidget):
         if app is not None:
             app.processEvents()
 
+        login_dialog.center_for_logo_transition()
         login_dialog.setWindowOpacity(0.0)
         login_dialog.finish_logo_transition()
 
@@ -416,7 +428,7 @@ class GlassStartup(QWidget):
             b"windowOpacity",
             login_dialog,
         )
-        login_opacity.setDuration(520)
+        login_opacity.setDuration(560)
         login_opacity.setStartValue(0.0)
         login_opacity.setEndValue(1.0)
         login_opacity.setEasingCurve(
@@ -428,7 +440,7 @@ class GlassStartup(QWidget):
             b"opacity",
             self,
         )
-        splash_opacity.setDuration(650)
+        splash_opacity.setDuration(700)
         splash_opacity.setStartValue(self._opacity)
         splash_opacity.setEndValue(0.0)
         splash_opacity.setEasingCurve(
