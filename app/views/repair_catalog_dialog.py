@@ -355,15 +355,38 @@ class RepairCatalogView(QWidget):
             return
 
         dialog = VariantManagerDialog(repair, self)
-        dialog.exec()
 
-        # Esperamos al siguiente ciclo del event loop para que Qt termine
-        # de restaurar la superficie de la ventana principal antes de
-        # recalcular y repintar la tabla.
+        # No usamos exec() aquí. El event loop anidado de QDialog puede
+        # dejar la página Glass con una geometría de viewport stale al
+        # regresar. open() mantiene la ventana modal sin bloquear el loop
+        # principal y finished nos permite restaurar la vista al cerrarse.
+        dialog.finished.connect(self._on_variant_dialog_finished)
+        self._variant_dialog = dialog
+        dialog.open()
+
+    def _on_variant_dialog_finished(self, _result):
+        dialog = self.sender()
+        if dialog is not None:
+            dialog.deleteLater()
+
+        self._variant_dialog = None
         QTimer.singleShot(0, self._restore_after_variant_dialog)
+        QTimer.singleShot(60, self._restore_after_variant_dialog)
 
     def _restore_after_variant_dialog(self):
         self.load()
+
+        # La página vive directamente dentro de QStackedWidget. Reaplicamos
+        # su geometría actual para que el cierre del GlassDialog no deje el
+        # viewport con la altura anterior.
+        stack = self.parentWidget()
+        if stack is not None:
+            stack_layout = stack.layout()
+            if stack_layout is not None:
+                stack_layout.activate()
+
+            self.setGeometry(stack.rect())
+            self.updateGeometry()
 
         layout = self.layout()
         if layout is not None:
@@ -374,6 +397,11 @@ class RepairCatalogView(QWidget):
         self.table.update()
         self.updateGeometry()
         self.update()
+
+        window = self.window()
+        if window is not None:
+            window.update()
+            window.repaint()
 
 
 class VariantManagerDialog(GlassDialog):
