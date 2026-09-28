@@ -141,6 +141,25 @@ def save_repair_variant(variant, connection=None):
             connection.close()
 
 
+def activate_repair_type(repair_type_id, connection=None):
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        now = _now()
+        connection.execute("UPDATE repair_types SET active=1, updated_at=? WHERE id=?", (now, repair_type_id))
+        connection.execute("UPDATE repair_type_variants SET active=1, updated_at=? WHERE repair_type_id=?", (now, repair_type_id))
+        if owns:
+            connection.commit()
+    except Exception:
+        if owns:
+            connection.rollback()
+        raise
+    finally:
+        if owns:
+            connection.close()
+
+
 def deactivate_repair_type(repair_type_id, connection=None):
     owns = connection is None
     if owns:
