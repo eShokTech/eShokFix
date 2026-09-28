@@ -323,7 +323,7 @@ class GlassComboBox(QWidget):
         self._list.hide()
         self._list.installEventFilter(self)
 
-        self._list.itemClicked.connect(
+        self._list.itemPressed.connect(
             self._on_item_clicked
         )
 
