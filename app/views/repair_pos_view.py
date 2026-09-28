@@ -1150,6 +1150,7 @@ class RepairPOSDialog(GlassDialog):
             info.setText("")
         self._sync_cobro_from_active()
         self._update_cobro_conversion()
+        self.refresh_summary()
         self.refresh_payment_totals()
 
         # El popup del combo es una ventana Qt independiente. Al elegir
