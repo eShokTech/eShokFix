@@ -256,17 +256,17 @@ class GlassInput(QLineEdit):
         )
 
         normal_border = QColor(
-            232,
+            211,
+            193,
             226,
-            238,
             border_alpha,
         )
 
         focus_border = QColor(
-            185,
-            157,
-            223,
-            190,
+            174,
+            136,
+            211,
+            205,
         )
 
         if focus > 0:
@@ -368,11 +368,11 @@ class GlassInput(QLineEdit):
 
             painter.setPen(
                 QColor(
-                    185,
-                    157,
-                    223,
+                    174,
+                    136,
+                    211,
                     int(
-                        28
+                        42
                         * hover
                     ),
                 )
