@@ -9,6 +9,7 @@ from PySide6.QtGui import (
     QPixmap,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -676,6 +677,19 @@ class LoginDialog(GlassDialog):
         )
 
         self.username_input.setFocus()
+
+    def center_for_logo_transition(self):
+        screen = self.screen()
+        if screen is None:
+            screen = QApplication.primaryScreen()
+
+        if screen is None:
+            return
+
+        available = screen.availableGeometry()
+        frame = self.frameGeometry()
+        frame.moveCenter(available.center())
+        self.move(frame.topLeft())
 
     def prepare_logo_transition(self):
         self.logo.setVisible(False)
