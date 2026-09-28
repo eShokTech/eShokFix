@@ -180,14 +180,26 @@ class GlassFireflyTransition(QWidget):
             True,
         )
 
-        center = QPointF(
+        window_center = QPointF(
             self.width() / 2.0,
             self.height() / 2.0,
         )
 
-        # El punto de partida coincide visualmente con el logo.
-        start_rx = min(150.0, self.width() * 0.28)
-        start_ry = min(92.0, self.height() * 0.18)
+        logo = getattr(parent, "logo", None)
+
+        if logo is not None:
+            logo_center = QPointF(
+                logo.mapTo(
+                    self,
+                    logo.rect().center(),
+                )
+            )
+        else:
+            logo_center = window_center
+
+        # Al inicio las luciérnagas abrazan el logo.
+        start_rx = min(118.0, self.width() * 0.30)
+        start_ry = min(62.0, self.height() * 0.14)
 
         # La órbita final queda ligeramente fuera del cristal.
         end_rx = self.width() / 2.0 + 28.0
@@ -226,6 +238,19 @@ class GlassFireflyTransition(QWidget):
                 ) * (
                     5.0 * (1.0 - phase)
                 )
+            )
+
+            center = QPointF(
+                logo_center.x()
+                + (
+                    window_center.x()
+                    - logo_center.x()
+                ) * eased,
+                logo_center.y()
+                + (
+                    window_center.y()
+                    - logo_center.y()
+                ) * eased,
             )
 
             x = center.x() + math.cos(angle) * rx
