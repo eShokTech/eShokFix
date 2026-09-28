@@ -1,13 +1,12 @@
 ﻿import sys
 
-from PySide6.QtCore import QPropertyAnimation, QTimer, QEasingCurve, Qt
+from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
     QMessageBox,
     QStackedWidget,
-    QGraphicsOpacityEffect,
     QVBoxLayout,
     QWidget,
 )
@@ -155,33 +154,10 @@ class MainWindow(QMainWindow):
         if index == self.stack.currentIndex():
             return
 
-        # Keep navigation inside the same main window. The content
-        # fades out, changes page, then fades back in. This keeps the
-        # gear rotation and the page transition feeling like one action.
-        effect = self.stack.graphicsEffect()
-        if not isinstance(effect, QGraphicsOpacityEffect):
-            effect = QGraphicsOpacityEffect(self.stack)
-            self.stack.setGraphicsEffect(effect)
-
-        effect.setOpacity(1.0)
-
-        fade_out = QPropertyAnimation(effect, b"opacity", self)
-        fade_out.setDuration(150)
-        fade_out.setStartValue(1.0)
-        fade_out.setEndValue(0.0)
-        fade_out.setEasingCurve(QEasingCurve.Type.InCubic)
-
-        fade_in = QPropertyAnimation(effect, b"opacity", self)
-        fade_in.setDuration(230)
-        fade_in.setStartValue(0.0)
-        fade_in.setEndValue(1.0)
-        fade_in.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        def finish_transition():
-            self.stack.setCurrentIndex(index)
-            fade_in.start()
-
-        fade_out.finished.connect(finish_transition)
+        # La navegación principal debe sentirse inmediata. Los efectos
+        # de opacidad sobre QStackedWidget provocaban repaints costosos
+        # y conflictos con los componentes GlassUI que pintan con QPainter.
+        self.stack.setCurrentIndex(index)
 
         for item_index, item in enumerate(self.glass_header.nav_items):
             item.set_active(item_index == index)
@@ -190,12 +166,6 @@ class MainWindow(QMainWindow):
             self.home_page.refresh_data()
         elif index == 2:
             self.services_page.load_orders()
-
-        # Keep the animation objects alive for the duration of the
-        # transition and avoid overlapping navigation animations.
-        self._page_fade_out = fade_out
-        self._page_fade_in = fade_in
-        fade_out.start()
 
     def closeEvent(self, event):
         result = GlassMessageBox.question(
