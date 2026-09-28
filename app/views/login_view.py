@@ -421,7 +421,9 @@ class LoginDialog(GlassDialog):
         # LOGO
         # =====================================================
 
-        logo = QLabel()
+        self.logo = QLabel()
+
+        logo = self.logo
 
         logo.setObjectName(
             "loginLogo"
@@ -674,6 +676,26 @@ class LoginDialog(GlassDialog):
         )
 
         self.username_input.setFocus()
+
+    def prepare_logo_transition(self):
+        self.logo.setVisible(False)
+
+    def logo_global_geometry(self):
+        pixmap = self.logo.pixmap()
+        if pixmap is None or pixmap.isNull():
+            rect = self.logo.rect()
+        else:
+            size = pixmap.size()
+            rect = self.logo.rect()
+            x = (rect.width() - size.width()) // 2
+            y = (rect.height() - size.height()) // 2
+            rect = rect.adjusted(x, y, x - rect.width() + size.width(), y - rect.height() + size.height())
+
+        top_left = self.logo.mapToGlobal(rect.topLeft())
+        return rect.translated(top_left - rect.topLeft())
+
+    def finish_logo_transition(self):
+        self.logo.setVisible(True)
 
     def focus_password(self):
         self.password_input.setFocus()
