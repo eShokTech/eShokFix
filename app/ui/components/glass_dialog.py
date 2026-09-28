@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QDialog,
+    QToolButton,
 )
 
 
@@ -59,6 +60,41 @@ class GlassDialog(QDialog):
 
         self.setMouseTracking(True)
 
+        self.minimize_button = QToolButton(self)
+        self.minimize_button.setText("−")
+        self.minimize_button.setToolTip("Minimizar")
+        self.minimize_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.minimize_button.setFixedSize(30, 26)
+        self.minimize_button.clicked.connect(self.showMinimized)
+
+        self.close_button = QToolButton(self)
+        self.close_button.setText("×")
+        self.close_button.setToolTip("Cerrar")
+        self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_button.setFixedSize(30, 26)
+        self.close_button.clicked.connect(self.reject)
+
+        title_button_style = """
+            QToolButton {
+                background: rgba(255,255,255,90);
+                color: #6F5B7C;
+                border: 1px solid rgba(181,151,211,95);
+                border-radius: 10px;
+                font-size: 16px;
+                font-weight: 700;
+            }
+            QToolButton:hover {
+                background: rgba(218,199,235,150);
+                border: 1px solid rgba(174,136,211,150);
+            }
+            QToolButton:pressed {
+                background: rgba(202,178,225,180);
+            }
+        """
+        self.minimize_button.setStyleSheet(title_button_style)
+        self.close_button.setStyleSheet(title_button_style)
+        self._position_window_controls()
+
         self._hover_animation = QPropertyAnimation(
             self,
             b"hoverProgress",
@@ -71,6 +107,20 @@ class GlassDialog(QDialog):
 
         self._hover_animation.setEasingCurve(
             QEasingCurve.Type.OutCubic
+        )
+
+    def resizeEvent(self, event):
+        self._position_window_controls()
+        super().resizeEvent(event)
+
+    def _position_window_controls(self):
+        top = 14
+        right = 14
+        gap = 6
+        self.close_button.move(self.width() - right - self.close_button.width(), top)
+        self.minimize_button.move(
+            self.width() - right - self.close_button.width() - gap - self.minimize_button.width(),
+            top,
         )
 
     def getHoverProgress(self):
