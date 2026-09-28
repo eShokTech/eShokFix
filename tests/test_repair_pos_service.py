@@ -31,7 +31,7 @@ def test_multiple_payment_methods_and_change(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
     lines = [
         RepairPaymentLine("EFECTIVO", 1000),
-        RepairPaymentLine("TARJETA", 700),
+        RepairPaymentLine("TARJETA", 700, reference="REF-TARJETA"),
     ]
     draft = repair_pos_service.prepare_repair_pos(1, lines)
     assert draft.is_fully_paid
