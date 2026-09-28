@@ -39,6 +39,7 @@ class GlassStartup(QWidget):
     """
 
     finished = Signal()
+    ready_for_login = Signal()
 
     def __init__(self):
         super().__init__()
@@ -95,6 +96,9 @@ class GlassStartup(QWidget):
         self._glow_animation = None
         self._firefly_animation = None
         self._exit_animation = None
+        self._transition_logo = None
+        self._transition_animation = None
+        self._transition_opacity = None
 
         # Evita iniciar dos veces el splash.
         self._started = False
@@ -357,20 +361,13 @@ class GlassStartup(QWidget):
             self,
         )
 
-        fade_out.setDuration(
-            500
-        )
+        fade_out.setDuration(420)
 
-        fade_out.setStartValue(
-            self._opacity
-        )
-
-        fade_out.setEndValue(
-            0.0
-        )
+        fade_out.setStartValue(self._opacity)
+        fade_out.setEndValue(0.72)
 
         fade_out.setEasingCurve(
-            QEasingCurve.Type.InCubic
+            QEasingCurve.Type.InOutCubic
         )
 
         fade_out.finished.connect(
@@ -389,11 +386,146 @@ class GlassStartup(QWidget):
 
         self._timer.stop()
 
-        # Avisamos al flujo principal ANTES de cerrar
-        # la última ventana de la aplicación.
-        self.finished.emit()
+        self.ready_for_login.emit()
 
+
+    def finish_without_transition(self):
+        self._timer.stop()
+        self._opacity = 0.0
+        self.update()
         self.close()
+
+    def _cropped_logo(self):
+        image = self._logo.toImage().convertToFormat(
+            self._logo.toImage().format()
+        )
+
+        width = image.width()
+        height = image.height()
+        min_x, min_y = width, height
+        max_x, max_y = -1, -1
+
+        for y in range(height):
+            for x in range(width):
+                if image.pixelColor(x, y).alpha() > 12:
+                    min_x = min(min_x, x)
+                    min_y = min(min_y, y)
+                    max_x = max(max_x, x)
+                    max_y = max(max_y, y)
+
+        if max_x < min_x or max_y < min_y:
+            return self._logo
+
+        return QPixmap.fromImage(
+            image.copy(
+                min_x,
+                min_y,
+                max_x - min_x + 1,
+                max_y - min_y + 1,
+            )
+        )
+
+    def transition_to_login(self, login_dialog):
+        if self._transition_logo is not None:
+            return
+
+        login_dialog.prepare_logo_transition()
+        login_dialog.show()
+        login_dialog.raise_()
+
+        app = QApplication.instance()
+        if app is not None:
+            app.processEvents()
+
+        target = login_dialog.logo_global_geometry()
+        source = self._cropped_logo().scaled(
+            360,
+            135,
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        source_x = self.x() + (self.width() - source.width()) // 2
+        source_y = self.y() + (self.height() - source.height()) // 2
+
+        transition = QWidget(
+            None,
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint,
+        )
+        transition.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+        transition.setAttribute(
+            Qt.WidgetAttribute.WA_DeleteOnClose,
+            True,
+        )
+        transition.setGeometry(
+            source_x,
+            source_y,
+            source.width(),
+            source.height(),
+        )
+
+        pixmap = source
+
+        def paint_event(event):
+            painter = QPainter(transition)
+            painter.setRenderHint(
+                QPainter.RenderHint.SmoothPixmapTransform,
+                True,
+            )
+            painter.drawPixmap(
+                transition.rect(),
+                pixmap,
+            )
+            painter.end()
+
+        transition.paintEvent = paint_event
+        transition.show()
+        transition.raise_()
+
+        self._transition_logo = transition
+
+        animation = QPropertyAnimation(
+            transition,
+            b"geometry",
+            transition,
+        )
+        animation.setDuration(1050)
+        animation.setStartValue(transition.geometry())
+        animation.setEndValue(target)
+        animation.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+
+        opacity = QPropertyAnimation(
+            self,
+            b"opacity",
+            self,
+        )
+        opacity.setDuration(1050)
+        opacity.setStartValue(self._opacity)
+        opacity.setEndValue(0.0)
+        opacity.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+
+        def finish_transition():
+            login_dialog.finish_logo_transition()
+            transition.close()
+            self._transition_logo = None
+            self._transition_animation = None
+            self._transition_opacity = None
+            self.close()
+            self.finished.emit()
+
+        animation.finished.connect(finish_transition)
+        self._transition_animation = animation
+        self._transition_opacity = opacity
+        animation.start()
+        opacity.start()
 
     # ---------------------------------------------------------
     # Fireflies
