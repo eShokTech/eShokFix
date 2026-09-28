@@ -177,6 +177,9 @@ class MainWindow(QMainWindow):
 
         if result == QMessageBox.Yes:
             event.accept()
+            app = QApplication.instance()
+            if app is not None:
+                app.quit()
         else:
             event.ignore()
 
