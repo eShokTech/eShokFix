@@ -217,7 +217,7 @@ class LoginDialog(GlassDialog):
     """
 
     def __init__(self, parent=None):
-        super().__init__(parent, title="Iniciar sesión")
+        super().__init__(parent, title="Iniciar sesión", window_controls=True)
 
         self.authenticated_user = None
 
