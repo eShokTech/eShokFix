@@ -123,6 +123,18 @@ class GlassCard(QFrame):
             )
 
         # ---------------------------------------------------------
+        # 3D ambient shadow: multiple translucent layers create
+        # depth without QGraphicsEffect, keeping custom painting stable.
+        # ---------------------------------------------------------
+
+        if self._shadow:
+            for offset, alpha in ((6, 9), (4, 12), (2, 15)):
+                shadow_rect = surface.translated(0, offset)
+                shadow_path = QPainterPath()
+                shadow_path.addRoundedRect(shadow_rect, radius, radius)
+                painter.fillPath(shadow_path, QColor(69, 47, 92, alpha))
+
+        # ---------------------------------------------------------
         # Surface.
         # ---------------------------------------------------------
 
@@ -229,7 +241,9 @@ class GlassCard(QFrame):
         if self.property("dark_border"):
             painter.setPen(QColor(112, 91, 132, 105))
         else:
-            painter.setPen(QColor(255, 255, 255, 155))
+            # Soft lilac glass edge, visible enough to separate nested
+            # white surfaces without becoming a purple outline.
+            painter.setPen(QColor(178, 145, 213, 105))
 
         painter.drawPath(
             surface_path
