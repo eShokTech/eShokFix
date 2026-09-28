@@ -87,13 +87,16 @@ class GlassStartup(QWidget):
         self._opacity = 0.0
 
         # El logo NO se reescala.
-        self._scale = 1.0
+        self._scale = 0.72
+        self._sweep = 0.0
 
         self._glow = 0.0
         self._firefly_strength = 0.0
 
         self._fade_animation = None
         self._glow_animation = None
+        self._scale_animation = None
+        self._sweep_animation = None
         self._firefly_animation = None
         self._exit_animation = None
         self._transition_logo = None
@@ -179,14 +182,26 @@ class GlassStartup(QWidget):
         return self._scale
 
     def set_scale(self, value):
-        # El logo permanece estable.
-        self._scale = 1.0
+        self._scale = float(value)
         self.update()
 
     scale = Property(
         float,
         get_scale,
         set_scale,
+    )
+
+    def get_sweep(self):
+        return self._sweep
+
+    def set_sweep(self, value):
+        self._sweep = float(value)
+        self.update()
+
+    sweep = Property(
+        float,
+        get_sweep,
+        set_sweep,
     )
 
     def get_glow(self):
@@ -316,6 +331,33 @@ class GlassStartup(QWidget):
         # Luciérnagas
         # -----------------------------------------------------
 
+        self._scale_animation = QPropertyAnimation(
+            self,
+            b"scale",
+            self,
+        )
+        self._scale_animation.setDuration(950)
+        self._scale_animation.setStartValue(0.72)
+        self._scale_animation.setEndValue(1.0)
+        self._scale_animation.setEasingCurve(
+            QEasingCurve.Type.OutBack
+        )
+
+        self._sweep_animation = QPropertyAnimation(
+            self,
+            b"sweep",
+            self,
+        )
+        self._sweep_animation.setDuration(760)
+        self._sweep_animation.setStartValue(0.0)
+        self._sweep_animation.setEndValue(1.0)
+        self._sweep_animation.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+        self._sweep_animation.finished.connect(
+            lambda: self.set_sweep(0.0)
+        )
+
         self._firefly_animation = QPropertyAnimation(
             self,
             b"firefly_strength",
@@ -340,7 +382,13 @@ class GlassStartup(QWidget):
 
         self._fade_animation.start()
         self._glow_animation.start()
+        self._scale_animation.start()
         self._firefly_animation.start()
+
+        QTimer.singleShot(
+            920,
+            self._sweep_animation.start,
+        )
 
         QTimer.singleShot(
             2300,
@@ -562,8 +610,10 @@ class GlassStartup(QWidget):
             painter.end()
             return
 
-        # El tamaño del logo es completamente fijo.
-        logo_size = self._logo_size
+        logo_size = max(
+            1,
+            int(self._logo_size * self._scale),
+        )
 
         target_pixmap = self._logo.scaled(
             logo_size,
