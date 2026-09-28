@@ -266,11 +266,10 @@ def run_startup():
             app._main_window = window
 
         if setup_complete:
-            # La transición es asíncrona, pero el diálogo entra al
-            # event loop inmediatamente para que las luciérnagas
-            # puedan continuar animándose sobre el acceso.
+            startup.finished.connect(
+                lambda: QTimer.singleShot(0, open_login)
+            )
             startup.transition_to_login(login_dialog)
-            QTimer.singleShot(0, open_login)
         else:
             QTimer.singleShot(0, open_login)
 
