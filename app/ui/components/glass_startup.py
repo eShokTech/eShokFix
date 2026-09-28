@@ -17,7 +17,7 @@ from PySide6.QtGui import (
     QPixmap,
     QRadialGradient,
 )
-from PySide6.QtWidgets import QApplication, QWidget
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 
 class GlassStartup(QWidget):
@@ -448,7 +448,7 @@ class GlassStartup(QWidget):
         source_x = self.x() + (self.width() - source.width()) // 2
         source_y = self.y() + (self.height() - source.height()) // 2
 
-        transition = QWidget(
+        transition = QLabel(
             None,
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint,
@@ -461,28 +461,14 @@ class GlassStartup(QWidget):
             Qt.WidgetAttribute.WA_DeleteOnClose,
             True,
         )
+        transition.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        transition.setPixmap(source)
         transition.setGeometry(
             source_x,
             source_y,
             source.width(),
             source.height(),
         )
-
-        pixmap = source
-
-        def paint_event(event):
-            painter = QPainter(transition)
-            painter.setRenderHint(
-                QPainter.RenderHint.SmoothPixmapTransform,
-                True,
-            )
-            painter.drawPixmap(
-                transition.rect(),
-                pixmap,
-            )
-            painter.end()
-
-        transition.paintEvent = paint_event
         transition.show()
         transition.raise_()
 
