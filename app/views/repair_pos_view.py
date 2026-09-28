@@ -1019,9 +1019,11 @@ class RepairPOSDialog(GlassDialog):
 
         caption_label = QLabel(caption)
         caption_label.setObjectName("SummaryCaption")
+        caption_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         value_label = QLabel("$ 0.00 MXN")
         value_label.setObjectName(value_object_name)
+        value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         layout.addWidget(caption_label)
         layout.addWidget(value_label)
