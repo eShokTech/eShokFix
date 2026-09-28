@@ -259,16 +259,14 @@ class GlassComboBox(QWidget):
         # del foco de la aplicación. La captura de teclado pertenece al
         # control que estaba activo antes de abrir el combo.
         self._list = GlassComboList()
+        # Popup real de Qt: debe recibir mouse/hover directamente para que
+        # GlassList pueda animar las filas y procesar la selección.
         self._list.setWindowFlags(
-            Qt.WindowType.Tool
+            Qt.WindowType.Popup
             | Qt.WindowType.FramelessWindowHint
         )
         self._list.setFocusPolicy(
-            Qt.FocusPolicy.NoFocus
-        )
-        self._list.setAttribute(
-            Qt.WidgetAttribute.WA_ShowWithoutActivating,
-            True,
+            Qt.FocusPolicy.StrongFocus
         )
 
         self._list.setFrameShape(
@@ -753,9 +751,8 @@ class GlassComboBox(QWidget):
                 + self.LIST_PADDING
             )
 
-        # _list es una ventana Qt.Popup independiente, así que su
-        # geometría debe recibir coordenadas de pantalla (globales),
-        # no coordenadas relativas a _surface.
+        # _list es un popup Qt real, por lo que su geometría usa
+        # coordenadas globales y recibe directamente hover/click.
         self._surface.show()
         self._surface.raise_()
 
