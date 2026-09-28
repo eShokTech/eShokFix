@@ -91,13 +91,13 @@ class PlatinumRevealOverlay(QWidget):
             x + band,
             0,
         )
-        gradient.setColorAt(0.00, QColor(220, 220, 226, 0))
-        gradient.setColorAt(0.28, QColor(232, 234, 240, 55))
-        gradient.setColorAt(0.44, QColor(248, 249, 253, 125))
-        gradient.setColorAt(0.50, QColor(255, 255, 255, 235))
+        gradient.setColorAt(0.00, QColor(180, 135, 220, 0))
+        gradient.setColorAt(0.28, QColor(196, 155, 232, 65))
+        gradient.setColorAt(0.44, QColor(224, 196, 245, 145))
+        gradient.setColorAt(0.50, QColor(252, 245, 255, 245))
         gradient.setColorAt(0.56, QColor(248, 249, 253, 125))
         gradient.setColorAt(0.72, QColor(232, 234, 240, 55))
-        gradient.setColorAt(1.00, QColor(220, 220, 226, 0))
+        gradient.setColorAt(1.00, QColor(180, 135, 220, 0))
 
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(gradient)
@@ -132,7 +132,7 @@ class PlatinumRevealOverlay(QWidget):
         if self._mode == "reveal":
             painter.fillRect(
                 rect,
-                QColor(246, 246, 250, 252),
+                QColor(128, 82, 178, 235),
             )
 
             reveal_width = rect.width() * self._progress
