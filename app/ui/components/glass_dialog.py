@@ -32,7 +32,7 @@ class GlassDialog(QDialog):
         self,
         parent=None,
         title="",
-        window_controls=True,
+        window_controls=False,
     ):
         super().__init__(parent)
 
