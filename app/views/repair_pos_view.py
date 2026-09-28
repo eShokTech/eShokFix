@@ -111,12 +111,14 @@ class RepairPOSDialog(GlassDialog):
                 color: #2A2233;
                 font-size: 22px;
                 font-weight: 800;
+                font-style: italic;
             }
 
             QLabel#SummaryValueBurgundy {
-                color: #7A3E52;
+                color: #2A2233;
                 font-size: 22px;
                 font-weight: 800;
+                font-style: italic;
             }
 
             QLabel#SummaryValuePurple {
@@ -446,6 +448,9 @@ class RepairPOSDialog(GlassDialog):
 
         cobro_caption = QLabel("COBRO")
         cobro_caption.setObjectName("SummaryCaption")
+        cobro_caption.setStyleSheet(
+            "color: #7A3E52; font-weight: 800;"
+        )
 
         cobro_hint = QLabel(
             "Captura el importe. El teclado numérico funciona directamente aquí."
@@ -456,6 +461,9 @@ class RepairPOSDialog(GlassDialog):
 
         self.cobro_input = QLineEdit()
         self.cobro_input.setObjectName("CobroInput")
+        self.cobro_input.setStyleSheet(
+            "color: #7A3E52; font-weight: 800;"
+        )
         self.cobro_input.setAlignment(
             Qt.AlignmentFlag.AlignRight
         )
@@ -490,7 +498,7 @@ class RepairPOSDialog(GlassDialog):
 
         self.change_card = self._make_summary_card(
             "CAMBIO",
-            "SummaryValuePurple",
+            "SummaryValue",
         )
         self.change_card.value_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
