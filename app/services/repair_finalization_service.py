@@ -9,6 +9,7 @@ from app.services import financial_service
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services import repair_pos_service
 from app.services import warranty_rule_service
+from app.services.repair_type_service import get_repair_type
 from app.services.warranty_service import (
     WARRANTY_SOURCE_CUSTOM,
     WARRANTY_SOURCE_DEFAULT,
@@ -60,6 +61,25 @@ def _source_for_rule(rule) -> str:
     }:
         return WARRANTY_SOURCE_DEFAULT
     return WARRANTY_SOURCE_CUSTOM
+
+
+
+
+def _automatic_warranty_note(repair_type_id, repair_variant_id, connection):
+    """Describe la regla automática cuando proviene del catálogo explícito."""
+    if repair_type_id is None:
+        return "Garantía aplicada por configuración predeterminada."
+
+    repair = get_repair_type(repair_type_id, connection=connection)
+    if repair is None:
+        return "Garantía aplicada por configuración predeterminada."
+
+    if repair_variant_id is not None:
+        variant = next((item for item in repair.variants if item.id == repair_variant_id), None)
+        if variant is not None:
+            return f"Regla automática por reparación: {repair.name} · variante: {variant.name}."
+
+    return f"Regla automática por reparación: {repair.name}."
 
 
 def _ensure_order_is_listo(connection, service_order_id: int):
@@ -325,7 +345,11 @@ def finalize_repair(
                     else (
                         f"Regla automática: {rule.code}"
                         if rule is not None
-                        else "Garantía aplicada por configuración predeterminada."
+                        else _automatic_warranty_note(
+                            repair_type_id=order[10],
+                            repair_variant_id=order[11],
+                            connection=connection,
+                        )
                     )
                 ),
                 connection=connection,
