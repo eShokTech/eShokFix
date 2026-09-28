@@ -279,7 +279,7 @@ class GlassStartup(QWidget):
 
         for index in range(3):
             sweep = QPropertyAnimation(self, b"sweep", self)
-            sweep.setDuration(820)
+            sweep.setDuration(1500)
             sweep.setStartValue(0.0)
             sweep.setEndValue(1.0)
             sweep.setEasingCurve(QEasingCurve.Type.InOutCubic)
@@ -287,7 +287,7 @@ class GlassStartup(QWidget):
             sweep_group.addAnimation(sweep)
 
             if index < 2:
-                sweep_group.addAnimation(QPauseAnimation(500))
+                sweep_group.addAnimation(QPauseAnimation(750))
 
         self._sweep_group = sweep_group
 
@@ -310,8 +310,8 @@ class GlassStartup(QWidget):
         self._scale_animation.start()
         self._firefly_animation.start()
 
-        QTimer.singleShot(900, self._sweep_group.start)
-        QTimer.singleShot(5000, self._start_exit)
+        QTimer.singleShot(1100, self._sweep_group.start)
+        QTimer.singleShot(7600, self._start_exit)
 
     # ---------------------------------------------------------
     # Exit
