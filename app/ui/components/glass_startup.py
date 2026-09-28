@@ -878,6 +878,12 @@ class GlassStartup(QWidget):
 
             self.close()
 
+        login_animation.valueChanged.connect(
+            lambda _value: fireflies.setGeometry(
+                login_dialog.rect()
+            )
+        )
+
         login_animation.finished.connect(finish)
 
         self._transition_animation = login_animation
