@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
 
 from app.database.database import get_connection
 from app.services.auth_service import hash_password
+from app.ui.components.glass_dialog import GlassDialog
+from app.ui.components.glass_button import GlassButton
 
 
 class ProgressWave(QWidget):
@@ -197,11 +199,11 @@ class ProgressWave(QWidget):
             )
 
 
-class SetupDialog(QDialog):
+class SetupDialog(GlassDialog):
     """Configuración inicial de eShokFix."""
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, "Configuración inicial")
 
         self.setup_completed = False
         self.current_step = 0
@@ -213,11 +215,6 @@ class SetupDialog(QDialog):
         self.setFixedSize(520, 650)
         self.setMinimumSize(520, 650)
         self.setMaximumSize(520, 650)
-
-        self.setWindowFlag(
-            Qt.MSWindowsFixedSizeDialogHint,
-            True,
-        )
 
         self.setModal(True)
 
@@ -328,9 +325,7 @@ class SetupDialog(QDialog):
         buttons_layout = QHBoxLayout()
         buttons_layout.setSpacing(10)
 
-        self.cancel_button = QPushButton(
-            "Cancelar"
-        )
+        self.cancel_button = GlassButton("Cancelar", variant=GlassButton.GHOST)
 
         self.cancel_button.setObjectName(
             "secondaryButton"
@@ -340,9 +335,7 @@ class SetupDialog(QDialog):
             Qt.PointingHandCursor
         )
 
-        self.back_button = QPushButton(
-            "Atrás"
-        )
+        self.back_button = GlassButton("Atrás", variant=GlassButton.GHOST)
 
         self.back_button.setObjectName(
             "secondaryButton"
@@ -354,9 +347,7 @@ class SetupDialog(QDialog):
 
         self.back_button.hide()
 
-        self.next_button = QPushButton(
-            "Siguiente"
-        )
+        self.next_button = GlassButton("Siguiente", variant=GlassButton.PRIMARY)
 
         self.next_button.setObjectName(
             "primaryButton"
@@ -426,10 +417,6 @@ class SetupDialog(QDialog):
 
         self.setStyleSheet(
             """
-            QDialog {
-                background-color: #F7F7FA;
-            }
-
             #setupLogo {
                 color: #6C4AB6;
                 font-size: 32px;
