@@ -240,6 +240,8 @@ class GlassCard(QFrame):
 
         if self.property("dark_border"):
             painter.setPen(QColor(112, 91, 132, 105))
+        elif self._tint == "purple":
+            painter.setPen(QColor(151, 112, 190, 155))
         else:
             # Soft lilac glass edge, visible enough to separate nested
             # white surfaces without becoming a purple outline.
