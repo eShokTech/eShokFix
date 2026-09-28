@@ -222,60 +222,56 @@ def create_app():
 def run_startup():
     app = create_app()
 
+    # Las migraciones terminan antes de que el acabado platino
+    # pueda revelar el login.
+    try:
+        run_migrations()
+    except Exception as exc:
+        startup = GlassStartup()
+        startup.show_error(
+            f"No se pudieron aplicar las migraciones:\\n{exc}"
+        )
+        return app.exec()
+
+    setup_complete = is_initial_setup_completed()
+
+    if not setup_complete:
+        setup_dialog = SetupDialog()
+        result = setup_dialog.exec()
+
+        if result != SetupDialog.DialogCode.Accepted:
+            app.quit()
+            return app.exec()
+
+    login_dialog = LoginDialog()
     startup = GlassStartup()
 
-    def continue_startup():
-        try:
-            run_migrations()
-        except Exception as exc:
-            startup.show_error(
-                f"No se pudieron aplicar las migraciones:\n{exc}"
-            )
+    def open_login():
+        result = login_dialog.exec()
+
+        if result != LoginDialog.DialogCode.Accepted:
+            app.quit()
             return
 
-        setup_complete = is_initial_setup_completed()
-
-        if not setup_complete:
-            startup.finish_without_transition()
-
-            setup_dialog = SetupDialog()
-            result = setup_dialog.exec()
-
-            if result != SetupDialog.DialogCode.Accepted:
-                app.quit()
-                return
-
-        login_dialog = LoginDialog()
-
-        def open_login():
-            result = login_dialog.exec()
-
-            if result != LoginDialog.DialogCode.Accepted:
-                app.quit()
-                return
-
-            window = MainWindow(
-                user=getattr(
-                    login_dialog,
-                    "authenticated_user",
-                    None,
-                )
+        window = MainWindow(
+            user=getattr(
+                login_dialog,
+                "authenticated_user",
+                None,
             )
+        )
 
-            window.showMaximized()
-            app._main_window = window
+        window.showMaximized()
+        app._main_window = window
 
-        if setup_complete:
-            startup.finished.connect(
-                lambda: QTimer.singleShot(0, open_login)
-            )
-            startup.transition_to_login(login_dialog)
-        else:
-            QTimer.singleShot(0, open_login)
-
-    startup.ready_for_login.connect(
-        lambda: QTimer.singleShot(0, continue_startup)
-    )
+    if setup_complete:
+        # El ultimo barrido platino es el disparador visual.
+        # No hay zoom ni movimiento de geometria en el login.
+        startup.platinum_finished.connect(
+            lambda: startup.transition_to_login(login_dialog)
+        )
+    else:
+        QTimer.singleShot(0, open_login)
 
     startup.show()
     startup.start()
