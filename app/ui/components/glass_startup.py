@@ -9,7 +9,7 @@ from PySide6.QtCore import (
     QPropertyAnimation,
     QSequentialAnimationGroup,
     QPauseAnimation,
-    QRect,
+    QRectF,
     QTimer,
     Qt,
     Signal,
@@ -401,18 +401,20 @@ class GlassStartup(QWidget):
 
     def transition_to_login(self, login_dialog):
         """
-        Transición estable: el login aparece en su posición final
-        y únicamente hace fade-in. No se anima la geometría para
-        evitar cualquier desplazamiento visual de la ventana.
+        Dos momentos distintos:
+
+        1. El logo termina sus tres platinados y desaparece.
+        2. El login ya está colocado detrás de una cortina. Un platinado
+           de izquierda a derecha va revelando la ventana.
+        3. Cuando queda completamente visible, otro platinado rápido
+           recorre toda la ventana como acabado final.
         """
         if self._transition_animation is not None:
             return
 
-        # El login se prepara completamente invisible. Qt crea la ventana
-        # antes de la revelacion, sin mostrar ajustes de posicion al usuario.
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
-        login_dialog.setWindowOpacity(0.0)
+        login_dialog.setWindowOpacity(1.0)
         login_dialog.show()
 
         app = QApplication.instance()
@@ -420,46 +422,65 @@ class GlassStartup(QWidget):
             app.processEvents()
 
         login_dialog.center_for_logo_transition()
-        login_dialog.setWindowOpacity(0.0)
         login_dialog.finish_logo_transition()
+        login_dialog.setWindowOpacity(1.0)
 
-        login_opacity = QPropertyAnimation(
-            login_dialog,
-            b"windowOpacity",
-            login_dialog,
-        )
-        login_opacity.setDuration(560)
-        login_opacity.setStartValue(0.0)
-        login_opacity.setEndValue(1.0)
-        login_opacity.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
+        overlay = PlatinumRevealOverlay(login_dialog)
+        overlay._sync_geometry()
+        overlay.show()
+        overlay.raise_()
 
-        splash_opacity = QPropertyAnimation(
-            self,
-            b"opacity",
-            self,
+        if app is not None:
+            app.processEvents()
+
+        self._opacity = 0.0
+        self.update()
+
+        reveal = QPropertyAnimation(
+            overlay,
+            b"progress",
+            overlay,
         )
-        splash_opacity.setDuration(700)
-        splash_opacity.setStartValue(self._opacity)
-        splash_opacity.setEndValue(0.0)
-        splash_opacity.setEasingCurve(
+        reveal.setDuration(900)
+        reveal.setStartValue(0.0)
+        reveal.setEndValue(1.0)
+        reveal.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
 
-        def finish():
+        sweep = QPropertyAnimation(
+            overlay,
+            b"progress",
+            overlay,
+        )
+        sweep.setDuration(460)
+        sweep.setStartValue(0.0)
+        sweep.setEndValue(1.0)
+        sweep.setEasingCurve(
+            QEasingCurve.Type.InOutCubic
+        )
+
+        def start_final_sweep():
+            overlay.set_mode("sweep")
+            overlay.set_progress(0.0)
+            overlay.raise_()
+            sweep.start()
+
+        def finish_transition():
+            overlay.close()
+            overlay.deleteLater()
             login_dialog.setWindowOpacity(1.0)
             self._transition_animation = None
             self._transition_opacity = None
             self.close()
 
-        login_opacity.finished.connect(finish)
+        reveal.finished.connect(start_final_sweep)
+        sweep.finished.connect(finish_transition)
 
-        self._transition_animation = login_opacity
-        self._transition_opacity = splash_opacity
+        self._transition_animation = reveal
+        self._transition_opacity = sweep
 
-        login_opacity.start()
-        splash_opacity.start()
+        reveal.start()
 
     # ---------------------------------------------------------
     # Fireflies
