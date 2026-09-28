@@ -518,7 +518,7 @@ class LoginDialog(GlassDialog):
 
         self.username_input = GlassInput()
 
-                self.username_input.setPlaceholderText(
+        self.username_input.setPlaceholderText(
             "Escribe tu usuario"
         )
 
@@ -558,7 +558,7 @@ class LoginDialog(GlassDialog):
 
         self.password_input = GlassInput()
 
-                self.password_input.setPlaceholderText(
+        self.password_input.setPlaceholderText(
             "Escribe tu contraseña"
         )
 
