@@ -152,6 +152,14 @@ class GlassDialog(QDialog):
             radius,
         )
 
+        # 3D shadow layers. Avoids QGraphicsDropShadowEffect because
+        # GlassUI custom paint surfaces must remain painter-safe.
+        for offset, alpha in ((10, 10), (7, 14), (4, 18), (2, 22)):
+            shadow_rect = rect.adjusted(0, offset, 0, offset)
+            shadow_path = QPainterPath()
+            shadow_path.addRoundedRect(shadow_rect, radius, radius)
+            painter.fillPath(shadow_path, QColor(55, 38, 72, alpha))
+
         # Ambient lilac glow
         glow_gradient = QRadialGradient(
             rect.center().x(),
@@ -314,10 +322,10 @@ class GlassDialog(QDialog):
         # Fine border
         painter.setPen(
             QColor(
-                208,
-                194,
-                221,
-                170,
+                181,
+                151,
+                211,
+                145,
             )
         )
 
