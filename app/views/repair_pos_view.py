@@ -404,8 +404,7 @@ class RepairPOSDialog(GlassDialog):
         )
         fl.addWidget(ft)
 
-        self.total_card = self._make_summary_card("TOTAL", "TotalValuePurple")
-        self.total_card.setFixedWidth(190)
+        self.total_card = self._make_summary_card("TOTAL", "SummaryValuePurple")
         self.total_card.value_label.setAlignment(
             Qt.AlignmentFlag.AlignCenter
         )
@@ -485,19 +484,21 @@ class RepairPOSDialog(GlassDialog):
 
         fl.addWidget(cobro_box)
 
-        # TOTAL: bloque compacto, centrado y colocado debajo de COBRO.
-        total_row = QHBoxLayout()
-        total_row.setContentsMargins(0, 2, 0, 2)
-        total_row.addStretch()
-        total_row.addWidget(self.total_card)
-        total_row.addStretch()
-        fl.addLayout(total_row)
+        # CAMBIO y TOTAL comparten la misma fila visual.
+        summary_bottom = QHBoxLayout()
+        summary_bottom.setSpacing(8)
 
         self.change_card = self._make_summary_card(
             "CAMBIO",
             "SummaryValuePurple",
         )
-        fl.addWidget(self.change_card)
+        self.change_card.value_label.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
+        )
+
+        summary_bottom.addWidget(self.change_card, 1)
+        summary_bottom.addWidget(self.total_card, 1)
+        fl.addLayout(summary_bottom)
 
         right.addWidget(financial, 1)
 
