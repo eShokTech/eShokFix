@@ -1,17 +1,12 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QMessageBox,
     QSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QSizePolicy,
     QWidget,
@@ -29,6 +24,7 @@ from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.ui.components.glass_input import GlassInput
 
 
 class RepairTypeDialog(GlassDialog):
@@ -51,8 +47,8 @@ class RepairTypeDialog(GlassDialog):
         form.setHorizontalSpacing(18)
         form.setVerticalSpacing(10)
 
-        self.name = QLineEdit(repair.name if repair else "")
-        self.code = QLineEdit(repair.code if repair else "")
+        self.name = GlassInput(repair.name if repair else "")
+        self.code = GlassInput(repair.code if repair else "")
         self.days = QSpinBox()
         self.days.setRange(0, 3650)
         self.days.setValue(repair.warranty_days if repair else 0)
@@ -62,7 +58,7 @@ class RepairTypeDialog(GlassDialog):
         self.variants.setChecked(repair.has_variants if repair else False)
         self.active = QCheckBox("Activa")
         self.active.setChecked(repair.active if repair else True)
-        self.notes = QLineEdit(repair.notes if repair else "")
+        self.notes = GlassInput(repair.notes if repair else "")
 
         for label, widget in (
             ("Nombre", self.name),
@@ -122,8 +118,8 @@ class VariantDialog(GlassDialog):
         form.setHorizontalSpacing(18)
         form.setVerticalSpacing(10)
 
-        self.name = QLineEdit(variant.name if variant else "")
-        self.code = QLineEdit(variant.code if variant else "")
+        self.name = GlassInput(variant.name if variant else "")
+        self.code = GlassInput(variant.code if variant else "")
         self.days = QSpinBox()
         self.days.setRange(0, 3650)
         self.days.setValue(variant.warranty_days if variant else 0)
@@ -131,7 +127,7 @@ class VariantDialog(GlassDialog):
         self.applies.setChecked(variant.applies_warranty if variant else True)
         self.active = QCheckBox("Activa")
         self.active.setChecked(variant.active if variant else True)
-        self.notes = QLineEdit(variant.notes if variant else "")
+        self.notes = GlassInput(variant.notes if variant else "")
 
         for label, widget in (
             ("Nombre", self.name),
@@ -309,10 +305,9 @@ class RepairCatalogView(QWidget):
             status = QLabel("Activa" if repair.active else "Inactiva")
             status.setAlignment(Qt.AlignmentFlag.AlignCenter)
             status.setStyleSheet(
-                "color:#665b70; font-size:10px; font-weight:700; "
-                "background:rgba(120,190,150,42) if "
-                "False else rgba(147,103,207,24); border-radius:10px; "
-                "padding:5px 9px;"
+                "color:#4f3b5f; font-size:10px; font-weight:700; "
+                "background:rgba(120,190,150,72); border:1px solid "
+                "rgba(105,166,132,120); border-radius:10px; padding:5px 9px;"
             )
 
             row_layout.addWidget(name, 4)
@@ -431,8 +426,6 @@ class RepairCatalogView(QWidget):
 
         self.updateGeometry()
         self.update()
-        self.table.update()
-        self.table.viewport().update()
 
 
 class VariantManagerDialog(GlassDialog):
@@ -455,27 +448,10 @@ class VariantManagerDialog(GlassDialog):
         card_layout = QVBoxLayout(card)
         card_layout.setContentsMargins(16, 16, 16, 16)
 
-        self.list = QListWidget()
-        self.list.setStyleSheet(
-            """
-            QListWidget {
-                background: rgba(255,255,255,90);
-                border: 1px solid rgba(255,255,255,145);
-                border-radius: 14px;
-                color: #403849;
-                padding: 6px;
-            }
-            QListWidget::item {
-                padding: 10px;
-                border-radius: 10px;
-            }
-            QListWidget::item:selected {
-                background: rgba(147,103,207,55);
-                color: #3d2c4c;
-            }
-            """
-        )
-        card_layout.addWidget(self.list)
+        self.variant_list = QVBoxLayout()
+        self.variant_list.setSpacing(8)
+        self.variant_rows = []
+        card_layout.addLayout(self.variant_list)
         root.addWidget(card, 1)
 
         row = QHBoxLayout()
@@ -494,29 +470,50 @@ class VariantManagerDialog(GlassDialog):
         self.load()
 
     def load(self):
-        self.list.clear()
         self.repair = get_repair_type(self.repair.id)
+        while self.variant_list.count():
+            item = self.variant_list.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+        self.variant_rows = []
 
         for variant in self.repair.variants:
-            item = QListWidgetItem(
-                f"{variant.name} · "
-                f"{'Sí' if variant.applies_warranty else 'No'} · "
-                f"{variant.warranty_days} días · "
-                f"{'Activa' if variant.active else 'Inactiva'}"
+            row = GlassCard(radius=14, shadow=False, tint="clear")
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(14, 10, 14, 10)
+            name = QLabel(variant.name)
+            name.setStyleSheet("color:#403849; font-size:12px; font-weight:650; background:transparent;")
+            detail = QLabel(
+                f"{'Con garantía' if variant.applies_warranty else 'Sin garantía'} · "
+                f"{variant.warranty_days} días"
             )
-            item.setData(Qt.ItemDataRole.UserRole, variant.id)
-            self.list.addItem(item)
+            detail.setStyleSheet("color:#71687a; font-size:11px; background:transparent;")
+            status = QLabel("ACTIVA" if variant.active else "INACTIVA")
+            status.setStyleSheet(
+                "color:#4f3b5f; font-size:10px; font-weight:700; "
+                "background:rgba(120,190,150,72); border:1px solid rgba(105,166,132,120); "
+                "border-radius:10px; padding:5px 9px;"
+            )
+            layout.addWidget(name, 2)
+            layout.addWidget(detail, 2)
+            layout.addWidget(status, 0, Qt.AlignmentFlag.AlignRight)
+            row.mousePressEvent = lambda event, v=variant: self._select_variant(v)
+            self.variant_list.addWidget(row)
+            self.variant_rows.append((row, variant))
+        self.variant_list.addStretch(1)
+        self._selected_variant_id = None
+
+    def _select_variant(self, variant):
+        self._selected_variant_id = variant.id
+        for row, item in self.variant_rows:
+            row.set_tint("purple" if item.id == variant.id else "clear")
 
     def selected(self):
-        item = self.list.currentItem()
-        if not item:
+        variant_id = getattr(self, "_selected_variant_id", None)
+        if variant_id is None:
             return None
-
-        variant_id = item.data(Qt.ItemDataRole.UserRole)
-        return next(
-            (v for v in self.repair.variants if v.id == variant_id),
-            None,
-        )
+        return next((v for v in self.repair.variants if v.id == variant_id), None)
 
     def add(self):
         dialog = VariantDialog(self.repair.id, parent=self)
