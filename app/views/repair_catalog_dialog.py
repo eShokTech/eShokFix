@@ -382,7 +382,7 @@ class RepairCatalogView(QWidget):
 
             name = QLabel(repair.name)
             name.setStyleSheet(
-                "color:#403849; font-size:12px; font-weight:650; "
+                "color:#403849; font-size:12px; font-weight:700; "
                 "background:transparent;"
             )
             name.setWordWrap(True)
@@ -398,7 +398,7 @@ class RepairCatalogView(QWidget):
             days = QLabel(str(repair.warranty_days))
             days.setAlignment(Qt.AlignmentFlag.AlignCenter)
             days.setStyleSheet(
-                "color:#625a69; font-size:11px; background:transparent;"
+                "color:#51495a; font-size:11px; font-weight:650; background:transparent;"
             )
 
             variants = QLabel("Sí" if repair.has_variants else "No")
@@ -407,13 +407,20 @@ class RepairCatalogView(QWidget):
                 "color:#625a69; font-size:11px; background:transparent;"
             )
 
-            status = QLabel("Activa" if repair.active else "Inactiva")
+            status = QLabel("ACTIVA" if repair.active else "INACTIVA")
             status.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            status.setStyleSheet(
-                "color:#4f3b5f; font-size:10px; font-weight:700; "
-                "background:rgba(120,190,150,72); border:1px solid "
-                "rgba(105,166,132,120); border-radius:10px; padding:5px 9px;"
-            )
+            if repair.active:
+                status.setStyleSheet(
+                    "color:#285a3c; font-size:11px; font-weight:800; "
+                    "background:rgba(120,190,150,82); border:1px solid "
+                    "rgba(82,145,110,150); border-radius:10px; padding:5px 10px;"
+                )
+            else:
+                status.setStyleSheet(
+                    "color:#6f5961; font-size:11px; font-weight:800; "
+                    "background:rgba(220,205,210,92); border:1px solid "
+                    "rgba(168,145,153,145); border-radius:10px; padding:5px 10px;"
+                )
 
             row_layout.addWidget(name, 4)
             row_layout.addWidget(warranty, 1)
@@ -626,7 +633,7 @@ class VariantManagerDialog(GlassDialog):
                 f"{'Con garantía' if variant.applies_warranty else 'Sin garantía'} · "
                 f"{variant.warranty_days} días"
             )
-            detail.setStyleSheet("color:#71687a; font-size:11px; background:transparent;")
+            detail.setStyleSheet("color:#62596c; font-size:11px; font-weight:650; background:transparent;")
             status = QLabel("ACTIVA" if variant.active else "INACTIVA")
             status.setStyleSheet(
                 "color:#4f3b5f; font-size:10px; font-weight:700; "
