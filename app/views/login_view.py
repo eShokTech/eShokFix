@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 
 from app.services.auth_service import authenticate
 from app.ui.components.glass_button import GlassButton
-from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_dialog import GlassDialog
 
@@ -447,27 +446,10 @@ class LoginDialog(GlassDialog):
         )
 
         # =====================================================
-        # CARD
+        # CONTENIDO
         # =====================================================
 
-        card = GlassCard(
-            radius=24,
-            shadow=True,
-            tint="soft",
-        )
-
-        card_layout = QVBoxLayout(
-            card
-        )
-
-        card_layout.setContentsMargins(
-            27,
-            25,
-            27,
-            27,
-        )
-
-        card_layout.setSpacing(
+        layout.setSpacing(
             8
         )
 
@@ -483,7 +465,7 @@ class LoginDialog(GlassDialog):
             "loginTitle"
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             title
         )
 
@@ -495,11 +477,11 @@ class LoginDialog(GlassDialog):
             "loginDescription"
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             description
         )
 
-        card_layout.addSpacing(
+        layout.addSpacing(
             9
         )
 
@@ -515,7 +497,7 @@ class LoginDialog(GlassDialog):
             "fieldLabel"
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             username_label
         )
 
@@ -529,11 +511,11 @@ class LoginDialog(GlassDialog):
             True
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             self.username_input
         )
 
-        card_layout.addSpacing(
+        layout.addSpacing(
             7
         )
 
@@ -549,7 +531,7 @@ class LoginDialog(GlassDialog):
             "fieldLabel"
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             password_label
         )
 
@@ -583,7 +565,7 @@ class LoginDialog(GlassDialog):
             self.show_password_button
         )
 
-        card_layout.addLayout(
+        layout.addLayout(
             password_row
         )
 
@@ -603,11 +585,11 @@ class LoginDialog(GlassDialog):
             True
         )
 
-        card_layout.addWidget(
+        layout.addWidget(
             self.error_label
         )
 
-        card_layout.addSpacing(
+        layout.addSpacing(
             8
         )
 
@@ -632,12 +614,8 @@ class LoginDialog(GlassDialog):
             self.attempt_login
         )
 
-        card_layout.addWidget(
-            self.login_button
-        )
-
         layout.addWidget(
-            card
+            self.login_button
         )
 
         layout.addStretch(
