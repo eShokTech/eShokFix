@@ -194,6 +194,11 @@ def create_app():
 
     app.setApplicationName("eShokFix")
 
+    # El login es un QDialog modal. Al aceptarlo se cierra la última
+    # ventana visible durante un instante antes de crear MainWindow.
+    # Evitamos que Qt interprete ese momento como cierre de la aplicación.
+    app.setQuitOnLastWindowClosed(False)
+
     app.setStyleSheet(
         """
         QWidget {
