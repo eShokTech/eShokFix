@@ -139,9 +139,8 @@ class ConfigView(QWidget):
 
         self.pages = QStackedWidget()
         self.pages.setObjectName("configPages")
-        self.pages.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
+        self.pages.setStyleSheet(
+            "QStackedWidget#configPages { background: transparent; border: none; }"
         )
         root.addWidget(self.pages)
 
