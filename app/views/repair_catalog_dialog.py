@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QTimer, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -356,7 +356,24 @@ class RepairCatalogView(QWidget):
 
         dialog = VariantManagerDialog(repair, self)
         dialog.exec()
+
+        # Esperamos al siguiente ciclo del event loop para que Qt termine
+        # de restaurar la superficie de la ventana principal antes de
+        # recalcular y repintar la tabla.
+        QTimer.singleShot(0, self._restore_after_variant_dialog)
+
+    def _restore_after_variant_dialog(self):
         self.load()
+
+        layout = self.layout()
+        if layout is not None:
+            layout.activate()
+
+        self.table.updateGeometry()
+        self.table.viewport().update()
+        self.table.update()
+        self.updateGeometry()
+        self.update()
 
 
 class VariantManagerDialog(GlassDialog):
