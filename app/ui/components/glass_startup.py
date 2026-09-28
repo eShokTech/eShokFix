@@ -873,63 +873,77 @@ class GlassStartup(QWidget):
         )
 
         if self._sweep > 0.0:
-            painter.save()
+            logo_layer = QPixmap(target_pixmap.size())
+            logo_layer.fill(
+                Qt.GlobalColor.transparent
+            )
 
-            mask = target_pixmap.mask()
-            if not mask.isNull():
-                painter.translate(
-                    draw_x,
-                    draw_y,
-                )
-                painter.setClipRegion(mask)
+            logo_painter = QPainter(logo_layer)
+            logo_painter.setRenderHint(
+                QPainter.RenderHint.SmoothPixmapTransform,
+                True,
+            )
+            logo_painter.drawPixmap(
+                0,
+                0,
+                target_pixmap,
+            )
 
-                sweep_x = (
-                    -target_pixmap.width() * 0.30
-                    + target_pixmap.width() * 1.60 * self._sweep
-                )
+            sweep_x = (
+                -target_pixmap.width() * 0.30
+                + target_pixmap.width() * 1.60 * self._sweep
+            )
 
-                gradient = QLinearGradient(
-                    sweep_x - target_pixmap.width() * 0.16,
-                    0,
-                    sweep_x + target_pixmap.width() * 0.16,
-                    0,
-                )
+            gradient = QLinearGradient(
+                sweep_x - target_pixmap.width() * 0.16,
+                0,
+                sweep_x + target_pixmap.width() * 0.16,
+                0,
+            )
 
-                gradient.setColorAt(
-                    0.0,
-                    QColor(255, 255, 255, 0),
-                )
-                gradient.setColorAt(
-                    0.46,
-                    QColor(255, 255, 255, 25),
-                )
-                gradient.setColorAt(
-                    0.50,
-                    QColor(255, 255, 255, 220),
-                )
-                gradient.setColorAt(
-                    0.54,
-                    QColor(255, 255, 255, 25),
-                )
-                gradient.setColorAt(
-                    1.0,
-                    QColor(255, 255, 255, 0),
-                )
+            gradient.setColorAt(
+                0.0,
+                QColor(255, 255, 255, 0),
+            )
+            gradient.setColorAt(
+                0.46,
+                QColor(255, 255, 255, 20),
+            )
+            gradient.setColorAt(
+                0.50,
+                QColor(255, 255, 255, 235),
+            )
+            gradient.setColorAt(
+                0.54,
+                QColor(255, 255, 255, 20),
+            )
+            gradient.setColorAt(
+                1.0,
+                QColor(255, 255, 255, 0),
+            )
 
-                painter.setPen(
-                    Qt.PenStyle.NoPen
-                )
-                painter.setBrush(
-                    gradient
-                )
-                painter.drawRect(
-                    0,
-                    0,
-                    target_pixmap.width(),
-                    target_pixmap.height(),
-                )
+            logo_painter.setCompositionMode(
+                QPainter.CompositionMode.CompositionMode_SourceIn
+            )
+            logo_painter.setPen(
+                Qt.PenStyle.NoPen
+            )
+            logo_painter.setBrush(
+                gradient
+            )
+            logo_painter.drawRect(
+                0,
+                0,
+                logo_layer.width(),
+                logo_layer.height(),
+            )
+            logo_painter.end()
 
-            painter.restore()
+            painter.drawPixmap(
+                draw_x,
+                draw_y,
+                logo_layer,
+            )
 
         painter.end()
 
