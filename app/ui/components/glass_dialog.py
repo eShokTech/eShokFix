@@ -32,11 +32,13 @@ class GlassDialog(QDialog):
         self,
         parent=None,
         title="",
+        window_controls=True,
     ):
         super().__init__(parent)
 
         self._hover_progress = 0.0
         self._title = str(title)
+        self._window_controls_enabled = bool(window_controls)
 
         self.setAttribute(
             Qt.WidgetAttribute.WA_TranslucentBackground,
@@ -93,7 +95,11 @@ class GlassDialog(QDialog):
         """
         self.minimize_button.setStyleSheet(title_button_style)
         self.close_button.setStyleSheet(title_button_style)
-        self._position_window_controls()
+        if self._window_controls_enabled:
+            self._position_window_controls()
+        else:
+            self.minimize_button.hide()
+            self.close_button.hide()
 
         self._hover_animation = QPropertyAnimation(
             self,
@@ -110,14 +116,16 @@ class GlassDialog(QDialog):
         )
 
     def resizeEvent(self, event):
-        self._position_window_controls()
-        self._raise_window_controls()
+        if self._window_controls_enabled:
+            self._position_window_controls()
+            self._raise_window_controls()
         super().resizeEvent(event)
 
     def showEvent(self, event):
         super().showEvent(event)
-        self._position_window_controls()
-        self._raise_window_controls()
+        if self._window_controls_enabled:
+            self._position_window_controls()
+            self._raise_window_controls()
 
     def _raise_window_controls(self):
         self.minimize_button.raise_()
