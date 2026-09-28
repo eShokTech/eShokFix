@@ -111,7 +111,17 @@ class GlassDialog(QDialog):
 
     def resizeEvent(self, event):
         self._position_window_controls()
+        self._raise_window_controls()
         super().resizeEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._position_window_controls()
+        self._raise_window_controls()
+
+    def _raise_window_controls(self):
+        self.minimize_button.raise_()
+        self.close_button.raise_()
 
     def _position_window_controls(self):
         top = 20
@@ -124,7 +134,7 @@ class GlassDialog(QDialog):
         )
 
     def _minimize_window(self):
-        self.setWindowState(self.windowState() | Qt.WindowState.WindowMinimized)
+        self.showMinimized()
 
     def getHoverProgress(self):
         return self._hover_progress
