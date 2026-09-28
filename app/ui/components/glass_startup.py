@@ -7,6 +7,7 @@ from PySide6.QtCore import (
     QPointF,
     Property,
     QPropertyAnimation,
+    QRect,
     QTimer,
     Qt,
     Signal,
@@ -101,6 +102,7 @@ class GlassStartup(QWidget):
         self._firefly_animation = None
         self._exit_animation = None
         self._transition_logo = None
+        self._transition_overlay = None
         self._transition_animation = None
         self._transition_opacity = None
 
@@ -475,62 +477,147 @@ class GlassStartup(QWidget):
         )
 
     def transition_to_login(self, login_dialog):
+        """
+        Transición splash -> login mediante un único overlay de pantalla.
+
+        El logo animado y sus dos posiciones viven en el mismo sistema
+        de coordenadas. Esto evita el desplazamiento que aparece al
+        mezclar dos ventanas top-level durante una transición.
+        """
         if self._transition_logo is not None:
             return
 
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
         login_dialog.show()
-        login_dialog.raise_()
 
         app = QApplication.instance()
         if app is not None:
             app.processEvents()
 
-        target = login_dialog.logo_global_geometry()
-        source = self._cropped_logo().scaled(
-            login_dialog.logo.pixmap().size(),
+        target_global = login_dialog.logo_global_geometry()
+
+        screen = login_dialog.screen()
+        if screen is None:
+            screen = QApplication.primaryScreen()
+
+        if screen is None:
+            return
+
+        screen_rect = screen.availableGeometry()
+
+        overlay = QWidget(
+            None,
+            Qt.WindowType.FramelessWindowHint
+            | Qt.WindowType.WindowStaysOnTopHint
+            | Qt.WindowType.Tool,
+        )
+        overlay.setAttribute(
+            Qt.WidgetAttribute.WA_TranslucentBackground,
+            True,
+        )
+        overlay.setAttribute(
+            Qt.WidgetAttribute.WA_DeleteOnClose,
+            True,
+        )
+        overlay.setGeometry(screen_rect)
+        overlay.show()
+        overlay.raise_()
+
+        # Tamaño visual REAL del logo que se está dibujando en el splash.
+        displayed_logo = self._logo.scaled(
+            self._logo_size,
+            self._logo_size,
             Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
 
-        source_x = self.x() + (self.width() - source.width()) // 2
-        source_y = self.y() + (self.height() - source.height()) // 2
+        cropped = self._cropped_logo()
 
-        transition = QLabel(
-            None,
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint,
+        if self._logo.width() > 0:
+            scale = displayed_logo.width() / self._logo.width()
+        else:
+            scale = 1.0
+
+        source_width = max(
+            1,
+            int(round(cropped.width() * scale)),
         )
+        source_height = max(
+            1,
+            int(round(cropped.height() * scale)),
+        )
+
+        source = cropped.scaled(
+            source_width,
+            source_height,
+            Qt.AspectRatioMode.IgnoreAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+
+        source_global = QRect(
+            self.x()
+            + (
+                self.width()
+                - displayed_logo.width()
+            ) // 2
+            + (
+                displayed_logo.width()
+                - source.width()
+            ) // 2,
+            self.y()
+            + (
+                self.height()
+                - displayed_logo.height()
+            ) // 2
+            + (
+                displayed_logo.height()
+                - source.height()
+            ) // 2,
+            source.width(),
+            source.height(),
+        )
+
+        source_local = QRect(
+            overlay.mapFromGlobal(
+                source_global.topLeft()
+            ),
+            source_global.size(),
+        )
+
+        target_local = QRect(
+            overlay.mapFromGlobal(
+                target_global.topLeft()
+            ),
+            target_global.size(),
+        )
+
+        # El logo es hijo del overlay. Nunca vuelve a ser una ventana
+        # independiente durante la animación.
+        transition = QLabel(overlay)
         transition.setAttribute(
             Qt.WidgetAttribute.WA_TranslucentBackground,
             True,
         )
-        transition.setAttribute(
-            Qt.WidgetAttribute.WA_DeleteOnClose,
-            True,
+        transition.setAlignment(
+            Qt.AlignmentFlag.AlignCenter
         )
-        transition.setAlignment(Qt.AlignmentFlag.AlignCenter)
         transition.setPixmap(source)
-        transition.setGeometry(
-            source_x,
-            source_y,
-            source.width(),
-            source.height(),
-        )
+        transition.setGeometry(source_local)
         transition.show()
         transition.raise_()
 
         self._transition_logo = transition
+        self._transition_overlay = overlay
 
         animation = QPropertyAnimation(
             transition,
             b"geometry",
             transition,
         )
-        animation.setDuration(1050)
-        animation.setStartValue(transition.geometry())
-        animation.setEndValue(target)
+        animation.setDuration(1100)
+        animation.setStartValue(source_local)
+        animation.setEndValue(target_local)
         animation.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
@@ -540,7 +627,7 @@ class GlassStartup(QWidget):
             b"opacity",
             self,
         )
-        opacity.setDuration(1050)
+        opacity.setDuration(1100)
         opacity.setStartValue(self._opacity)
         opacity.setEndValue(0.0)
         opacity.setEasingCurve(
@@ -549,16 +636,24 @@ class GlassStartup(QWidget):
 
         def finish_transition():
             login_dialog.finish_logo_transition()
-            transition.close()
+            transition.hide()
+            overlay.close()
+
             self._transition_logo = None
+            self._transition_overlay = None
             self._transition_animation = None
             self._transition_opacity = None
+
             self.close()
             self.finished.emit()
 
-        animation.finished.connect(finish_transition)
+        animation.finished.connect(
+            finish_transition
+        )
+
         self._transition_animation = animation
         self._transition_opacity = opacity
+
         animation.start()
         opacity.start()
 
