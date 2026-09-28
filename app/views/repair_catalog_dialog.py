@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 
 from app.models.repair_type import RepairType, RepairTypeVariant
 from app.services.repair_type_service import (
+    activate_repair_type,
     deactivate_repair_type,
     get_repair_type,
     get_repair_types,
@@ -91,8 +92,6 @@ class RepairTypeDialog(GlassDialog):
         self.applies.setChecked(repair.applies_warranty if repair else True)
         self.variants = QCheckBox("Tiene variantes")
         self.variants.setChecked(repair.has_variants if repair else False)
-        self.active = QCheckBox("Activa")
-        self.active.setChecked(repair.active if repair else True)
         self.notes = GlassInput()
         self.notes.setText(repair.notes if repair else "")
 
@@ -102,7 +101,6 @@ class RepairTypeDialog(GlassDialog):
             ("Garantía (días)", self.days),
             ("", self.applies),
             ("", self.variants),
-            ("", self.active),
             ("Notas", self.notes),
         ):
             form.addRow(label, widget)
@@ -128,7 +126,7 @@ class RepairTypeDialog(GlassDialog):
             has_variants=self.variants.isChecked(),
             warranty_days=self.days.value(),
             applies_warranty=self.applies.isChecked(),
-            active=self.active.isChecked(),
+            active=self.repair.active if self.repair else True,
             notes=self.notes.text(),
         )
 
@@ -349,12 +347,16 @@ class RepairCatalogView(QWidget):
             ("Nueva", self.add_repair),
             ("Editar", self.edit_repair),
             ("Variantes", self.manage_variants),
-            ("Desactivar", self.deactivate),
         ):
             button = GlassButton(text, variant=GlassButton.SECONDARY)
             button.setFixedWidth(112)
             button.clicked.connect(slot)
             buttons.addWidget(button)
+
+        self.status_button = GlassButton("Desactivar", variant=GlassButton.SECONDARY)
+        self.status_button.setFixedWidth(112)
+        self.status_button.clicked.connect(self.toggle_active)
+        buttons.addWidget(self.status_button)
         buttons.addStretch()
         card_layout.addLayout(buttons)
 
@@ -435,10 +437,21 @@ class RepairCatalogView(QWidget):
         self.catalog_list.addStretch(1)
         self._selected_repair_id = None
         self._refresh_visual_selection()
+        self._refresh_status_button()
 
     def _select_visual_row(self, repair):
         self._selected_repair_id = repair.id
         self._refresh_visual_selection()
+        self._refresh_status_button()
+
+    def _refresh_status_button(self):
+        repair = self.selected()
+        if repair is None:
+            self.status_button.setText("Desactivar")
+            self.status_button.setEnabled(False)
+            return
+        self.status_button.setEnabled(True)
+        self.status_button.setText("Desactivar" if repair.active else "Activar")
 
     def _refresh_visual_selection(self):
         selected_id = getattr(self, "_selected_repair_id", None)
@@ -480,15 +493,22 @@ class RepairCatalogView(QWidget):
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
 
-    def deactivate(self):
+    def toggle_active(self):
         repair = self.selected()
         if not repair:
             return
 
+        activating = not repair.active
+        title = "Activar reparación" if activating else "Desactivar reparación"
+        action = "Activar" if activating else "Desactivar"
+        message = (
+            f"¿{action} {repair.name}?\n"
+            + ("Las variantes volverán a estar disponibles." if activating else "Las variantes también quedarán inactivas. Los registros históricos no se eliminan.")
+        )
         result = GlassMessageBox.question(
             self,
-            "Desactivar reparación",
-            f"¿Desactivar {repair.name}?\nLos registros históricos no se eliminan.",
+            title,
+            message,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -497,10 +517,13 @@ class RepairCatalogView(QWidget):
             return
 
         try:
-            deactivate_repair_type(repair.id)
+            if activating:
+                activate_repair_type(repair.id)
+            else:
+                deactivate_repair_type(repair.id)
             self.load()
         except Exception as exc:
-            GlassMessageBox.warning(self, "No se pudo desactivar", str(exc))
+            GlassMessageBox.warning(self, f"No se pudo {action.lower()}", str(exc))
 
     def manage_variants(self):
         repair = self.selected()
