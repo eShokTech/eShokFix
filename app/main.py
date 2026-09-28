@@ -275,6 +275,9 @@ def run_startup():
         startup.platinum_finished.connect(
             lambda: startup.transition_to_login(login_dialog)
         )
+        startup.transition_finished.connect(
+            open_login
+        )
     else:
         QTimer.singleShot(0, open_login)
 
