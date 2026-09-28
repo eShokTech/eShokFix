@@ -517,12 +517,12 @@ class GlassStartup(QWidget):
 
     def transition_to_login(self, login_dialog):
         """
-        Transición limpia y elegante:
+        Transición secuencial y elegante:
 
-        1. El splash se desvanece.
-        2. El login aparece suavemente en el mismo sitio, sin moverlo ni
-           hacer zoom.
-        3. Una pasada platino rápida recorre toda la ventana como acabado.
+        1. El logo termina sus tres platinados.
+        2. El splash se desvanece por completo.
+        3. Solo cuando el logo ya desapareció, aparece el login con un fade.
+        4. Una pasada platino rápida recorre la ventana como acabado final.
         """
         if self._transition_animation is not None:
             return
@@ -530,85 +530,94 @@ class GlassStartup(QWidget):
         login_dialog.prepare_logo_transition()
         login_dialog.center_for_logo_transition()
         login_dialog.setWindowOpacity(0.0)
-        login_dialog.show()
 
         app = QApplication.instance()
-        if app is not None:
-            app.processEvents()
 
-        # Se centra una sola vez mientras sigue invisible. No hay animación
-        # geométrica, así que la ventana no "salta" al entrar.
-        login_dialog.center_for_logo_transition()
-        login_dialog.finish_logo_transition()
-
-        overlay = PlatinumRevealOverlay(login_dialog)
-        overlay._sync_geometry()
-        overlay.set_progress(0.0)
-        overlay.show()
-        overlay.raise_()
-
-        if app is not None:
-            app.processEvents()
-
-        login_fade = QPropertyAnimation(
-            login_dialog,
-            b"windowOpacity",
-            login_dialog,
-        )
-        login_fade.setDuration(620)
-        login_fade.setStartValue(0.0)
-        login_fade.setEndValue(1.0)
-        login_fade.setEasingCurve(
-            QEasingCurve.Type.OutCubic
-        )
-
-        platinum = QPropertyAnimation(
-            overlay,
-            b"progress",
-            overlay,
-        )
-        platinum.setDuration(480)
-        platinum.setStartValue(0.0)
-        platinum.setEndValue(1.0)
-        platinum.setEasingCurve(
-            QEasingCurve.Type.InOutCubic
-        )
-
-        def start_platinum():
-            overlay.raise_()
-            platinum.start()
-
-        def finish_transition():
-            overlay.close()
-            overlay.deleteLater()
-            login_dialog.setWindowOpacity(1.0)
-            self._transition_animation = None
-            self._transition_opacity = None
-            self.close()
-
-        login_fade.finished.connect(start_platinum)
-        platinum.finished.connect(finish_transition)
-
-        self._transition_animation = login_fade
-        self._transition_opacity = platinum
-
-        # El login nace con un fade muy limpio. Después llega el brillo
-        # platino rápido, como firma visual del cambio de escena.
-        login_fade.start()
-
-        fade_out = QPropertyAnimation(
+        # Primero desaparece COMPLETAMENTE el splash.
+        splash_fade = QPropertyAnimation(
             self,
             b"opacity",
             self,
         )
-        fade_out.setDuration(560)
-        fade_out.setStartValue(self._opacity)
-        fade_out.setEndValue(0.0)
-        fade_out.setEasingCurve(
+        splash_fade.setDuration(720)
+        splash_fade.setStartValue(self._opacity)
+        splash_fade.setEndValue(0.0)
+        splash_fade.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
-        self._transition_logo = fade_out
-        fade_out.start()
+
+        def show_login_after_splash():
+            self._timer.stop()
+
+            login_dialog.center_for_logo_transition()
+            login_dialog.show()
+
+            if app is not None:
+                app.processEvents()
+
+            login_dialog.center_for_logo_transition()
+            login_dialog.finish_logo_transition()
+            login_dialog.setWindowOpacity(0.0)
+
+            overlay = PlatinumRevealOverlay(login_dialog)
+            overlay._sync_geometry()
+            overlay.set_progress(0.0)
+            overlay.show()
+            overlay.raise_()
+
+            if app is not None:
+                app.processEvents()
+
+            login_fade = QPropertyAnimation(
+                login_dialog,
+                b"windowOpacity",
+                login_dialog,
+            )
+            login_fade.setDuration(720)
+            login_fade.setStartValue(0.0)
+            login_fade.setEndValue(1.0)
+            login_fade.setEasingCurve(
+                QEasingCurve.Type.OutCubic
+            )
+
+            platinum = QPropertyAnimation(
+                overlay,
+                b"progress",
+                overlay,
+            )
+            platinum.setDuration(480)
+            platinum.setStartValue(0.0)
+            platinum.setEndValue(1.0)
+            platinum.setEasingCurve(
+                QEasingCurve.Type.InOutCubic
+            )
+
+            def start_platinum():
+                overlay.raise_()
+                platinum.start()
+
+            def finish_transition():
+                overlay.close()
+                overlay.deleteLater()
+                login_dialog.setWindowOpacity(1.0)
+                self._transition_animation = None
+                self._transition_opacity = None
+                self.close()
+
+            login_fade.finished.connect(start_platinum)
+            platinum.finished.connect(finish_transition)
+
+            self._transition_animation = login_fade
+            self._transition_opacity = platinum
+
+            login_fade.start()
+
+        splash_fade.finished.connect(show_login_after_splash)
+
+        self._transition_animation = splash_fade
+        self._transition_opacity = None
+
+        splash_fade.start()
 
     # ---------------------------------------------------------
     # Fireflies
