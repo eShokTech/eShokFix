@@ -57,6 +57,8 @@ def connection(monkeypatch):
                  "010_create_service_order_warranties.sql",
                  "011_financial_core.sql",
                  "015_warranty_rules.sql",
+                 "021_repair_catalog.sql",
+                 "022_service_order_repair_type.sql",
                  "023_final_evidence_warning.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
@@ -68,7 +70,8 @@ def connection(monkeypatch):
                    technician, status, price, advance, balance, currency_code,
                    payment_method, received_at, estimated_delivery_at, warranty_days,
                    completed_at, delivered_at, notes, created_at, updated_at,
-                   customer_name, customer_phone, public_token, include_qr
+                   customer_name, customer_phone, public_token, include_qr,
+                   repair_type_id, repair_variant_id
             FROM service_orders WHERE id = ?
         """, (order_id,)).fetchone()
         if row is None:
@@ -187,7 +190,7 @@ def test_finalize_with_existing_evidence_does_not_mark_warning(connection, order
 def test_finalize_multiple_payments_and_change(connection, order):
     result = repair_finalization_service.finalize_repair(
         order,
-        [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 700)],
+        [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 700, reference="REF-TARJETA")],
         changed_by=1, print_ticket=False, connection=connection
     )
     assert result.final_payment == pytest.approx(1500)
@@ -227,7 +230,7 @@ def test_no_warranty_rule_creates_no_official_warranty(connection, order):
     )
     connection.commit()
     repair_finalization_service.finalize_repair(
-        order, [RepairPaymentLine("TRANSFERENCIA", 500)], changed_by=1, connection=connection
+        order, [RepairPaymentLine("TRANSFERENCIA", 500, reference="REF-TRANSFERENCIA")], changed_by=1, connection=connection
     )
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
