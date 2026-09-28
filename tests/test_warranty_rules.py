@@ -7,6 +7,7 @@ from app.services.repair_type_service import get_repair_types
 
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "015_warranty_rules.sql"
+REPAIR_CATALOG_MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "021_repair_catalog.sql"
 
 
 def connection():
@@ -52,7 +53,6 @@ def test_explicit_repair_type_wins_over_failure_text():
     conn = connection()
 
     try:
-        conn.executescript(SERVICE_ORDER_REPAIR_MIGRATION.read_text(encoding="utf-8"))
         screen = next(
             repair
             for repair in get_repair_types(connection=conn)
@@ -80,7 +80,7 @@ def test_explicit_repair_variant_overrides_parent_warranty():
         conn.executescript(SERVICE_ORDER_REPAIR_MIGRATION.read_text(encoding="utf-8"))
         center = next(
             repair
-            for repair in warranty_rule_service.get_repair_types_for_test(connection=conn)
+            for repair in get_repair_types(connection=conn)
             if repair.code == "CENTRO_CARGA"
         )
         variant = next(v for v in center.variants if v.code == "TIPO_C")
