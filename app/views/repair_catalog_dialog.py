@@ -216,34 +216,34 @@ class RepairCatalogView(QWidget):
         section.setStyleSheet("color:#5f5869; font-size:12px; font-weight:700; letter-spacing:1px; background:transparent;")
         card_layout.addWidget(section)
 
-        self.table = QTableWidget(0, 5)
-        self.table.setHorizontalHeaderLabels(
-            ["Reparación", "Garantía", "Días", "Variantes", "Estado"]
-        )
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setAlternatingRowColors(False)
-        self.table.setStyleSheet(
-            """
-            QTableWidget {
-                background: rgba(255,255,255,92);
-                border: 1px solid rgba(255,255,255,150);
-                border-radius: 16px;
-                color: #403849;
-                gridline-color: rgba(170,150,190,45);
-                selection-background-color: rgba(147,103,207,55);
-                selection-color: #3d2c4c;
-                padding: 6px;
-            }
-            QHeaderView::section {
-                background: rgba(247,243,251,175);
-                color: #6d6477;
-                border: none;
-                padding: 9px 7px;
-                font-weight: 700;
-            }
-            """
-        )
+        # Catálogo visual GlassUI. No usamos QTableWidget aquí:
+        # cada reparación es una fila visual compuesta por tarjetas y
+        # etiquetas, evitando el viewport/clipping propio de QTableView.
+        self.catalog_list = QVBoxLayout()
+        self.catalog_list.setSpacing(8)
+
+        self.catalog_header = QHBoxLayout()
+        self.catalog_header.setContentsMargins(14, 0, 14, 0)
+        self.catalog_header.setSpacing(12)
+        for text, stretch in (
+            ("REPARACIÓN", 4),
+            ("GARANTÍA", 1),
+            ("DÍAS", 1),
+            ("VARIANTES", 1),
+            ("ESTADO", 1),
+        ):
+            label = QLabel(text)
+            label.setStyleSheet(
+                "color:#7b7287; font-size:10px; font-weight:700; "
+                "letter-spacing:1px; background:transparent;"
+            )
+            self.catalog_header.addWidget(label, stretch)
+        card_layout.addLayout(self.catalog_header)
+        card_layout.addLayout(self.catalog_list, 1)
+
+        self._catalog_rows = []
+
+        buttons = QHBoxLayout()
         card_layout.addWidget(self.table, 1)
 
         buttons = QHBoxLayout()
@@ -264,34 +264,90 @@ class RepairCatalogView(QWidget):
 
     def load(self):
         self.items = get_repair_types()
-        self.table.setRowCount(0)
+
+        while self.catalog_list.count():
+            item = self.catalog_list.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        self._catalog_rows = []
 
         for repair in self.items:
-            row = self.table.rowCount()
-            self.table.insertRow(row)
+            row = GlassCard(radius=16, shadow=False, tint="clear")
+            row.setObjectName("repairCatalogRow")
+            row.setCursor(Qt.CursorShape.PointingHandCursor)
 
-            values = [
-                repair.name,
-                "Sí" if repair.applies_warranty else "No",
-                str(repair.warranty_days),
-                "Sí" if repair.has_variants else "No",
-                "Activa" if repair.active else "Inactiva",
-            ]
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(14, 10, 14, 10)
+            row_layout.setSpacing(12)
 
-            for col, value in enumerate(values):
-                self.table.setItem(row, col, QTableWidgetItem(value))
+            name = QLabel(repair.name)
+            name.setStyleSheet(
+                "color:#403849; font-size:12px; font-weight:650; "
+                "background:transparent;"
+            )
+            name.setWordWrap(True)
 
-            self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, repair.id)
+            warranty = QLabel("Sí" if repair.applies_warranty else "No")
+            warranty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            warranty.setStyleSheet(
+                "color:#6e5a82; font-size:11px; font-weight:600; "
+                "background:rgba(147,103,207,28); border-radius:10px; "
+                "padding:5px 10px;"
+            )
 
-        self.table.resizeColumnsToContents()
-        self.table.horizontalHeader().setStretchLastSection(True)
+            days = QLabel(str(repair.warranty_days))
+            days.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            days.setStyleSheet(
+                "color:#625a69; font-size:11px; background:transparent;"
+            )
 
-    def selected(self):
-        row = self.table.currentRow()
-        if row < 0:
+            variants = QLabel("Sí" if repair.has_variants else "No")
+            variants.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            variants.setStyleSheet(
+                "color:#625a69; font-size:11px; background:transparent;"
+            )
+
+            status = QLabel("Activa" if repair.active else "Inactiva")
+            status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            status.setStyleSheet(
+                "color:#665b70; font-size:10px; font-weight:700; "
+                "background:rgba(120,190,150,42) if "
+                "False else rgba(147,103,207,24); border-radius:10px; "
+                "padding:5px 9px;"
+            )
+
+            row_layout.addWidget(name, 4)
+            row_layout.addWidget(warranty, 1)
+            row_layout.addWidget(days, 1)
+            row_layout.addWidget(variants, 1)
+            row_layout.addWidget(status, 1)
+
+            row.mousePressEvent = lambda event, r=repair: self._select_visual_row(r)
+            self.catalog_list.addWidget(row)
+            self._catalog_rows.append((row, repair))
+
+        self.catalog_list.addStretch(1)
+        self._selected_repair_id = None
+        self._refresh_visual_selection()
+
+    def _select_visual_row(self, repair):
+        self._selected_repair_id = repair.id
+        self._refresh_visual_selection()
+
+    def _refresh_visual_selection(self):
+        selected_id = getattr(self, "_selected_repair_id", None)
+        for row, repair in getattr(self, "_catalog_rows", []):
+            if repair.id == selected_id:
+                row.set_tint("purple")
+            else:
+                row.set_tint("clear")
+
+        def selected(self):
+        repair_id = getattr(self, "_selected_repair_id", None)
+        if repair_id is None:
             return None
-
-        repair_id = self.table.item(row, 0).data(Qt.ItemDataRole.UserRole)
         return get_repair_type(repair_id)
 
     def add_repair(self):
