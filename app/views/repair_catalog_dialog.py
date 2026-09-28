@@ -1,4 +1,4 @@
-from PySide6.QtCore import QTimer, Qt, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
+    QSizePolicy,
     QWidget,
 )
 
@@ -174,7 +175,7 @@ class RepairCatalogView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setObjectName("repairCatalogView")
-        self.setMinimumHeight(420)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._build_ui()
         self.load()
 
@@ -294,7 +295,7 @@ class RepairCatalogView(QWidget):
         return get_repair_type(repair_id)
 
     def add_repair(self):
-        dialog = RepairTypeDialog(parent=self)
+        dialog = RepairTypeDialog(parent=self.window())
         if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
             return
 
@@ -309,7 +310,7 @@ class RepairCatalogView(QWidget):
         if not repair:
             return
 
-        dialog = RepairTypeDialog(repair, self)
+        dialog = RepairTypeDialog(repair, self.window())
         if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
             return
 
@@ -354,7 +355,7 @@ class RepairCatalogView(QWidget):
             )
             return
 
-        dialog = VariantManagerDialog(repair, self)
+        dialog = VariantManagerDialog(repair, self.window())
 
         # No usamos exec() aquí. El event loop anidado de QDialog puede
         # dejar la página Glass con una geometría de viewport stale al
@@ -365,43 +366,20 @@ class RepairCatalogView(QWidget):
         dialog.open()
 
     def _on_variant_dialog_finished(self, _result):
-        dialog = self.sender()
-        if dialog is not None:
-            dialog.deleteLater()
-
         self._variant_dialog = None
-        QTimer.singleShot(0, self._restore_after_variant_dialog)
-        QTimer.singleShot(60, self._restore_after_variant_dialog)
-
-    def _restore_after_variant_dialog(self):
         self.load()
 
-        # La página vive directamente dentro de QStackedWidget. Reaplicamos
-        # su geometría actual para que el cierre del GlassDialog no deje el
-        # viewport con la altura anterior.
         stack = self.parentWidget()
         if stack is not None:
             stack_layout = stack.layout()
             if stack_layout is not None:
                 stack_layout.activate()
+            stack.update()
 
-            self.setGeometry(stack.rect())
-            self.updateGeometry()
-
-        layout = self.layout()
-        if layout is not None:
-            layout.activate()
-
-        self.table.updateGeometry()
-        self.table.viewport().update()
-        self.table.update()
         self.updateGeometry()
         self.update()
-
-        window = self.window()
-        if window is not None:
-            window.update()
-            window.repaint()
+        self.table.update()
+        self.table.viewport().update()
 
 
 class VariantManagerDialog(GlassDialog):
