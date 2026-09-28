@@ -344,7 +344,7 @@ class RepairCatalogView(QWidget):
             else:
                 row.set_tint("clear")
 
-        def selected(self):
+    def selected(self):
         repair_id = getattr(self, "_selected_repair_id", None)
         if repair_id is None:
             return None
