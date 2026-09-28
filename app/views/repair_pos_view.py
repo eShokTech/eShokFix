@@ -1344,7 +1344,7 @@ class RepairPOSDialog(GlassDialog):
                 # El importe capturado está expresado en la moneda elegida.
                 # Para el cálculo interno del taller debemos convertirlo a MXN:
                 # 60 USD × 18.50 = 1,110.00 MXN.
-                received = amount.value() * rate if selected_currency == "USD" else amount.value()
+                received = amount.value()
                 lines.append(
                     RepairPaymentLine(
                         payment_method=method.currentText(),
