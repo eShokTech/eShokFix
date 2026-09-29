@@ -266,6 +266,12 @@ class NotificationDock(GlassCard):
     def set_anchor_rect(self, rect):
         self._anchor_rect = QRect(rect)
 
+    def set_pointer_x(self, x):
+        # Compatibilidad con main.py: el dock actual centra su despliegue
+        # respecto a la campana, por lo que solo conservamos la referencia.
+        self._pointer_x = int(x)
+        self.update()
+
     def open_animated(self, target_rect, anchor_rect):
         self.set_anchor_rect(anchor_rect)
         self.raise_()
