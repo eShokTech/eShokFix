@@ -234,12 +234,10 @@ class MainWindow(QMainWindow):
             button.size(),
         )
 
-        margin = 18
-        x = central.width() - self.notification_dock.width() - margin
-        x = max(margin, x)
-
-        # El dock nace justo debajo del boton de campana. El pequeno
-        # pico superior hace que la superficie se sienta conectada.
+        # El borde derecho queda anclado a la campana. La superficie
+        # se despliega hacia abajo y hacia la izquierda desde ese punto.
+        x = anchor_rect.right() - self.notification_dock.width() + 8
+        x = max(12, x)
         y = anchor_rect.bottom() + 2
 
         target_rect = QRect(
