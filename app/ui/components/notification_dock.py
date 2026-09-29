@@ -49,6 +49,8 @@ class SwipeNotificationRow(QWidget):
 
         self.content = QWidget(self)
         self.content.setGeometry(0, 0, self.width(), self.height())
+        # El contenido es visual. Los gestos de arrastre los recibe la fila.
+        self.content.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.content.setStyleSheet(
             "background: rgba(255,255,255,235); border-radius: 13px;"
         )
