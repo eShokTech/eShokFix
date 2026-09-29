@@ -178,6 +178,9 @@ class MainWindow(QMainWindow):
             notification = pending[0]
             popup = NotificationPopup(notification, self)
             popup.finished.connect(self._notification_popup_closed)
+            popup.notification_open_requested.connect(
+                self._open_notification_destination
+            )
             self._notification_popups.append(popup)
             popup.show()
         except Exception:

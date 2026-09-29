@@ -2,6 +2,7 @@ from datetime import date, datetime
 
 from app.database.database import get_connection
 from app.models.notification import Notification
+from app.services.service_order_service import get_service_order
 
 TYPE_WARRANTY_EXPIRING = "WARRANTY_EXPIRING"
 TYPE_WARRANTY_EXPIRED = "WARRANTY_EXPIRED"
@@ -175,13 +176,15 @@ def sync_warranty_notifications(today=None):
         if expiration is None:
             continue
         days_remaining = (expiration - today).days
+        order = get_service_order(order_id)
+        folio = order.folio if order else str(order_id)
 
         if days_remaining <= 0:
             notification, was_created = create_notification(
                 TYPE_WARRANTY_EXPIRED, "HIGH",
                 f"warranty:{warranty_id}:expired",
                 "Garantía vencida",
-                f"La garantía del expediente {order_id} ha llegado a su final.",
+                f"La garantía del expediente {folio} ha llegado a su final.",
                 DEST_WARRANTY, warranty_id, ACTION_OPEN_WARRANTY,
             )
         elif days_remaining <= 5:
@@ -189,7 +192,7 @@ def sync_warranty_notifications(today=None):
                 TYPE_WARRANTY_EXPIRING, "NORMAL",
                 f"warranty:{warranty_id}:expiring:{expiration.isoformat()}",
                 "Garantía a punto de terminar",
-                f"Tienes 1 garantía a punto de terminar. El expediente {order_id} vence en "
+                f"Tienes 1 garantía a punto de terminar. El expediente {folio} vence en "
                 f"{days_remaining} día{'' if days_remaining == 1 else 's'}.",
                 DEST_WARRANTY, warranty_id, ACTION_OPEN_WARRANTY,
             )

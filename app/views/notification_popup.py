@@ -1,3 +1,4 @@
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from app.models.notification import Notification
@@ -7,6 +8,8 @@ from app.ui.components.glass_dialog import GlassDialog
 
 
 class NotificationPopup(GlassDialog):
+    notification_open_requested = Signal(str, object)
+
     def __init__(self, notification: Notification, parent=None):
         super().__init__(parent, title="Notificación", window_controls=False)
         self.notification = notification
@@ -34,7 +37,7 @@ class NotificationPopup(GlassDialog):
         root.addStretch()
 
         open_button = GlassButton("Abrir", variant=GlassButton.PRIMARY)
-        open_button.clicked.connect(self.accept)
+        open_button.clicked.connect(self._open_destination)
         root.addWidget(open_button)
 
         self.setStyleSheet("""
@@ -50,3 +53,15 @@ class NotificationPopup(GlassDialog):
     def showEvent(self, event):
         mark_popup_shown(self.notification.id)
         super().showEvent(event)
+
+
+    def _open_destination(self):
+        mark_popup_shown(self.notification.id)
+        self.notification_open_requested.emit(
+            self.notification.destination,
+            {
+                "destination_id": self.notification.destination_id,
+                "action": self.notification.action,
+            },
+        )
+        self.accept()
