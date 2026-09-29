@@ -1,6 +1,6 @@
 ﻿import sys
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QTimer, QPoint, QRect, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
@@ -208,21 +208,59 @@ class MainWindow(QMainWindow):
         if self.notification_dock.isVisible():
             self.notification_dock.close_dock()
             return
+
         self.notification_dock.refresh()
-        self._position_notification_dock()
-        self.notification_dock.show()
-        self.notification_dock.raise_()
+
+        target_rect, anchor_rect = self._notification_dock_geometry()
+        self.notification_dock.set_pointer_x(
+            anchor_rect.center().x() - target_rect.x()
+        )
+        self.notification_dock.open_animated(
+            target_rect,
+            anchor_rect,
+        )
+
         self.glass_header.notification_button.set_unread_count(
             get_unread_count()
         )
 
+    def _notification_dock_geometry(self):
+        central = self.centralWidget()
+        button = self.glass_header.notification_button
+
+        button_top_left = button.mapTo(central, QPoint(0, 0))
+        anchor_rect = QRect(
+            button_top_left,
+            button.size(),
+        )
+
+        margin = 18
+        x = central.width() - self.notification_dock.width() - margin
+        x = max(margin, x)
+
+        # El dock nace justo debajo del boton de campana. El pequeno
+        # pico superior hace que la superficie se sienta conectada.
+        y = anchor_rect.bottom() + 2
+
+        target_rect = QRect(
+            x,
+            y,
+            self.notification_dock.width(),
+            self.notification_dock.height(),
+        )
+        return target_rect, anchor_rect
+
     def _position_notification_dock(self):
         if self.notification_dock is None:
             return
-        margin = 18
-        x = self.centralWidget().width() - self.notification_dock.width() - margin
-        y = self.glass_header.height() + margin
-        self.notification_dock.move(max(margin, x), y)
+
+        target_rect, anchor_rect = self._notification_dock_geometry()
+        self.notification_dock.set_pointer_x(
+            anchor_rect.center().x() - target_rect.x()
+        )
+
+        if not self.notification_dock.isVisible():
+            self.notification_dock.setGeometry(target_rect)
 
 
     def _open_notification_destination(self, destination, payload):
