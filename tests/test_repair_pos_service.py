@@ -41,6 +41,19 @@ def test_multiple_payment_methods_and_change(order, monkeypatch):
     assert draft.payments[1].change_amount == pytest.approx(200)
 
 
+def test_cash_change_rounds_to_half_or_whole_peso(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+
+    # Saldo 1500.00. Los 6.40, 6.54, 6.55 y 6.70 son
+    # ejemplos del redondeo que verá el cajero en cambio.
+    assert repair_pos_service._cash_change(6.40) == 6.50
+    assert repair_pos_service._cash_change(6.54) == 6.50
+    assert repair_pos_service._cash_change(6.55) == 7.00
+    assert repair_pos_service._cash_change(6.70) == 7.00
+    assert repair_pos_service._cash_change(7.00) == 7.00
+    assert repair_pos_service._cash_change(0.00) == 0.00
+
+
 def test_underpayment_is_rejected(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
     with pytest.raises(ValueError, match="insuficiente"):
