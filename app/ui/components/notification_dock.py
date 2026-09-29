@@ -1,5 +1,5 @@
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -267,20 +267,32 @@ class NotificationDock(GlassCard):
         del event
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
         body = QRect(3, 10, self.width() - 6, self.height() - 14)
         anchor = int(getattr(self, "_pointer_x", self.x() + self.width() / 2) - self.x())
-        anchor = max(28, min(self.width() - 28, anchor))
-        path = QPainterPath()
-        path.addRoundedRect(body, 24, 24)
+        anchor = max(30, min(self.width() - 30, anchor))
+
+        shape = QPainterPath()
+        shape.addRoundedRect(body, 24, 24)
         tip = QPainterPath()
-        tip.moveTo(anchor - 14, 12)
+        tip.moveTo(anchor - 15, 12)
         tip.lineTo(anchor, 0)
-        tip.lineTo(anchor + 14, 12)
+        tip.lineTo(anchor + 15, 12)
         tip.closeSubpath()
-        path = path.united(tip)
-        painter.fillPath(path, QColor(255, 255, 255, 224))
+        shape = shape.united(tip)
+
+        if self._shadow:
+            painter.fillPath(shape.translated(0, 5), QColor(69, 47, 92, 13))
+            painter.fillPath(shape.translated(0, 2), QColor(69, 47, 92, 10))
+
+        gradient = QLinearGradient(0, body.top(), 0, body.bottom())
+        gradient.setColorAt(0.0, QColor(255, 255, 255, 224))
+        gradient.setColorAt(0.5, QColor(252, 250, 254, 215))
+        gradient.setColorAt(1.0, QColor(246, 242, 250, 202))
+        painter.fillPath(shape, gradient)
+
         painter.setPen(QColor(178, 145, 213, 105))
-        painter.drawPath(path)
+        painter.drawPath(shape)
         painter.end()
 
     def set_anchor_rect(self, rect):
