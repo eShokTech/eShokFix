@@ -141,26 +141,39 @@ class NotificationDock(GlassCard):
         self.raise_()
         self._opacity_effect.setOpacity(0.0)
 
-        start_width = 18
-        start_height = 12
-        anchor_center_x = anchor_rect.center().x()
+        # El panel NO viaja horizontalmente. Nace justo debajo de la
+        # campana con todo su ancho y se despliega verticalmente hacia abajo.
+        anchor_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
-        start_x = anchor_center_x - (start_width // 2)
-        start_y = max(0, anchor_bottom - 2)
+        start_width = target_rect.width()
+        start_height = 4
+        start_x = target_rect.x()
+        start_y = anchor_bottom - 1
         start_rect = QRect(start_x, start_y, start_width, start_height)
 
-        self.setGeometry(start_rect)
+        self.set_geometry_from_reveal(0.0, target_rect, anchor_x, anchor_bottom)
         self.show()
         self.raise_()
 
-        animation = QPropertyAnimation(self, b"geometry", self)
-        animation.setDuration(330)
-        animation.setStartValue(start_rect)
-        animation.setEndValue(target_rect)
-        animation.setEasingCurve(QEasingCurve.Type.OutBack)
+        animation = QVariantAnimation(self)
+        animation.setDuration(300)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+
+        def update_geometry(value):
+            progress = float(value)
+            self.set_geometry_from_reveal(
+                progress,
+                target_rect,
+                anchor_x,
+                anchor_bottom,
+            )
+
+        animation.valueChanged.connect(update_geometry)
 
         opacity = QPropertyAnimation(self._opacity_effect, b"opacity", self)
-        opacity.setDuration(210)
+        opacity.setDuration(180)
         opacity.setStartValue(0.0)
         opacity.setEndValue(1.0)
         opacity.setEasingCurve(QEasingCurve.Type.OutCubic)
@@ -168,6 +181,15 @@ class NotificationDock(GlassCard):
         animation.start()
         opacity.start()
         self._animation = (animation, opacity)
+
+    def set_geometry_from_reveal(self, progress, target_rect, anchor_x, anchor_bottom):
+        width = target_rect.width()
+        height = max(4, round(4 + (target_rect.height() - 4) * progress))
+        x = target_rect.x()
+        y = round(anchor_bottom - 1)
+        self.setGeometry(QRect(x, y, width, height))
+        self._pointer_x = max(24, min(width - 24, anchor_x - x))
+        self.update()
 
     def close_dock(self):
         if self._animation:
@@ -180,25 +202,35 @@ class NotificationDock(GlassCard):
             return
 
         current = self.geometry()
-        start_width = 150
-        start_height = 54
-        anchor_right = self._anchor_rect.right()
-        anchor_bottom = self._anchor_rect.bottom()
-        end_rect = QRect(
-            anchor_right - start_width + 8,
-            max(0, anchor_bottom - 8),
-            start_width,
-            start_height,
+        target_rect = QRect(
+            current.x(),
+            self._anchor_rect.bottom() - 1,
+            current.width(),
+            4,
         )
 
-        geometry_animation = QPropertyAnimation(self, b"geometry", self)
-        geometry_animation.setDuration(180)
-        geometry_animation.setStartValue(current)
-        geometry_animation.setEndValue(end_rect)
-        geometry_animation.setEasingCurve(QEasingCurve.Type.InCubic)
+        animation = QVariantAnimation(self)
+        animation.setDuration(190)
+        animation.setStartValue(1.0)
+        animation.setEndValue(0.0)
+        animation.setEasingCurve(QEasingCurve.Type.InCubic)
+
+        def update_close(value):
+            progress = float(value)
+            height = max(4, round(4 + (current.height() - 4) * progress))
+            self.setGeometry(
+                QRect(
+                    current.x(),
+                    current.y(),
+                    current.width(),
+                    height,
+                )
+            )
+
+        animation.valueChanged.connect(update_close)
 
         opacity = QPropertyAnimation(self._opacity_effect, b"opacity", self)
-        opacity.setDuration(150)
+        opacity.setDuration(130)
         opacity.setStartValue(self._opacity_effect.opacity())
         opacity.setEndValue(0.0)
         opacity.setEasingCurve(QEasingCurve.Type.InCubic)
@@ -209,10 +241,10 @@ class NotificationDock(GlassCard):
             self._animation = None
             self.closed.emit()
 
-        geometry_animation.finished.connect(finish)
-        geometry_animation.start()
+        animation.finished.connect(finish)
+        animation.start()
         opacity.start()
-        self._animation = (geometry_animation, opacity)
+        self._animation = (animation, opacity)
 
     def paintEvent(self, event):
         super().paintEvent(event)
