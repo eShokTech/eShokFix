@@ -24,6 +24,22 @@ def _money(value: float) -> float:
     return round(float(value or 0), 2)
 
 
+def _cash_change(value: float) -> float:
+    """Redondea el cambio a efectivo manejable por el cajero."""
+    amount = _money(value)
+    if amount <= 0:
+        return 0.0
+
+    whole = int(amount)
+    cents = int(round((amount - whole) * 100))
+
+    if cents == 0:
+        return float(whole)
+    if cents < 55:
+        return _money(whole + 0.50)
+    return _money(whole + 1.00)
+
+
 def get_enabled_payment_methods() -> list[str]:
     raw = get_setting(PAYMENT_METHODS_SETTING, None)
     if not raw:
@@ -109,13 +125,14 @@ def _allocate_payments(
         applied_base = _money(min(received_base, remaining))
         change_base = _money(received_base - applied_base)
         line.applied_amount = applied_base
-        line.change_amount = _money(change_base / line.exchange_rate)
+        line.change_amount = _cash_change(change_base / line.exchange_rate)
         remaining = _money(remaining - applied_base)
         total_received_base = _money(total_received_base + received_base)
         total_change_base = _money(total_change_base + change_base)
         allocated.append(line)
 
     total_applied = _money(balance_due - remaining)
+    total_change_base = _cash_change(total_change_base)
     return allocated, total_applied, total_received_base, total_change_base
 
 
