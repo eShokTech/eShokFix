@@ -1,10 +1,168 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal, QVariantAnimation
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath
-from PySide6.QtWidgets import QGraphicsOpacityEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout
+from PySide6.QtWidgets import (
+    QGraphicsOpacityEffect,
+    QHBoxLayout,
+    QLabel,
+    QListWidget,
+    QListWidgetItem,
+    QPushButton,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+from PySide6.QtWidgets import QMessageBox
 
 from app.models.notification import Notification
-from app.services.notification_service import get_notifications, mark_read
+from app.services.notification_service import delete_notification, get_notifications, mark_read
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_message_box import GlassMessageBox
+
+
+class SwipeNotificationRow(QWidget):
+    open_requested = Signal(object)
+    delete_requested = Signal(object)
+
+    def __init__(self, notification, parent=None):
+        super().__init__(parent)
+        self.notification = notification
+        self.setFixedHeight(74)
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setStyleSheet(
+            "background: rgba(255,255,255,115); border: 1px solid rgba(205,190,221,85);"
+            "border-radius: 14px;"
+        )
+
+        self._press_x = None
+        self._dragging = False
+        self._revealed = False
+        self._max_reveal = 86
+
+        self.delete_button = QPushButton("Borrar")
+        self.delete_button.setFixedWidth(self._max_reveal)
+        self.delete_button.setStyleSheet(
+            "QPushButton { background: rgba(198,75,112,225); color: white; border: none;"
+            "border-radius: 12px; font-weight: 700; }"
+            "QPushButton:hover { background: rgba(177,55,96,245); }"
+        )
+        self.delete_button.clicked.connect(self._confirm_delete)
+
+        self.content = QWidget(self)
+        self.content.setGeometry(0, 0, self.width(), self.height())
+        self.content.setStyleSheet(
+            "background: rgba(255,255,255,235); border-radius: 13px;"
+        )
+
+        layout = QVBoxLayout(self.content)
+        layout.setContentsMargins(13, 9, 13, 8)
+        layout.setSpacing(1)
+
+        title = QLabel(self._title_text())
+        title.setStyleSheet(
+            "color: #40384A; font-size: 12px; font-weight: 750; background: transparent; border: none;"
+        )
+        layout.addWidget(title)
+
+        message = QLabel(notification.message)
+        message.setWordWrap(True)
+        message.setStyleSheet(
+            "color: #6F6878; font-size: 10px; background: transparent; border: none;"
+        )
+        layout.addWidget(message)
+
+        created = QLabel(notification.created_at or "—")
+        created.setStyleSheet(
+            "color: #A198AA; font-size: 9px; background: transparent; border: none;"
+        )
+        layout.addWidget(created)
+
+        if not notification.read:
+            unread = QLabel("NUEVA")
+            unread.setStyleSheet(
+                "color: #7D4BB2; font-size: 8px; font-weight: 800; background: transparent; border: none;"
+            )
+            layout.addWidget(unread)
+
+    def _title_text(self):
+        return ("• " if not self.notification.read else "") + self.notification.title
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if not self._revealed:
+            self.content.setGeometry(0, 0, self.width(), self.height())
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._press_x = event.position().x()
+            self._dragging = False
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event):
+        if self._press_x is None:
+            return
+        dx = event.position().x() - self._press_x
+        if dx < -8:
+            self._dragging = True
+            offset = max(-self._max_reveal, min(0, dx))
+            self.content.move(int(offset), 0)
+            self.delete_button.setGeometry(
+                self.width() - self._max_reveal,
+                5,
+                self._max_reveal - 10,
+                self.height() - 10,
+            )
+            self.delete_button.show()
+            self.update()
+
+    def mouseReleaseEvent(self, event):
+        if self._press_x is None:
+            return
+        dx = event.position().x() - self._press_x
+        if self._dragging:
+            if dx <= -42:
+                self._reveal()
+            else:
+                self._hide_delete()
+            self._press_x = None
+            return
+        self._press_x = None
+        self.open_requested.emit(self.notification)
+
+    def _reveal(self):
+        self._revealed = True
+        self._animate_content(self.width() - self._max_reveal)
+
+    def _hide_delete(self):
+        self._revealed = False
+        self._animate_content(0)
+
+    def _animate_content(self, x):
+        animation = QPropertyAnimation(self.content, b"pos", self)
+        animation.setDuration(180)
+        animation.setStartValue(self.content.pos())
+        animation.setEndValue(self.content.pos().__class__(x, 0))
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.finished.connect(
+            lambda: self.delete_button.setGeometry(
+                self.width() - self._max_reveal,
+                5,
+                self._max_reveal - 10,
+                self.height() - 10,
+            )
+        )
+        animation.start()
+        self._animation = animation
+
+    def _confirm_delete(self):
+        result = GlassMessageBox.question(
+            self,
+            "Eliminar notificación",
+            "¿Estás seguro de que quieres eliminar esta notificación?",
+            QMessageBox.Yes | QMessageBox.No,
+            defaultButton=QMessageBox.No,
+        )
+        if result == QMessageBox.Yes:
+            self.delete_requested.emit(self.notification)
 
 
 class NotificationDock(GlassCard):
@@ -14,124 +172,94 @@ class NotificationDock(GlassCard):
     def __init__(self, parent=None):
         super().__init__(parent, radius=24, shadow=True, tint="soft")
         self.setObjectName("notificationDock")
-        self.setFixedSize(500, 400)
-        self._pointer_x = 438
+        self.setFixedSize(365, 520)
         self._anchor_rect = QRect()
         self._animation = None
         self._opacity_effect = QGraphicsOpacityEffect(self)
         self._opacity_effect.setOpacity(1.0)
         self.setGraphicsEffect(self._opacity_effect)
-        self.setStyleSheet("""
-            QLabel#dockTitle {
-                color: #292532;
-                font-size: 18px;
-                font-weight: 700;
-            }
-            QLabel#dockSubtitle {
-                color: #958E9F;
-                font-size: 11px;
-            }
-            QToolButton#dockClose {
-                background: transparent;
-                border: none;
-                color: #7B7185;
-                font-size: 18px;
-                border-radius: 14px;
-            }
-            QToolButton#dockClose:hover {
-                background: rgba(147,103,207,28);
-                color: #633FA0;
-            }
-            QListWidget#dockList {
-                background: rgba(249,247,251,185);
-                border: 1px solid rgba(205,190,221,100);
-                border-radius: 16px;
-                padding: 7px;
-                color: #4F4858;
-                font-size: 12px;
-            }
-            QListWidget#dockList::item {
-                padding: 12px 10px;
-                border-radius: 11px;
-                margin: 2px;
-            }
-            QListWidget#dockList::item:hover {
-                background: rgba(147,103,207,22);
-            }
-            QListWidget#dockList::item:selected {
-                background: rgba(147,103,207,40);
-                color: #4F3970;
-            }
-        """)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(18, 16, 18, 18)
+        root.setContentsMargins(16, 16, 16, 16)
         root.setSpacing(10)
 
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(1)
         title = QLabel("Notificaciones")
-        title.setObjectName("dockTitle")
-        subtitle = QLabel("Avisos recientes del taller")
-        subtitle.setObjectName("dockSubtitle")
+        title.setStyleSheet("color:#292532; font-size:18px; font-weight:700;")
+        subtitle = QLabel("Tus últimos avisos del taller")
+        subtitle.setStyleSheet("color:#958E9F; font-size:10px;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box)
         header.addStretch()
 
         close = QToolButton()
-        close.setObjectName("dockClose")
         close.setText("×")
         close.setFixedSize(32, 32)
+        close.setStyleSheet(
+            "QToolButton { background: transparent; border:none; color:#7B7185;"
+            "font-size:18px; border-radius:14px; }"
+            "QToolButton:hover { background:rgba(147,103,207,28); color:#633FA0; }"
+        )
         close.clicked.connect(self.close_dock)
         header.addWidget(close)
         root.addLayout(header)
 
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("dockList")
-        self.list_widget.itemDoubleClicked.connect(self._open_item)
+        self.list_widget.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
+        self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list_widget.setStyleSheet(
+            "QListWidget#dockList { background:transparent; border:none; padding:2px; }"
+            "QListWidget#dockList::item { background:transparent; border:none; padding:3px; }"
+            "QScrollBar:vertical { background:transparent; width:7px; margin:4px 0; }"
+            "QScrollBar::handle:vertical { background:rgba(143,105,184,105); border-radius:3px; min-height:35px; }"
+            "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0px; }"
+            "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"
+        )
         root.addWidget(self.list_widget, 1)
 
-        hint = QLabel("Doble clic para abrir el destino")
-        hint.setObjectName("dockSubtitle")
+        hint = QLabel("Desliza una notificación a la izquierda para eliminarla")
+        hint.setStyleSheet("color:#9A92A2; font-size:9px;")
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         root.addWidget(hint)
 
     def refresh(self):
         self.list_widget.clear()
-        notifications = get_notifications(include_closed=True)
+        notifications = get_notifications(include_closed=False)
+
         if not notifications:
-            self.list_widget.addItem("No tienes notificaciones.")
+            item = QListWidgetItem("No tienes notificaciones.")
+            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            self.list_widget.addItem(item)
             return
 
         for notification in notifications:
-            item = QListWidgetItem(self._format_item(notification))
-            item.setData(Qt.ItemDataRole.UserRole, notification.id)
-            item.setData(Qt.ItemDataRole.UserRole + 1, notification.destination)
-            item.setData(Qt.ItemDataRole.UserRole + 2, notification.destination_id)
-            item.setData(Qt.ItemDataRole.UserRole + 3, notification.action)
-            if not notification.read:
-                font = item.font()
-                font.setBold(True)
-                item.setFont(font)
+            item = QListWidgetItem()
+            item.setSizeHint(self.list_widget.sizeHint())
+            row = SwipeNotificationRow(notification)
+            item.setSizeHint(row.sizeHint())
             self.list_widget.addItem(item)
+            self.list_widget.setItemWidget(item, row)
+            row.open_requested.connect(self._open_row)
+            row.delete_requested.connect(self._delete_row)
 
-    def _open_item(self, item):
-        notification_id = item.data(Qt.ItemDataRole.UserRole)
-        if notification_id:
-            mark_read(notification_id)
+    def _open_row(self, notification):
+        mark_read(notification.id)
         self.notification_open_requested.emit(
-            str(item.data(Qt.ItemDataRole.UserRole + 1) or ""),
+            str(notification.destination or ""),
             {
-                "destination_id": item.data(Qt.ItemDataRole.UserRole + 2),
-                "action": item.data(Qt.ItemDataRole.UserRole + 3),
+                "destination_id": notification.destination_id,
+                "action": notification.action,
             },
         )
         self.refresh()
 
-    def set_pointer_x(self, x):
-        self._pointer_x = max(24, min(self.width() - 24, int(x)))
-        self.update()
+    def _delete_row(self, notification):
+        delete_notification(notification.id)
+        self.refresh()
 
     def set_anchor_rect(self, rect):
         self._anchor_rect = QRect(rect)
@@ -139,56 +267,43 @@ class NotificationDock(GlassCard):
     def open_animated(self, target_rect, anchor_rect):
         self.set_anchor_rect(anchor_rect)
         self.raise_()
-        self._opacity_effect.setOpacity(0.0)
+        self._opacity_effect.setOpacity(1.0)
 
-        # El panel NO viaja horizontalmente. Nace justo debajo de la
-        # campana con todo su ancho y se despliega verticalmente hacia abajo.
         anchor_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
-        self.set_geometry_from_reveal(0.0, target_rect, anchor_x, anchor_bottom)
+        target_x = anchor_x - target_rect.width() // 2
+
+        # La superficie nace literalmente debajo de la campana:
+        # misma X final, ancho fijo, altura cero y despliegue hacia abajo.
+        start_rect = QRect(
+            target_x,
+            anchor_bottom - 2,
+            target_rect.width(),
+            4,
+        )
+        end_rect = QRect(
+            target_x,
+            anchor_bottom + 2,
+            target_rect.width(),
+            target_rect.height(),
+        )
+
+        self.setGeometry(start_rect)
         self.show()
         self.raise_()
 
-        animation = QVariantAnimation(self)
-        animation.setDuration(300)
-        animation.setStartValue(0.0)
-        animation.setEndValue(1.0)
+        animation = QPropertyAnimation(self, b"geometry", self)
+        animation.setDuration(360)
+        animation.setStartValue(start_rect)
+        animation.setEndValue(end_rect)
         animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-
-        def update_geometry(value):
-            progress = float(value)
-            self.set_geometry_from_reveal(
-                progress,
-                target_rect,
-                anchor_x,
-                anchor_bottom,
-            )
-
-        animation.valueChanged.connect(update_geometry)
-
-        opacity = QPropertyAnimation(self._opacity_effect, b"opacity", self)
-        opacity.setDuration(180)
-        opacity.setStartValue(0.0)
-        opacity.setEndValue(1.0)
-        opacity.setEasingCurve(QEasingCurve.Type.OutCubic)
-
+        animation.finished.connect(lambda: self.setGeometry(end_rect))
         animation.start()
-        opacity.start()
-        self._animation = (animation, opacity)
-
-    def set_geometry_from_reveal(self, progress, target_rect, anchor_x, anchor_bottom):
-        width = target_rect.width()
-        height = max(4, round(4 + (target_rect.height() - 4) * progress))
-        x = target_rect.x()
-        y = round(anchor_bottom - 1)
-        self.setGeometry(QRect(x, y, width, height))
-        self._pointer_x = max(24, min(width - 24, anchor_x - x))
-        self.update()
+        self._animation = animation
 
     def close_dock(self):
         if self._animation:
-            for animation in self._animation:
-                animation.stop()
+            self._animation.stop()
 
         if self._anchor_rect.isNull():
             self.hide()
@@ -196,70 +311,23 @@ class NotificationDock(GlassCard):
             return
 
         current = self.geometry()
-        target_rect = QRect(
+        end_rect = QRect(
             current.x(),
-            self._anchor_rect.bottom() - 1,
+            self._anchor_rect.bottom() - 2,
             current.width(),
             4,
         )
-
-        animation = QVariantAnimation(self)
-        animation.setDuration(190)
-        animation.setStartValue(1.0)
-        animation.setEndValue(0.0)
+        animation = QPropertyAnimation(self, b"geometry", self)
+        animation.setDuration(220)
+        animation.setStartValue(current)
+        animation.setEndValue(end_rect)
         animation.setEasingCurve(QEasingCurve.Type.InCubic)
-
-        def update_close(value):
-            progress = float(value)
-            height = max(4, round(4 + (current.height() - 4) * progress))
-            self.setGeometry(
-                QRect(
-                    current.x(),
-                    current.y(),
-                    current.width(),
-                    height,
-                )
-            )
-
-        animation.valueChanged.connect(update_close)
-
-        opacity = QPropertyAnimation(self._opacity_effect, b"opacity", self)
-        opacity.setDuration(130)
-        opacity.setStartValue(self._opacity_effect.opacity())
-        opacity.setEndValue(0.0)
-        opacity.setEasingCurve(QEasingCurve.Type.InCubic)
 
         def finish():
             self.hide()
-            self._opacity_effect.setOpacity(1.0)
             self._animation = None
             self.closed.emit()
 
         animation.finished.connect(finish)
         animation.start()
-        opacity.start()
-        self._animation = (animation, opacity)
-
-    def paintEvent(self, event):
-        super().paintEvent(event)
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-        x = float(self._pointer_x)
-        path = QPainterPath()
-        path.moveTo(x - 15, 6)
-        path.lineTo(x, -2)
-        path.lineTo(x + 15, 6)
-        path.closeSubpath()
-
-        painter.fillPath(path, QColor(255, 255, 255, 224))
-        painter.setPen(QColor(178, 145, 213, 105))
-        painter.drawPath(path)
-        painter.end()
-
-    @staticmethod
-    def _format_item(notification: Notification) -> str:
-        created = notification.created_at or "—"
-        state = "• NUEVA  " if not notification.read else ""
-        return f"{state}{notification.title}\n{notification.message}\n{created}"
+        self._animation = animation
