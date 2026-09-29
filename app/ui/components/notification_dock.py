@@ -1,4 +1,4 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal, QVariantAnimation
 from PySide6.QtGui import QColor, QPainter, QPainterPath
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout
 
@@ -145,12 +145,6 @@ class NotificationDock(GlassCard):
         # campana con todo su ancho y se despliega verticalmente hacia abajo.
         anchor_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
-        start_width = target_rect.width()
-        start_height = 4
-        start_x = target_rect.x()
-        start_y = anchor_bottom - 1
-        start_rect = QRect(start_x, start_y, start_width, start_height)
-
         self.set_geometry_from_reveal(0.0, target_rect, anchor_x, anchor_bottom)
         self.show()
         self.raise_()
