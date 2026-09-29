@@ -143,9 +143,9 @@ class NotificationDock(GlassCard):
 
         start_width = 150
         start_height = 54
-        anchor_center_x = anchor_rect.center().x()
+        anchor_right = anchor_rect.right()
         anchor_bottom = anchor_rect.bottom()
-        start_x = anchor_center_x - (start_width // 2)
+        start_x = anchor_right - start_width + 8
         start_y = max(0, anchor_bottom - 8)
         start_rect = QRect(start_x, start_y, start_width, start_height)
 
@@ -182,10 +182,10 @@ class NotificationDock(GlassCard):
         current = self.geometry()
         start_width = 150
         start_height = 54
-        anchor_center_x = self._anchor_rect.center().x()
+        anchor_right = self._anchor_rect.right()
         anchor_bottom = self._anchor_rect.bottom()
         end_rect = QRect(
-            anchor_center_x - (start_width // 2),
+            anchor_right - start_width + 8,
             max(0, anchor_bottom - 8),
             start_width,
             start_height,
