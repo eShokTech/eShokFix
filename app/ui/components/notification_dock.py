@@ -1,26 +1,22 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QToolButton, QVBoxLayout
 
 from app.models.notification import Notification
 from app.services.notification_service import get_notifications, mark_read
+from app.ui.components.glass_card import GlassCard
 
 
-class NotificationDock(QFrame):
+class NotificationDock(GlassCard):
     notification_open_requested = Signal(str, object)
     closed = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, radius=24, shadow=True, tint="soft")
         self.setObjectName("notificationDock")
         self.setFixedWidth(430)
         self.setMinimumHeight(420)
         self.setMaximumHeight(620)
         self.setStyleSheet("""
-            QFrame#notificationDock {
-                background: rgba(255,255,255,232);
-                border: 1px solid rgba(181,157,211,145);
-                border-radius: 24px;
-            }
             QLabel#dockTitle {
                 color: #292532;
                 font-size: 18px;
