@@ -437,3 +437,35 @@ Estas piezas consumirán la arquitectura nueva posteriormente.
 - Cancelar POS conserva el expediente en LISTO.
 - Cobrar finaliza de forma atómica y lleva el expediente a ENTREGADO, registra operación financiera, pagos, caja y garantía oficial.
 - El POS admite múltiples líneas de pago, métodos configurados, MXN/USD y tipo de cambio por línea.
+
+
+## Arquitectura transversal: Notificaciones GlassUI
+
+Las notificaciones no constituyen un apartado adicional del C4/D1. Son una capacidad transversal que consume eventos de los módulos existentes.
+
+### Comportamiento aprobado
+- El motor persiste cada evento con tipo, prioridad, fecha, mensaje, estado de lectura, cierre, destino, identificador de destino y acción.
+- Un popup GlassUI emergente puede cerrarse con su pequeño X sin eliminar el registro.
+- Toda notificación permanece disponible en el Centro de Notificaciones.
+- Doble clic sobre una notificación abre directamente su destino.
+- El contador Glass del encabezado representa las notificaciones pendientes.
+- Cada evento lógico utiliza una clave única para no duplicar avisos en cada arranque.
+
+### Disparadores registrados
+- **Garantías:** 5 días antes de vencer y al llegar a su fecha final.
+- **Expedientes:** equipo listo para entrega e información importante pendiente.
+- **Almacenaje/espera:** periodo configurado excedido y futuras alertas de disposición.
+- **Caja:** eventos financieros que requieran atención.
+- **Inventario:** existencias bajas o situaciones que requieran atención.
+- **Servicios:** cambios operativos relevantes.
+- **Clientes:** situaciones que requieran atención.
+- **Sistema/administración:** eventos administrativos relevantes.
+
+Los tipos y destinos de estos eventos quedan registrados desde el motor inicial aunque los generadores de cada módulo se incorporen progresivamente.
+
+### Garantías
+- El Centro de Garantías permite consultar el historial completo.
+- Doble clic abre el detalle histórico de la garantía.
+- La garantía activa se comunica con una pulsación lenta y continua.
+- La garantía vencida permanece estática.
+- La configuración posterior del catálogo no reescribe garantías históricas ya aplicadas.
