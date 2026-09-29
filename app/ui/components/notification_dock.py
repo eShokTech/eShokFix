@@ -182,7 +182,7 @@ class NotificationDock(GlassCard):
         self.setGraphicsEffect(self._opacity_effect)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(16, 16, 16, 16)
+        root.setContentsMargins(16, 24, 16, 16)
         root.setSpacing(10)
 
         header = QHBoxLayout()
