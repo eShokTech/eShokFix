@@ -171,33 +171,10 @@ class RepairPOSDialog(GlassDialog):
                 border: 1px solid #B99BDD;
             }
 
-            QComboBox#PaymentSelector {
-                background: rgba(255, 255, 255, 225);
+            QWidget#PaymentSelector {
+                background: transparent;
                 color: #342A3E;
-                border: 1px solid rgba(210, 194, 226, 230);
-                border-radius: 9px;
-                padding: 6px 9px;
-                min-height: 34px;
-                font-size: 12px;
-                font-weight: 700;
             }
-
-            QComboBox#PaymentSelector:hover {
-                border: 1px solid #B99BDD;
-                background: #FFFFFF;
-            }
-
-            QComboBox#PaymentSelector:focus {
-                border: 1px solid #9568C9;
-            }
-
-            QComboBox#PaymentSelector QAbstractItemView {
-                background: #FFFFFF;
-                color: #342A3E;
-                selection-background-color: #E7D8F6;
-                selection-color: #342A3E;
-            }
-
 
             QDoubleSpinBox,
             QLineEdit {
@@ -890,8 +867,8 @@ class RepairPOSDialog(GlassDialog):
         # Cualquier clic dentro de una fila selecciona esa fila. No
         # consumimos el evento, así que sus controles conservan su clic.
         if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
-            widget = obj
-            while widget is not None:
+            widget = obj if isinstance(obj, QWidget) else None
+            while isinstance(widget, QWidget):
                 if isinstance(widget, PaymentRowFrame):
                     for index, item in enumerate(self.payment_rows):
                         if item[0] is widget:
@@ -906,9 +883,9 @@ class RepairPOSDialog(GlassDialog):
         if event.type() != QEvent.Type.KeyPress:
             return super().eventFilter(obj, event)
 
-        widget = obj if hasattr(obj, "parentWidget") else None
+        widget = obj if isinstance(obj, QWidget) else None
         inside = False
-        while widget is not None:
+        while isinstance(widget, QWidget):
             if widget is self:
                 inside = True
                 break
@@ -1136,15 +1113,14 @@ class RepairPOSDialog(GlassDialog):
         layout.setContentsMargins(9, 6, 8, 6)
         layout.setSpacing(8)
 
-        method = QComboBox()
+        method = GlassComboBox()
         method.setObjectName("PaymentSelector")
-        method.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         enabled_methods = get_enabled_payment_methods()
         method.addItems(enabled_methods)
         if enabled_methods:
             method.setCurrentIndex(0)
 
-        currency = QComboBox()
+        currency = GlassComboBox()
         currency.setObjectName("PaymentSelector")
         currency.addItems(["MXN", "USD"])
         currency.setCurrentText("MXN")
