@@ -263,6 +263,26 @@ class NotificationDock(GlassCard):
         delete_notification(notification.id)
         self.refresh()
 
+    def paintEvent(self, event):
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        body = QRect(3, 10, self.width() - 6, self.height() - 14)
+        anchor = int(getattr(self, "_pointer_x", self.x() + self.width() / 2) - self.x())
+        anchor = max(28, min(self.width() - 28, anchor))
+        path = QPainterPath()
+        path.addRoundedRect(body, 24, 24)
+        tip = QPainterPath()
+        tip.moveTo(anchor - 14, 12)
+        tip.lineTo(anchor, 0)
+        tip.lineTo(anchor + 14, 12)
+        tip.closeSubpath()
+        path = path.united(tip)
+        painter.fillPath(path, QColor(255, 255, 255, 224))
+        painter.setPen(QColor(178, 145, 213, 105))
+        painter.drawPath(path)
+        painter.end()
+
     def set_anchor_rect(self, rect):
         self._anchor_rect = QRect(rect)
 
