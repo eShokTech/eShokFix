@@ -425,7 +425,6 @@ class RepairPOSDialog(GlassDialog):
             ("FORMA DE PAGO", 2),
             ("MONEDA", 1),
             ("REFERENCIA", 2),
-            ("RECIBIDO", 1),
             ("INFORMACIÓN", 2),
             ("", 0),
         ):
@@ -888,6 +887,19 @@ class RepairPOSDialog(GlassDialog):
         self.cobro_input.selectAll()
 
     def eventFilter(self, obj, event):
+        # Cualquier clic dentro de una fila selecciona esa fila. No
+        # consumimos el evento, así que sus controles conservan su clic.
+        if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+            widget = obj
+            while widget is not None:
+                if isinstance(widget, PaymentRowFrame):
+                    for index, item in enumerate(self.payment_rows):
+                        if item[0] is widget:
+                            self._set_active_payment_index(index)
+                            break
+                    break
+                widget = widget.parentWidget()
+
         if not self.isVisible() or not self.isActiveWindow():
             return super().eventFilter(obj, event)
 
@@ -1184,6 +1196,11 @@ class RepairPOSDialog(GlassDialog):
             )
         )
 
+        # La fila completa funciona como selector, incluso al hacer clic
+        # sobre etiquetas y zonas ocupadas por widgets. Los controles
+        # siguen recibiendo normalmente su propio clic.
+        self._install_payment_row_click_filter(row)
+
         self._set_active_payment_index(len(self.payment_rows) - 1, refresh=False)
         self._payment_method_changed(item)
         self.refresh_payment_totals()
@@ -1191,6 +1208,10 @@ class RepairPOSDialog(GlassDialog):
         if self.isVisible():
             self._sync_cobro_from_active()
             QTimer.singleShot(0, self._focus_cobro)
+
+    def _install_payment_row_click_filter(self, row):
+        for child in row.findChildren(QWidget):
+            child.installEventFilter(self)
 
     def _payment_method_changed(self, item):
         row, method, currency, reference, amount, info = item
@@ -1275,7 +1296,7 @@ class RepairPOSDialog(GlassDialog):
                 )
 
                 self._sync_cobro_from_active()
-                self._update_payment_breakdown()
+                self.refresh_summary()
                 self.refresh_payment_totals()
                 return
 
@@ -1426,7 +1447,7 @@ class RepairPOSDialog(GlassDialog):
     def collect_lines(self):
         lines = []
 
-        for (row, method, currency, reference, amount, info, received_label) in self.payment_rows:
+        for (row, method, currency, reference, amount, info) in self.payment_rows:
             if amount.value() > 0:
                 selected_currency = currency.currentText()
                 rate = get_usd_exchange_rate() if selected_currency == "USD" else 1.0
