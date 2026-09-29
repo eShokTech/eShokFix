@@ -268,6 +268,18 @@ class RepairPOSDialog(GlassDialog):
                 font-weight: 600;
             }
 
+            QLabel#CobroProgress {
+                color: #6F637B;
+                font-size: 11px;
+                font-weight: 700;
+            }
+
+            QLabel#CobroStatus {
+                color: #6C4AB6;
+                font-size: 14px;
+                font-weight: 900;
+            }
+
             QLabel#ContextValue { color: #5E437F; font-size: 13px; font-weight: 700; }
             QLabel#WarrantyValue { color: #5E437F; font-size: 17px; font-weight: 700; }
             QLabel#FooterHint { color: #887C94; font-size: 11px; }
@@ -521,6 +533,26 @@ class RepairPOSDialog(GlassDialog):
         self.cobro_conversion.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.cobro_conversion.setWordWrap(True)
         cb.addWidget(self.cobro_conversion)
+
+        progress = QHBoxLayout()
+        progress.setContentsMargins(0, 3, 0, 0)
+        progress.setSpacing(12)
+
+        self.cobro_accumulated = QLabel("COBRADO: $ 0.00 MXN")
+        self.cobro_accumulated.setObjectName("CobroProgress")
+
+        self.cobro_remaining = QLabel("FALTA: $ 0.00 MXN")
+        self.cobro_remaining.setObjectName("CobroProgress")
+        self.cobro_remaining.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        progress.addWidget(self.cobro_accumulated, 1)
+        progress.addWidget(self.cobro_remaining, 1)
+        cb.addLayout(progress)
+
+        self.cobro_status = QLabel("PENDIENTE DE COBRO")
+        self.cobro_status.setObjectName("CobroStatus")
+        self.cobro_status.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        cb.addWidget(self.cobro_status)
 
         fl.addWidget(cobro_box)
 
@@ -1412,6 +1444,8 @@ class RepairPOSDialog(GlassDialog):
             else:
                 self.change_card.secondary_label.setText("")
 
+            self._refresh_cobro_status(draft)
+
         except Exception:
             self.change_card.value_label.setText(
                 "$ 0.00 {}".format(
@@ -1419,6 +1453,58 @@ class RepairPOSDialog(GlassDialog):
                 )
             )
             self.change_card.secondary_label.setText("")
+            self._refresh_cobro_status(None)
+
+    def _refresh_cobro_status(self, draft):
+        """Muestra al cajero si el cobro está incompleto, exacto o genera cambio."""
+        code = self.order.currency_code
+
+        if draft is None:
+            self.cobro_accumulated.setText("COBRADO: $ 0.00 {}".format(code))
+            self.cobro_remaining.setText("FALTA: revisar cobro")
+            self.cobro_status.setText("PENDIENTE DE COBRO")
+            self.cobro_status.setStyleSheet("color: #806A8E; font-weight: 900;")
+            self.no_ticket_button.setEnabled(False)
+            self.charge_button.setEnabled(False)
+            return
+
+        accumulated = draft.total_applied
+        remaining = max(draft.balance_due - draft.total_applied, 0.0)
+        change = draft.total_change_base
+
+        self.cobro_accumulated.setText(
+            "COBRADO: $ {:,.2f} {}".format(accumulated, code)
+        )
+
+        if remaining > 0.005:
+            self.cobro_remaining.setText(
+                "FALTA: $ {:,.2f} {}".format(remaining, code)
+            )
+            self.cobro_status.setText("FALTA COBRAR")
+            self.cobro_status.setStyleSheet(
+                "color: #A35C70; font-weight: 900;"
+            )
+            self.no_ticket_button.setEnabled(False)
+            self.charge_button.setEnabled(False)
+            return
+
+        self.cobro_remaining.setText("FALTA: $ 0.00 {}".format(code))
+
+        if change > 0.005:
+            self.cobro_status.setText(
+                "CAMBIO: $ {:,.2f} {}".format(change, code)
+            )
+            self.cobro_status.setStyleSheet(
+                "color: #7A3E52; font-weight: 900;"
+            )
+        else:
+            self.cobro_status.setText("✓ PAGO COMPLETO")
+            self.cobro_status.setStyleSheet(
+                "color: #6C4AB6; font-weight: 900;"
+            )
+
+        self.no_ticket_button.setEnabled(True)
+        self.charge_button.setEnabled(True)
 
     def collect_lines(self):
         lines = []
