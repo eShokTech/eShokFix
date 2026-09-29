@@ -140,6 +140,18 @@ def mark_closed(notification_id):
         connection.close()
 
 
+def delete_notification(notification_id):
+    connection = get_connection()
+    try:
+        connection.execute(
+            "DELETE FROM notifications WHERE id = ?",
+            (notification_id,),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+
 def mark_popup_shown(notification_id):
     connection = get_connection()
     try:
