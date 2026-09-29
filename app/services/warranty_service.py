@@ -244,3 +244,28 @@ def apply_final_warranty(
     finally:
         if owns_connection:
             connection.close()
+
+
+
+def get_warranty_by_id(warranty_id: int) -> Warranty | None:
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT
+                id,
+                service_order_id,
+                warranty_days,
+                starts_at,
+                expires_at,
+                source,
+                notes,
+                created_at
+            FROM service_order_warranties
+            WHERE id = ?
+            """,
+            (warranty_id,),
+        ).fetchone()
+        return _row_to_warranty(row) if row else None
+    finally:
+        connection.close()

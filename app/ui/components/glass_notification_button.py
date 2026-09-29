@@ -1,4 +1,5 @@
 from PySide6.QtCore import (
+    Signal,
     QEasingCurve,
     QPointF,
     Property,
@@ -30,6 +31,8 @@ class GlassNotificationButton(QWidget):
     sin leer y el estado activo produce una iluminación
     Glass pulsante entre lila y morado.
     """
+
+    clicked = Signal()
 
     def __init__(
         self,
@@ -365,6 +368,9 @@ class GlassNotificationButton(QWidget):
         )
 
         self._press_animation.start()
+
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.clicked.emit()
 
         super().mouseReleaseEvent(
             event

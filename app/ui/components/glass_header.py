@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.components.glass_nav_item import GlassNavItem
+from app.ui.components.glass_notification_button import GlassNotificationButton
 from app.ui.components.search_control import SearchControl
 
 
@@ -757,6 +758,20 @@ class GlassHeader(QWidget):
 
         right_layout.setSpacing(
             8
+        )
+
+        # -----------------------------------------------------
+        # NOTIFICATIONS
+        # -----------------------------------------------------
+
+        self.notification_button = GlassNotificationButton(
+            right_zone
+        )
+
+        right_layout.addWidget(
+            self.notification_button,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
         )
 
         # -----------------------------------------------------

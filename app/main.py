@@ -13,6 +13,12 @@ from PySide6.QtWidgets import (
 
 from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
+from app.services.notification_service import (
+    get_pending_popups,
+    get_unread_count,
+    mark_popup_shown,
+    sync_system_notifications,
+)
 from app.ui.components.app_canvas import AppCanvas
 from app.ui.components.glass_header import GlassHeader
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -21,6 +27,9 @@ from app.views.clients_view import ClientsView
 from app.views.config_view import ConfigView
 from app.views.home_view import HomeView
 from app.views.login_view import LoginDialog
+from app.views.notification_center_view import NotificationCenterDialog
+from app.views.notification_popup import NotificationPopup
+from app.views.warranty_detail_view import WarrantyDetailDialog
 from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
 
@@ -49,7 +58,9 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("eShokFix")
         self._configure_window_geometry()
 
+        self._notification_popups = []
         self.build_ui()
+        self._sync_notifications()
 
     def _configure_window_geometry(self):
         """Ajusta tamaño y posición inicial según el monitor disponible."""
@@ -128,6 +139,10 @@ class MainWindow(QMainWindow):
             lambda: self.change_page(6)
         )
 
+        self.glass_header.notification_button.clicked.connect(
+            self.open_notifications
+        )
+
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
         )
@@ -141,6 +156,60 @@ class MainWindow(QMainWindow):
         )
 
         self.stack.setCurrentIndex(0)
+
+    def _sync_notifications(self):
+        try:
+            sync_system_notifications()
+            self.glass_header.notification_button.set_unread_count(
+                get_unread_count()
+            )
+            QTimer.singleShot(
+                250,
+                self._show_pending_notification_popups,
+            )
+        except Exception:
+            self.glass_header.notification_button.set_unread_count(0)
+
+    def _show_pending_notification_popups(self):
+        try:
+            pending = get_pending_popups()
+            if not pending:
+                return
+            notification = pending[0]
+            popup = NotificationPopup(notification, self)
+            popup.finished.connect(self._notification_popup_closed)
+            self._notification_popups.append(popup)
+            popup.show()
+        except Exception:
+            return
+
+    def _notification_popup_closed(self, _result):
+        self._notification_popups = [
+            popup for popup in self._notification_popups
+            if popup.isVisible()
+        ]
+        self.glass_header.notification_button.set_unread_count(
+            get_unread_count()
+        )
+
+    def open_notifications(self):
+        dialog = NotificationCenterDialog(self)
+        dialog.notification_open_requested.connect(
+            self._open_notification_destination
+        )
+        dialog.exec()
+        self.glass_header.notification_button.set_unread_count(
+            get_unread_count()
+        )
+
+    def _open_notification_destination(self, destination, payload):
+        destination_id = payload.get("destination_id")
+        if destination == "WARRANTY" and destination_id:
+            dialog = WarrantyDetailDialog(
+                int(destination_id),
+                self,
+            )
+            dialog.exec()
 
     def open_expediente_from_clients(self, order_id):
         self.change_page(2)
