@@ -213,7 +213,7 @@ class MainWindow(QMainWindow):
 
         target_rect, anchor_rect = self._notification_dock_geometry()
         self.notification_dock.set_pointer_x(
-            anchor_rect.center().x() - target_rect.x()
+            anchor_rect.center().x()
         )
         self.notification_dock.open_animated(
             target_rect,
@@ -254,7 +254,7 @@ class MainWindow(QMainWindow):
 
         target_rect, anchor_rect = self._notification_dock_geometry()
         self.notification_dock.set_pointer_x(
-            anchor_rect.center().x() - target_rect.x()
+            anchor_rect.center().x()
         )
 
         if not self.notification_dock.isVisible():
