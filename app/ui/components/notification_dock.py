@@ -141,12 +141,12 @@ class NotificationDock(GlassCard):
         self.raise_()
         self._opacity_effect.setOpacity(0.0)
 
-        start_width = 150
-        start_height = 54
-        anchor_right = anchor_rect.right()
+        start_width = 18
+        start_height = 12
+        anchor_center_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
-        start_x = anchor_right - start_width + 8
-        start_y = max(0, anchor_bottom - 8)
+        start_x = anchor_center_x - (start_width // 2)
+        start_y = max(0, anchor_bottom - 2)
         start_rect = QRect(start_x, start_y, start_width, start_height)
 
         self.setGeometry(start_rect)
@@ -154,10 +154,10 @@ class NotificationDock(GlassCard):
         self.raise_()
 
         animation = QPropertyAnimation(self, b"geometry", self)
-        animation.setDuration(260)
+        animation.setDuration(330)
         animation.setStartValue(start_rect)
         animation.setEndValue(target_rect)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.setEasingCurve(QEasingCurve.Type.OutBack)
 
         opacity = QPropertyAnimation(self._opacity_effect, b"opacity", self)
         opacity.setDuration(210)
