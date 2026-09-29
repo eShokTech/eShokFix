@@ -1,25 +1,26 @@
 from datetime import datetime
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from app.services.service_order_service import get_service_order
 from app.services.warranty_service import get_service_order_warranties
 from app.ui.components.glass_button import GlassButton
-from app.ui.components.glass_dialog import GlassDialog
 from app.views.warranty_detail_view import WarrantyDetailDialog
 
 
-class WarrantyCenterDialog(GlassDialog):
+class WarrantyCenterView(QWidget):
+    back_requested = Signal()
+
     def __init__(self, parent=None):
-        super().__init__(parent, title="Garantías", window_controls=False)
-        self.resize(780, 600)
+        super().__init__(parent)
+        self.setObjectName("warrantyCenterView")
         self._build_ui()
         self._load_warranties()
 
     def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(36, 30, 36, 30)
+        root.setContentsMargins(35, 30, 35, 24)
         root.setSpacing(12)
 
         title = QLabel("Garantías")
@@ -39,13 +40,13 @@ class WarrantyCenterDialog(GlassDialog):
 
         actions = QHBoxLayout()
         actions.addStretch()
-        close = GlassButton("Cerrar", variant=GlassButton.SECONDARY)
-        close.clicked.connect(self.reject)
-        actions.addWidget(close)
+        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
+        back.clicked.connect(self.back_requested.emit)
+        actions.addWidget(back)
         root.addLayout(actions)
 
         self.setStyleSheet("""
-            QLabel#warrantyCenterTitle { color: #292631; font-size: 25px; font-weight: 700; }
+            QWidget#warrantyCenterView { background: transparent; }\n            QLabel#warrantyCenterTitle { color: #292631; font-size: 25px; font-weight: 700; }
             QLabel#warrantyCenterSubtitle { color: #898391; font-size: 12px; }
             QListWidget#warrantyList {
                 background: rgba(255,255,255,92);

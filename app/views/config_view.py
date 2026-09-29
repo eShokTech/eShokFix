@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.views.repair_catalog_dialog import RepairCatalogView
-from app.views.warranty_center_view import WarrantyCenterDialog
+from app.views.warranty_center_view import WarrantyCenterView
 
 
 class ConfigSectionPage(QWidget):
@@ -275,9 +275,12 @@ class ConfigView(QWidget):
         key = title.lower()
 
         if key == "garantías":
-            dialog = WarrantyCenterDialog(self)
-            dialog.exec()
-            return
+            if key not in self._pages:
+                page = WarrantyCenterView()
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
 
         if key == "reparaciones":
             if key not in self._pages:

@@ -27,7 +27,7 @@ from app.views.clients_view import ClientsView
 from app.views.config_view import ConfigView
 from app.views.home_view import HomeView
 from app.views.login_view import LoginDialog
-from app.views.notification_center_view import NotificationCenterDialog
+from app.ui.components.notification_dock import NotificationDock
 from app.views.notification_popup import NotificationPopup
 from app.views.warranty_detail_view import WarrantyDetailDialog
 from app.views.services_view import ServicesView
@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
         self._configure_window_geometry()
 
         self._notification_popups = []
+        self.notification_dock = None
         self.build_ui()
         self._sync_notifications()
 
@@ -140,8 +141,14 @@ class MainWindow(QMainWindow):
         )
 
         self.glass_header.notification_button.clicked.connect(
-            self.open_notifications
+            self.toggle_notifications
         )
+
+        self.notification_dock = NotificationDock(central_widget)
+        self.notification_dock.notification_open_requested.connect(
+            self._open_notification_destination
+        )
+        self.notification_dock.hide()
 
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
@@ -195,15 +202,28 @@ class MainWindow(QMainWindow):
             get_unread_count()
         )
 
-    def open_notifications(self):
-        dialog = NotificationCenterDialog(self)
-        dialog.notification_open_requested.connect(
-            self._open_notification_destination
-        )
-        dialog.exec()
+    def toggle_notifications(self):
+        if self.notification_dock is None:
+            return
+        if self.notification_dock.isVisible():
+            self.notification_dock.close_dock()
+            return
+        self.notification_dock.refresh()
+        self._position_notification_dock()
+        self.notification_dock.show()
+        self.notification_dock.raise_()
         self.glass_header.notification_button.set_unread_count(
             get_unread_count()
         )
+
+    def _position_notification_dock(self):
+        if self.notification_dock is None:
+            return
+        margin = 18
+        x = self.centralWidget().width() - self.notification_dock.width() - margin
+        y = self.glass_header.height() + margin
+        self.notification_dock.move(max(margin, x), y)
+
 
     def _open_notification_destination(self, destination, payload):
         destination_id = payload.get("destination_id")
@@ -213,10 +233,16 @@ class MainWindow(QMainWindow):
                 self,
             )
             dialog.exec()
+            if self.notification_dock is not None:
+                self.notification_dock.hide()
 
     def open_expediente_from_clients(self, order_id):
         self.change_page(2)
         self.services_page.open_expediente_by_id(order_id)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._position_notification_dock()
 
     def change_page(self, index: int):
         if index < 0 or index >= self.stack.count():
