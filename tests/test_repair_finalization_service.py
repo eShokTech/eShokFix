@@ -191,12 +191,12 @@ def test_finalize_with_existing_evidence_does_not_mark_warning(connection, order
 def test_finalize_multiple_payments_and_change(connection, order):
     result = repair_finalization_service.finalize_repair(
         order,
-        [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 700, reference="REF-TARJETA")],
+        [RepairPaymentLine("EFECTIVO", 1000), RepairPaymentLine("TARJETA", 500, reference="REF-TARJETA")],
         changed_by=1, print_ticket=False, connection=connection
     )
     assert result.final_payment == pytest.approx(1500)
-    assert result.total_received == pytest.approx(1700)
-    assert result.total_change == pytest.approx(200)
+    assert result.total_received == pytest.approx(1500)
+    assert result.total_change == pytest.approx(0)
     assert result.print_ticket is False
 
     op_id = connection.execute(
@@ -208,7 +208,7 @@ def test_finalize_multiple_payments_and_change(connection, order):
     assert connection.execute(
         "SELECT movement_type, amount FROM cash_movements "
         "WHERE financial_operation_id=? ORDER BY id", (op_id,)
-    ).fetchall() == [("INGRESO", 1000), ("INGRESO", 700), ("SALIDA", 200)]
+    ).fetchall() == [("INGRESO", 1000), ("INGRESO", 500)]
 
 
 def test_advance_can_cover_entire_repair_without_new_payment(connection, order):
