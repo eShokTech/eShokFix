@@ -35,6 +35,7 @@ from app.services.diagnosis_service import (
     DIAGNOSIS_EDITABLE_STATUSES,
 )
 from app.services.client_service import get_client, update_client
+from app.services.warranty_service import get_current_warranty
 from app.services.device_service import get_device
 from app.utils.identifiers import (
     format_client_code,
@@ -1340,11 +1341,17 @@ class ExpedienteView(QWidget):
             or "-"
         )
 
-        self.warranty.setText(
-            f"{int(order.warranty_days or 0)} días"
-            if int(order.warranty_days or 0) > 0
-            else "Sin garantía"
-        )
+        current_warranty = get_current_warranty(self.order_id) if status == STATUS_ENTREGADO else None
+        if current_warranty is not None:
+            self.warranty.setText(
+                f"{current_warranty.warranty_days} días · vence {self._format_warranty_date(current_warranty.expires_at)}"
+            )
+        elif int(order.warranty_days or 0) > 0:
+            self.warranty.setText(
+                f"{int(order.warranty_days)} días · fecha pendiente"
+            )
+        else:
+            self.warranty.setText("Sin garantía")
 
         self.completed.setText(
             order.completed_at
@@ -1420,6 +1427,14 @@ class ExpedienteView(QWidget):
             self.diagnosis_hint.setText(
                 "El diagnóstico queda en solo lectura en este estado."
             )
+
+    @staticmethod
+    def _format_warranty_date(value):
+        try:
+            from datetime import datetime
+            return datetime.fromisoformat(value).strftime("%d/%m/%Y")
+        except (TypeError, ValueError):
+            return "—"
 
     def create_edit_container(self, label_text, widget):
         container = QWidget()
