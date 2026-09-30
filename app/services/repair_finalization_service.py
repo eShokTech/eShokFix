@@ -9,7 +9,10 @@ from app.services import financial_service
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services import repair_pos_service
 from app.services import warranty_rule_service
-from app.services.repair_type_service import get_repair_type
+from app.services.repair_type_service import (
+    get_repair_type,
+    get_repair_warranty_conditions,
+)
 from app.services.warranty_service import (
     WARRANTY_SOURCE_CUSTOM,
     WARRANTY_SOURCE_DEFAULT,
@@ -343,12 +346,19 @@ def finalize_repair(
                     "Garantía ajustada manualmente desde el POS para esta venta."
                     if warranty_days_override is not None
                     else (
-                        f"Regla automática: {rule.code}"
-                        if rule is not None
-                        else _automatic_warranty_note(
+                        get_repair_warranty_conditions(
                             repair_type_id=order[10],
-                            repair_variant_id=order[11],
+                            variant_id=order[11],
                             connection=connection,
+                        )
+                        or (
+                            f"Regla automática: {rule.code}"
+                            if rule is not None
+                            else _automatic_warranty_note(
+                                repair_type_id=order[10],
+                                repair_variant_id=order[11],
+                                connection=connection,
+                            )
                         )
                     )
                 ),
