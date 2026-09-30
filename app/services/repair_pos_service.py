@@ -198,9 +198,10 @@ def prepare_repair_pos(
     else:
         allocated, applied, received, change = [], 0.0, 0.0, 0.0
 
-    if lines and applied + 0.005 < balance_due:
-        raise ValueError("El pago es insuficiente para liquidar la reparación.")
-
+    # Un POS puede quedar parcialmente pagado mientras el cajero agrega
+    # otra forma de pago. El cierre definitivo sigue exigiendo liquidar
+    # el saldo completo, pero la preparación debe poder calcular saldos
+    # parciales para efectivo, tarjeta, transferencia y otras monedas.
     return RepairPOSDraft(
         service_order_id=order.id,
         currency_code=order.currency_code,
