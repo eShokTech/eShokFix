@@ -101,7 +101,7 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 - Los permisos quedan reservados para acciones sensibles como configuración, excepciones de garantía, cancelaciones/reversiones, promociones y administración.
 
 ### Apartado 5. Garantías
-**Estado: ARQUITECTURA DEFINIDA / CONGELADO**
+**Estado: IMPLEMENTACIÓN EN PROGRESO**
 
 #### Reglas
 - La garantía se define directamente según el tipo de reparación/servicio seleccionado.
@@ -121,6 +121,7 @@ La fidelidad pertenece al módulo **Clientes**. No será un campo de descuento e
 
 #### Aplicación
 - La garantía oficial nace únicamente durante el cierre definitivo de la reparación.
+- Las condiciones configuradas por reparación/variante se copian al registro histórico al aplicar la garantía.
 - La garantía aplicada pertenece al servicio realizado, no al cliente ni al equipo.
 - La información histórica debe conservar días otorgados, fecha de inicio, fecha de vencimiento y condiciones originales.
 - Un cambio posterior en Configuración no modifica garantías anteriores.
