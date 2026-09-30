@@ -1,6 +1,6 @@
 ﻿import sys
 
-from PySide6.QtCore import QTimer, QPoint, QRect, Qt
+from PySide6.QtCore import QEvent, QTimer, QPoint, QRect, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QApplication,
@@ -61,6 +61,11 @@ class MainWindow(QMainWindow):
         self._notification_popups = []
         self.notification_dock = None
         self.build_ui()
+
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
         self._sync_notifications()
 
     def _configure_window_geometry(self):
@@ -275,6 +280,35 @@ class MainWindow(QMainWindow):
     def open_expediente_from_clients(self, order_id):
         self.change_page(2)
         self.services_page.open_expediente_by_id(order_id)
+
+    def eventFilter(self, watched, event):
+        if (
+            self.notification_dock is not None
+            and self.notification_dock.isVisible()
+            and event.type() == QEvent.Type.MouseButtonPress
+        ):
+            position = event.globalPosition().toPoint()
+
+            dock_top_left = self.notification_dock.mapToGlobal(
+                QPoint(0, 0)
+            )
+            dock_rect = QRect(
+                dock_top_left,
+                self.notification_dock.size(),
+            )
+
+            button_top_left = self.glass_header.notification_button.mapToGlobal(
+                QPoint(0, 0)
+            )
+            button_rect = QRect(
+                button_top_left,
+                self.glass_header.notification_button.size(),
+            )
+
+            if not dock_rect.contains(position) and not button_rect.contains(position):
+                self.notification_dock.close_dock()
+
+        return super().eventFilter(watched, event)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
