@@ -169,7 +169,7 @@ def prepare_repair_pos(
     inventory_item_id: int | None = None,
     connection=None,
 ) -> RepairPOSDraft:
-    order = get_service_order(order_id)
+    order = get_service_order(order_id, connection=connection)
     if order is None:
         raise ValueError("El expediente no existe.")
     if order.status != STATUS_LISTO:
