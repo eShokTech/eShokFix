@@ -6,6 +6,7 @@ from PySide6.QtCore import (
     QPoint,
     QPointF,
     QRect,
+    QRectF,
     QEasingCurve,
     QPropertyAnimation,
     Property,
