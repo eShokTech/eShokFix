@@ -1704,26 +1704,38 @@ class ExpedienteView(QWidget):
     def open_repair_pos(self):
         if self.current_order is None or self.current_order.status != STATUS_LISTO:
             return
+
         try:
             from app.views.repair_pos_view import RepairPOSDialog
-            dialog = RepairPOSDialog(self.order_id, self)
-            result = dialog.exec()
+            cobro = RepairPOSDialog(self.order_id, self)
+            cobro_result = cobro.exec()
+
+            # Cobro de reparación es una ventana independiente. Cuando el
+            # cobro queda completo, cerramos esa ventana y abrimos POS Técnico.
+            if not cobro_result or not cobro.checkout_result:
+                return
+
+            from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
+            tecnico = RepairTechnicalPOSDialog(
+                self.order_id,
+                cobro.checkout_result,
+                self,
+                user=getattr(self, "user", None),
+            )
+            tecnico_result = tecnico.exec()
+
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
                 "POS Reparación",
-                f"No se pudo abrir el POS de reparación.\n\n{exc}",
+                f"No se pudo continuar con el proceso.\n\n{exc}",
             )
             return
-        if result == 2:
+
+        if tecnico_result:
             self.edit_mode = False
             self.load_data()
             self.evidence_requested.emit()
-            return
-
-        if result:
-            self.edit_mode = False
-            self.load_data()
 
     def execute_status_action(self, action):
         order = get_service_order(self.order_id)
