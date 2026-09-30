@@ -3,6 +3,12 @@ from dataclasses import replace
 
 from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
 from app.services.config_service import get_setting, set_setting
+from app.services.inventory_service import (
+    PART_EXTERNAL,
+    PART_INVENTORY,
+    PART_NONE,
+    validate_part_selection,
+)
 from app.services.currency_service import (
     get_enabled_currencies,
     get_exchange_rate,
@@ -123,16 +129,34 @@ def _allocate_payments(
 
         received_base = _money(line.received_amount * line.exchange_rate)
         applied_base = _money(min(received_base, remaining))
-        change_base = _money(received_base - applied_base)
+        raw_change_base = _money(received_base - applied_base)
+
+        # Tarjeta y transferencia no pueden generar cambio. Si se captura
+        # de más, el cajero debe corregir el importe, no convertir el excedente
+        # en una salida de caja asociada a una forma no efectiva.
+        if raw_change_base > 0.005 and line.payment_method != "EFECTIVO":
+            raise ValueError(
+                f"{line.payment_method.title()} no puede generar cambio. Ajusta el importe recibido."
+            )
+
         line.applied_amount = applied_base
-        line.change_amount = _cash_change(change_base / line.exchange_rate)
+        if raw_change_base > 0.005:
+            # El cambio se redondea en la moneda que físicamente recibe el
+            # cliente. Después se vuelve a expresar en moneda base para el
+            # resumen financiero. Esto evita errores al pagar en USD.
+            change_payment_currency = _cash_change(raw_change_base / line.exchange_rate)
+            line.change_amount = change_payment_currency
+            actual_change_base = _money(change_payment_currency * line.exchange_rate)
+        else:
+            line.change_amount = 0.0
+            actual_change_base = 0.0
+
         remaining = _money(remaining - applied_base)
         total_received_base = _money(total_received_base + received_base)
-        total_change_base = _money(total_change_base + change_base)
+        total_change_base = _money(total_change_base + actual_change_base)
         allocated.append(line)
 
     total_applied = _money(balance_due - remaining)
-    total_change_base = _cash_change(total_change_base)
     return allocated, total_applied, total_received_base, total_change_base
 
 
@@ -141,6 +165,8 @@ def prepare_repair_pos(
     payment_lines: list[RepairPaymentLine] | None = None,
     discount: float = 0.0,
     print_ticket: bool = True,
+    piece_source: str = PART_NONE,
+    inventory_item_id: int | None = None,
 ) -> RepairPOSDraft:
     order = get_service_order(order_id)
     if order is None:
@@ -157,6 +183,9 @@ def prepare_repair_pos(
     if advance > total:
         raise ValueError("El anticipo no puede superar el total de la reparación.")
     balance_due = _money(total - advance)
+
+    piece_source = (piece_source or PART_NONE).strip().upper()
+    validate_part_selection(piece_source, inventory_item_id)
 
     lines = list(payment_lines or [])
     if lines:
@@ -184,6 +213,8 @@ def prepare_repair_pos(
         total_received_base=received,
         total_change_base=change,
         print_ticket=bool(print_ticket),
+        piece_source=piece_source,
+        inventory_item_id=inventory_item_id,
     )
 
 
