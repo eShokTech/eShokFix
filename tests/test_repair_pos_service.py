@@ -107,3 +107,40 @@ def test_cancel_does_not_keep_payment_state(order, monkeypatch):
     assert cancelled.payments == []
     assert cancelled.total_applied == 0
     assert cancelled.total_change_base == 0
+
+
+def test_non_cash_overpayment_is_rejected(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    with pytest.raises(ValueError, match="no puede generar cambio"):
+        repair_pos_service.prepare_repair_pos(
+            1,
+            [RepairPaymentLine("TARJETA", 1600, "MXN", 1, "REF-TARJETA")],
+        )
+
+
+def test_usd_change_is_calculated_in_usd_then_converted_to_base(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_exchange_rate", lambda code, base: 18.50 if code == "USD" else 1.0)
+    # Saldo 1500 MXN = 81.081... USD. Al recibir 85 USD,
+    # el cambio físico correcto es 3.91 USD, no una conversión del cambio
+    # base redondeado por una segunda ruta.
+    draft = repair_pos_service.prepare_repair_pos(
+        1,
+        [RepairPaymentLine("EFECTIVO", 85, "USD", 18.50)],
+    )
+    assert draft.is_fully_paid
+    assert draft.payments[0].change_amount == pytest.approx(3.92)
+    assert draft.total_change_base == pytest.approx(72.52)
+
+
+def test_piece_selection_is_validated_without_consuming_stock(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "validate_part_selection", lambda source, item: None)
+    draft = repair_pos_service.prepare_repair_pos(
+        1,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        piece_source="INVENTORY",
+        inventory_item_id=10,
+    )
+    assert draft.piece_source == "INVENTORY"
+    assert draft.inventory_item_id == 10
