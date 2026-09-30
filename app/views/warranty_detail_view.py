@@ -59,7 +59,7 @@ class WarrantyDetailDialog(GlassDialog):
         conditions_layout.addWidget(self.conditions); root.addWidget(conditions_card, 1)
 
         actions = QHBoxLayout(); actions.addStretch()
-        close = GlassButton("Cerrar", variant=GlassButton.GHOST); close.setFixedWidth(105); close.setFixedHeight(38); close.clicked.connect(self.reject)
+        close = GlassButton("Cerrar", variant=GlassButton.OUTLINE); close.setFixedWidth(105); close.setFixedHeight(38); close.clicked.connect(self.reject)
         actions.addWidget(close); root.addLayout(actions)
 
         self.setStyleSheet("""
@@ -135,7 +135,7 @@ class WarrantyDetailDialog(GlassDialog):
         self._pulse_animation = QPropertyAnimation(effect, b"opacity", self)
         self._pulse_animation.setDuration(900)
         self._pulse_animation.setKeyValueAt(0.0, 1.0)
-        self._pulse_animation.setKeyValueAt(0.5, 0.68)
+        self._pulse_animation.setKeyValueAt(0.5, 0.48)
         self._pulse_animation.setKeyValueAt(1.0, 1.0)
         self._pulse_animation.setLoopCount(-1)
         self._pulse_animation.start()
