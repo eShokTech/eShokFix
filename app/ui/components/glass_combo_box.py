@@ -846,6 +846,33 @@ class GlassComboBox(QWidget):
             event
         )
 
+    def eventFilter(
+        self,
+        watched,
+        event,
+    ):
+        if (
+            watched is self._list
+            and event.type()
+            == QEvent.Type.MouseButtonPress
+        ):
+            position = event.globalPosition().toPoint()
+            combo_rect = QRect(
+                self.mapToGlobal(self.rect().topLeft()),
+                self.size(),
+            )
+
+            list_rect = QRect(
+                self._list.mapToGlobal(self._list.rect().topLeft()),
+                self._list.size(),
+            )
+
+            if not combo_rect.contains(position) and not list_rect.contains(position):
+                self.setExpanded(False)
+                return True
+
+        return super().eventFilter(watched, event)
+
     def keyPressEvent(
         self,
         event,
