@@ -25,6 +25,7 @@ class GlassButton(QPushButton):
     GHOST = "ghost"
     SUCCESS = "success"
     DANGER = "danger"
+    OUTLINE = "outline"
 
     def __init__(
         self,
@@ -330,6 +331,16 @@ class GlassButton(QPushButton):
                 "border": QColor(255, 255, 255, 145),
                 "inner": QColor(255, 255, 255, 70),
                 "text": QColor(255, 244, 247, 255),
+            }
+
+        if self._variant == self.OUTLINE:
+            return {
+                "top": QColor(255, 255, 255, 125),
+                "middle": QColor(255, 255, 255, 98),
+                "bottom": QColor(242, 237, 249, 88),
+                "border": QColor(105, 91, 122, 135),
+                "inner": QColor(255, 255, 255, 72),
+                "text": QColor(76, 58, 91, 255),
             }
 
         if self._variant == self.GHOST:
