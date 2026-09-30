@@ -30,6 +30,7 @@ def _validate_type(repair_type):
     repair_type.name = (repair_type.name or "").strip()
     repair_type.warranty_days = max(int(repair_type.warranty_days or 0), 0)
     repair_type.warranty_conditions = (repair_type.warranty_conditions or "").strip()
+    repair_type.warranty_conditions = (repair_type.warranty_conditions or "").strip()
     repair_type.notes = (repair_type.notes or "").strip()
     if not repair_type.code:
         raise ValueError("El código de la reparación es obligatorio.")
@@ -214,6 +215,17 @@ def resolve_repair_warranty(repair_type_id, variant_id=None, connection=None):
             return repair, 0, False
         return repair, variant.warranty_days, bool(variant.applies_warranty)
     return repair, repair.warranty_days, bool(repair.applies_warranty)
+
+
+def get_repair_warranty_conditions(repair_type_id, variant_id=None, connection=None):
+    repair = get_repair_type(repair_type_id, connection=connection)
+    if repair is None or not repair.active:
+        return ""
+    if variant_id is not None:
+        variant = next((v for v in repair.variants if v.id == variant_id and v.active), None)
+        if variant is not None and variant.warranty_conditions.strip():
+            return variant.warranty_conditions.strip()
+    return repair.warranty_conditions.strip()
 
 
 def get_repair_warranty_conditions(repair_type_id, variant_id=None, connection=None):
