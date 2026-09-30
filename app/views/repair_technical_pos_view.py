@@ -14,6 +14,7 @@ from app.services.repair_technical_service import (
     PRICING_DIRECT_COST,
     PRICING_FIXED_PROFIT,
     PRICING_PERCENTAGE_PROFIT,
+    get_technical_pricing_config,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -308,23 +309,13 @@ class RepairTechnicalPOSDialog(GlassDialog):
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
-        row = QHBoxLayout()
-        self.pricing_combo = GlassComboBox()
-        self.pricing_combo.addItem("Costo directo → resultado real", PRICING_DIRECT_COST)
-        self.pricing_combo.addItem("Costo + ganancia fija", PRICING_FIXED_PROFIT)
-        self.pricing_combo.addItem("Costo + porcentaje de ganancia", PRICING_PERCENTAGE_PROFIT)
-        self.pricing_combo.currentIndexChanged.connect(self._refresh_totals)
-        row.addWidget(self.pricing_combo, 2)
+        self.pricing_method, self.pricing_value = get_technical_pricing_config()
 
-        self.profit_value = QDoubleSpinBox()
-        self.profit_value.setRange(0, 100000000)
-        self.profit_value.setDecimals(2)
-        self.profit_value.setValue(0)
-        self.profit_value.setSuffix(" %")
-        self.profit_value.valueChanged.connect(self._refresh_totals)
-        row.addWidget(self.profit_value, 1)
-
-        layout.addLayout(row)
+        rule = QLabel("")
+        rule.setObjectName("SectionHint")
+        rule.setWordWrap(True)
+        self.pricing_rule_label = rule
+        layout.addWidget(rule)
 
         metrics = QHBoxLayout()
         self.cost_metric = self._metric(metrics, "COSTO DIRECTO")
@@ -628,12 +619,13 @@ class RepairTechnicalPOSDialog(GlassDialog):
         return round(part_cost + cost_total, 2)
 
     def _refresh_totals(self):
-        if not hasattr(self, "pricing_combo"):
+        if not hasattr(self, "pricing_rule_label"):
             return
+
         direct = self._direct_cost_preview()
         sale = float(self.order.price or 0)
-        method = self.pricing_combo.currentData()
-        value = self.profit_value.value()
+        method = self.pricing_method
+        value = self.pricing_value
 
         self.cost_metric.setText("$ {:,.2f}".format(direct))
         self.sale_metric.setText("$ {:,.2f}".format(sale))
@@ -641,21 +633,27 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.result_metric.setText("$ {:,.2f}".format(result))
 
         if method == PRICING_FIXED_PROFIT:
-            self.profit_value.setSuffix(" $")
+            self.pricing_rule_label.setText(
+                "Regla configurada: costo + ganancia fija de $ {:,.2f}.".format(value)
+            )
             suggested = direct + value
             self.calculated_hint.setText(
-                "Con ganancia fija de $ {:,.2f}, el precio calculado sería $ {:,.2f}. "
-                "El precio ya cobrado permanece histórico.".format(value, suggested)
+                "El sistema calcularía una venta de $ {:,.2f} con esa regla. "
+                "El precio ya cobrado permanece histórico.".format(suggested)
             )
         elif method == PRICING_PERCENTAGE_PROFIT:
-            self.profit_value.setSuffix(" %")
+            self.pricing_rule_label.setText(
+                "Regla configurada: costo + {}% de ganancia.".format(value)
+            )
             suggested = direct * (1 + value / 100)
             self.calculated_hint.setText(
-                "Con {}% sobre el costo, el precio calculado sería $ {:,.2f}. "
-                "El precio ya cobrado permanece histórico.".format(value, suggested)
+                "El sistema calcularía una venta de $ {:,.2f} con esa regla. "
+                "El precio ya cobrado permanece histórico.".format(suggested)
             )
         else:
-            self.profit_value.setSuffix(" $")
+            self.pricing_rule_label.setText(
+                "Regla configurada: costos directos y resultado real."
+            )
             self.calculated_hint.setText(
                 "Resultado real = venta - costos directos. Puede ser positivo o negativo."
             )
@@ -694,8 +692,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 warranty_applies_override=self.checkout_result.get("warranty_applies_override"),
                 part_usages=parts,
                 technical_costs=costs,
-                technical_pricing_method=self.pricing_combo.currentData(),
-                technical_profit_value=self.profit_value.value(),
                 technical_technician_user_id=technician_id,
                 technical_notes="",
             )
