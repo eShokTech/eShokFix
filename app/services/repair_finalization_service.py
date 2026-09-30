@@ -6,7 +6,7 @@ from app.models.financial_operation import FinancialOperation
 from app.models.financial_payment import FinancialPayment
 from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
 from app.services import financial_service
-from app.services.inventory_service import consume_part_for_repair, PART_NONE
+from app.services.inventory_service import PART_NONE, PART_INVENTORY, PART_EXTERNAL
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services import repair_pos_service
 from app.services import warranty_rule_service
@@ -19,6 +19,7 @@ from app.services.warranty_service import (
     WARRANTY_SOURCE_DEFAULT,
     apply_final_warranty,
 )
+from app.services.repair_technical_service import save_technical_operation
 from app.services.service_order_service import (
     STATUS_ENTREGADO,
     STATUS_LISTO,
@@ -154,6 +155,12 @@ def finalize_repair(
     warranty_applies_override: bool | None = None,
     piece_source: str = PART_NONE,
     inventory_item_id: int | None = None,
+    part_usages: list[dict] | None = None,
+    technical_costs: list[dict] | None = None,
+    technical_pricing_method: str = "DIRECT_COST",
+    technical_profit_value: float = 0.0,
+    technical_technician_user_id: int | None = None,
+    technical_notes: str = "",
     connection=None,
 ) -> RepairFinalizationResult:
     """Cierra una reparación de forma atómica.
@@ -175,8 +182,6 @@ def finalize_repair(
         payment_lines=payment_lines,
         discount=discount,
         print_ticket=print_ticket,
-        piece_source=piece_source,
-        inventory_item_id=inventory_item_id,
         connection=connection,
     )
 
@@ -350,14 +355,28 @@ def finalize_repair(
                 connection=connection,
             )
 
-        # C4: la pieza se descuenta únicamente aquí, dentro de la
-        # misma transacción del cobro. Una falla revierte también el pago,
-        # el cambio, la garantía y el estado ENTREGADO.
-        consume_part_for_repair(
-            service_order_id=service_order_id,
-            source_type=piece_source,
-            inventory_item_id=inventory_item_id,
+        # C4: la operación técnica se registra dentro del mismo cierre.
+        # Puede contener múltiples piezas, cantidades y costos directos.
+        effective_part_usages = part_usages
+        if effective_part_usages is None and piece_source != PART_NONE:
+            effective_part_usages = [{
+                "source_type": piece_source,
+                "inventory_item_id": inventory_item_id,
+                "quantity": 1,
+                "provider_name": "",
+                "unit_cost": 0,
+            }]
+
+        save_technical_operation(
+            service_order_id,
+            technician_user_id=technical_technician_user_id,
+            pricing_method=technical_pricing_method,
+            profit_value=technical_profit_value,
+            costs=technical_costs or [],
+            notes=technical_notes,
             created_by=changed_by,
+            close=True,
+            part_usages=effective_part_usages,
             connection=connection,
         )
 
