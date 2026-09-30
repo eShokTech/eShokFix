@@ -336,6 +336,11 @@ def finalize_repair(
             )
 
         warranty = None
+        configured_conditions = get_repair_warranty_conditions(
+            repair_type_id=order[10],
+            variant_id=order[11],
+            connection=connection,
+        )
 
         if warranty_applies and warranty_days > 0:
             warranty = apply_final_warranty(
@@ -343,14 +348,17 @@ def finalize_repair(
                 warranty_days=warranty_days,
                 source=_source_for_rule(rule),
                 notes=(
-                    "Garantía ajustada manualmente desde el POS para esta venta."
+                    (
+                        "Garantía ajustada manualmente desde el POS para esta venta."
+                        + (
+                            f"\n\nCondiciones: {configured_conditions}"
+                            if configured_conditions
+                            else ""
+                        )
+                    )
                     if warranty_days_override is not None
                     else (
-                        get_repair_warranty_conditions(
-                            repair_type_id=order[10],
-                            variant_id=order[11],
-                            connection=connection,
-                        )
+                        configured_conditions
                         or (
                             f"Regla automática: {rule.code}"
                             if rule is not None
