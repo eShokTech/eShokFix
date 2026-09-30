@@ -65,7 +65,7 @@ def connection(monkeypatch):
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
 
-    def current_order(order_id):
+    def current_order(order_id, connection=None):
         row = conn.execute("""
             SELECT id, folio, client_id, device_id, failure_description, diagnosis,
                    technician, status, price, advance, balance, currency_code,
