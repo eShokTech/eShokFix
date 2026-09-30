@@ -443,15 +443,27 @@ class RepairTechnicalPOSDialog(GlassDialog):
             if variant:
                 text += " " + (variant.code or "") + " " + variant.name
 
-        groups = [
-            (("PANTALL", "DISPLAY", "LCD", "OLED"), ("PANTALL", "DISPLAY", "LCD", "OLED")),
-            (("CENTRO_CARGA", "CENTRO DE CARGA", "CARGA"), ("CARGA", "USB", "TYPE C", "TIPO C", "V8", "PIN")),
-            (("BATER",), ("BATER",)),
-            (("SOFTWARE", "SOFT"), ("SOFTWARE", "SOFT")),
-        ]
-        for needles, keywords in groups:
-            if any(x in text for x in needles):
-                return keywords
+        if any(x in text for x in ("PANTALL", "DISPLAY", "LCD", "OLED")):
+            return ("PANTALL", "DISPLAY", "LCD", "OLED")
+
+        if any(x in text for x in ("CENTRO_CARGA", "CENTRO DE CARGA", "CARGA")):
+            # La variante de centro de carga restringe la búsqueda cuando existe.
+            if "TIPO C" in text or "TYPE C" in text:
+                return ("CARGA", "USB-C", "TYPE C", "TIPO C")
+            if "V8" in text:
+                return ("CARGA", "V8", "MICRO USB")
+            if "PIN" in text:
+                return ("CARGA", "PIN")
+            if "PIEZA COMPLETA" in text or "COMPLETA" in text:
+                return ("CENTRO", "CARGA", "COMPLETA")
+            return ("CENTRO", "CARGA", "USB", "TYPE C", "TIPO C", "V8", "PIN")
+
+        if any(x in text for x in ("BATER",)):
+            return ("BATER",)
+
+        if any(x in text for x in ("SOFTWARE", "SOFT")):
+            return ("SOFTWARE", "SOFT")
+
         return ()
 
     def _refresh_part_search(self, row):
