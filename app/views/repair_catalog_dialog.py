@@ -61,17 +61,6 @@ class RepairTypeDialog(GlassDialog):
             QTextEdit:focus {
                 border: 1px solid rgba(174,136,211,185);
             }
-            QTextEdit {
-                background: rgba(255,255,255,205);
-                color: #403849;
-                border: 1px solid rgba(181,151,211,105);
-                border-radius: 12px;
-                padding: 8px 12px;
-                min-height: 78px;
-            }
-            QTextEdit:focus {
-                border: 1px solid rgba(174,136,211,185);
-            }
             QCheckBox {
                 color: #625a69;
                 spacing: 8px;
@@ -180,6 +169,17 @@ class VariantDialog(GlassDialog):
             }
             QSpinBox:hover {
                 border: 1px solid rgba(174,136,211,145);
+            }
+            QTextEdit {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 78px;
+            }
+            QTextEdit:focus {
+                border: 1px solid rgba(174,136,211,185);
             }
             QCheckBox {
                 color: #625a69;
