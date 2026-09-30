@@ -10,6 +10,7 @@ class RepairTypeVariant:
     warranty_days: int = 0
     applies_warranty: bool = True
     active: bool = True
+    warranty_conditions: str = ""
     notes: str = ""
     created_at: str = ""
     updated_at: str = ""
@@ -24,6 +25,7 @@ class RepairType:
     warranty_days: int = 0
     applies_warranty: bool = True
     active: bool = True
+    warranty_conditions: str = ""
     notes: str = ""
     created_at: str = ""
     updated_at: str = ""
