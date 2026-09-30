@@ -94,7 +94,7 @@ class WarrantyCenterView(QWidget):
         meta = QLabel(f"{warranty.warranty_days} días  ·  Vence {self._format_date(warranty.expires_at)}")
         meta.setStyleSheet("color:#77707E; font-size:11px; background:transparent;")
         info.addLayout(top); info.addWidget(meta)
-        open_button = GlassButton("Abrir", variant=GlassButton.SECONDARY)
+        open_button = GlassButton("Abrir", variant=GlassButton.OUTLINE)
         open_button.setFixedWidth(92); open_button.setFixedHeight(36); open_button.setToolTip("Abrir detalle de la garantía")
         open_button.clicked.connect(lambda checked=False, wid=warranty.id: self._open_warranty(wid))
         layout.addWidget(accent); layout.addLayout(info,1); layout.addWidget(open_button)
