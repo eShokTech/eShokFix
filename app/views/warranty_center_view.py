@@ -23,28 +23,33 @@ class WarrantyCenterView(QWidget):
         root.setContentsMargins(35, 30, 35, 24)
         root.setSpacing(12)
 
+        header = QHBoxLayout()
+        header.setSpacing(12)
+
+        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
+        back.setFixedWidth(125)
+        back.clicked.connect(self.back_requested.emit)
+
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
         title = QLabel("Garantías")
         title.setObjectName("warrantyCenterTitle")
-        root.addWidget(title)
         subtitle = QLabel(
             "Consulta las garantías aplicadas. Doble clic sobre una para abrir su detalle completo."
         )
         subtitle.setObjectName("warrantyCenterSubtitle")
         subtitle.setWordWrap(True)
-        root.addWidget(subtitle)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+
+        header.addWidget(back)
+        header.addLayout(title_box, 1)
+        root.addLayout(header)
 
         self.list_widget = QListWidget()
         self.list_widget.setObjectName("warrantyList")
         self.list_widget.itemDoubleClicked.connect(self._open_selected)
         root.addWidget(self.list_widget, 1)
-
-        actions = QHBoxLayout()
-        actions.setContentsMargins(0, 0, 0, 0)
-        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
-        back.clicked.connect(self.back_requested.emit)
-        actions.addWidget(back)
-        actions.addStretch()
-        root.insertLayout(0, actions)
 
         self.setStyleSheet("""
             QWidget#warrantyCenterView { background: transparent; }\n            QLabel#warrantyCenterTitle { color: #292631; font-size: 25px; font-weight: 700; }
