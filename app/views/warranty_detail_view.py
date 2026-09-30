@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
-from PySide6.QtCore import QPropertyAnimation, QTimer, Qt, QVariantAnimation
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QPropertyAnimation, QTimer, Qt
+from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.client_service import get_client
 from app.services.device_service import get_device
@@ -111,6 +111,11 @@ class WarrantyDetailDialog(GlassDialog):
             )
         else:
             self.status_label.setText(f"EN GARANTÍA  ·  {days_remaining} día{'' if days_remaining == 1 else 's'} restantes")
+            self.status_box.setStyleSheet(
+                "background:rgba(82,184,128,34); "
+                "border:1px solid rgba(82,184,128,92); "
+                "border-radius:14px;"
+            )
             self._start_status_pulse()
 
         folio = order.folio if order else f"#{warranty.service_order_id}"
@@ -129,23 +134,11 @@ class WarrantyDetailDialog(GlassDialog):
         layout.addWidget(label_widget); layout.addWidget(value_widget); return widget
 
     def _start_status_pulse(self):
-        # Respira en verde sin alterar geometría: solo cambia los colores del estado.
-        self._pulse_animation = QVariantAnimation(self)
-        self._pulse_animation.setDuration(2800)
-        self._pulse_animation.setStartValue(0.0)
-        self._pulse_animation.setKeyValueAt(0.5, 1.0)
-        self._pulse_animation.setEndValue(0.0)
-        self._pulse_animation.setLoopCount(-1)
-
-        def update_pulse(value):
-            strength = float(value)
-            bg_alpha = int(28 + (52 * strength))
-            border_alpha = int(82 + (70 * strength))
-            self.status_box.setStyleSheet(
-                f"background:rgba(82,184,128,{bg_alpha}); "
-                f"border:1px solid rgba(82,184,128,{border_alpha}); "
-                "border-radius:14px;"
-            )
+        # La animación afecta únicamente la opacidad del widget completo.
+        # No se modifica el stylesheet ni la geometría durante el pulso.
+        effect = QGraphicsOpacityEffect(self.status_box)
+        effect.setOpacity(1.0)
+        self.status_box.setGraphicsEffect(effect)
 
         self.status_dot.setStyleSheet(
             "color:#4FAF78; font-size:12px; background:transparent;"
@@ -153,7 +146,13 @@ class WarrantyDetailDialog(GlassDialog):
         self.status_label.setStyleSheet(
             "color:#397E59; font-size:12px; font-weight:800; background:transparent;"
         )
-        self._pulse_animation.valueChanged.connect(update_pulse)
+
+        self._pulse_animation = QPropertyAnimation(effect, b"opacity", self)
+        self._pulse_animation.setDuration(2800)
+        self._pulse_animation.setStartValue(0.62)
+        self._pulse_animation.setKeyValueAt(0.5, 1.0)
+        self._pulse_animation.setEndValue(0.62)
+        self._pulse_animation.setLoopCount(-1)
         self._pulse_animation.start()
 
 
