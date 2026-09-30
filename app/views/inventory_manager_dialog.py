@@ -15,8 +15,27 @@ class InventoryManagerDialog(GlassDialog):
         super().__init__(parent, "Inventario técnico")
         self.setMinimumSize(620, 520)
         self.resize(720, 600)
+        self._apply_style()
         self._build_ui()
         self._refresh_items()
+
+    def _apply_style(self):
+        self.setStyleSheet("""
+            QLabel { color:#292532; font-family:"Segoe UI"; }
+            QLineEdit, QDoubleSpinBox {
+                background:rgba(255,255,255,205);
+                color:#27202F;
+                border:1px solid rgba(220,207,234,225);
+                border-radius:11px;
+                padding:7px 10px;
+                min-height:36px;
+                font-size:12px;
+            }
+            QLineEdit:focus, QDoubleSpinBox:focus {
+                background:rgba(255,255,255,238);
+                border:1px solid #9568C9;
+            }
+        """)
 
     def _build_ui(self):
         root = QVBoxLayout(self)
