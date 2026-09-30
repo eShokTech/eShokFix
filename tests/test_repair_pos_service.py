@@ -135,7 +135,7 @@ def test_usd_change_is_calculated_in_usd_then_converted_to_base(order, monkeypat
 
 def test_piece_selection_is_validated_without_consuming_stock(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
-    monkeypatch.setattr(repair_pos_service, "validate_part_selection", lambda source, item: None)
+    monkeypatch.setattr(repair_pos_service, "validate_part_selection", lambda source, item, connection=None: None)
     draft = repair_pos_service.prepare_repair_pos(
         1,
         [RepairPaymentLine("EFECTIVO", 1500)],
