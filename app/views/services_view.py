@@ -49,6 +49,7 @@ from app.ui.components.glass_message_box import GlassMessageBox
 
 class ServicesView(QWidget):
     clients_requested = Signal()
+    warranty_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -141,6 +142,35 @@ class ServicesView(QWidget):
 
         header.addWidget(
             self.clients_button
+        )
+
+        self.warranty_button = GlassButton(
+            "Garantías",
+            variant=GlassButton.SECONDARY,
+        )
+
+        self.warranty_button.setObjectName(
+            "secondaryButton"
+        )
+
+        self.warranty_button.setMinimumWidth(
+            140
+        )
+
+        self.warranty_button.setMinimumHeight(
+            42
+        )
+
+        self.warranty_button.setCursor(
+            Qt.CursorShape.PointingHandCursor
+        )
+
+        self.warranty_button.clicked.connect(
+            self.warranty_requested.emit
+        )
+
+        header.addWidget(
+            self.warranty_button
         )
 
         self.new_button = GlassButton(
