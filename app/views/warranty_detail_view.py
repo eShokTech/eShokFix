@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from PySide6.QtCore import QPropertyAnimation, QTimer, Qt
+from PySide6.QtCore import QPropertyAnimation, QTimer, Qt, QVariantAnimation
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.client_service import get_client
@@ -125,19 +125,23 @@ class WarrantyDetailDialog(GlassDialog):
         layout.addWidget(label_widget); layout.addWidget(value_widget); return widget
 
     def _start_status_pulse(self):
-        # Animate only opacity so geometry, border and border-radius never change.
-        from PySide6.QtWidgets import QGraphicsOpacityEffect
-
-        effect = QGraphicsOpacityEffect(self.status_box)
-        effect.setOpacity(1.0)
-        self.status_box.setGraphicsEffect(effect)
-
-        self._pulse_animation = QPropertyAnimation(effect, b"opacity", self)
-        self._pulse_animation.setDuration(900)
-        self._pulse_animation.setKeyValueAt(0.0, 1.0)
-        self._pulse_animation.setKeyValueAt(0.5, 0.48)
-        self._pulse_animation.setKeyValueAt(1.0, 1.0)
+        # Respira en morado: sube y baja la intensidad del fondo sin tocar geometría.
+        self._pulse_animation = QVariantAnimation(self)
+        self._pulse_animation.setDuration(2600)
+        self._pulse_animation.setStartValue(28)
+        self._pulse_animation.setKeyValueAt(0.5, 92)
+        self._pulse_animation.setEndValue(28)
         self._pulse_animation.setLoopCount(-1)
+
+        def update_pulse(value):
+            alpha = int(value)
+            self.status_box.setStyleSheet(
+                f"background:rgba(147,103,207,{alpha}); "
+                "border:1px solid rgba(147,103,207,82); "
+                "border-radius:14px;"
+            )
+
+        self._pulse_animation.valueChanged.connect(update_pulse)
         self._pulse_animation.start()
 
 
