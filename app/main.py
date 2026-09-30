@@ -363,6 +363,8 @@ class MainWindow(QMainWindow):
                 self.home_page.refresh_data()
             elif index == 2:
                 self.services_page.load_orders()
+            elif index == 7:
+                self.warranty_page.refresh_data()
 
         apply_page()
 
