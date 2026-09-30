@@ -102,9 +102,13 @@ class WarrantyDetailDialog(GlassDialog):
         days_remaining = (expiration - today).days if expiration else 0
         if expired:
             self.status_label.setText("VENCIDA")
-            self.status_label.setStyleSheet("color:#A34F63; font-size:12px; font-weight:800; background:transparent;")
-            self.status_dot.setStyleSheet("color:#C46674; font-size:12px; background:transparent;")
-            self.status_box.setStyleSheet("background:rgba(196,102,116,28); border:1px solid rgba(196,102,116,92); border-radius:14px;")
+            self.status_label.setStyleSheet("color:#65449D; font-size:12px; font-weight:800; background:transparent;")
+            self.status_dot.setStyleSheet("color:#8E6CCF; font-size:12px; background:transparent;")
+            self.status_box.setStyleSheet(
+                "background:rgba(147,103,207,28); "
+                "border:1px solid rgba(147,103,207,82); "
+                "border-radius:14px;"
+            )
         else:
             self.status_label.setText(f"EN GARANTÍA  ·  {days_remaining} día{'' if days_remaining == 1 else 's'} restantes")
             self._start_status_pulse()
@@ -125,22 +129,30 @@ class WarrantyDetailDialog(GlassDialog):
         layout.addWidget(label_widget); layout.addWidget(value_widget); return widget
 
     def _start_status_pulse(self):
-        # Respira en morado: sube y baja la intensidad del fondo sin tocar geometría.
+        # Respira en verde sin alterar geometría: solo cambia los colores del estado.
         self._pulse_animation = QVariantAnimation(self)
-        self._pulse_animation.setDuration(2600)
-        self._pulse_animation.setStartValue(28)
-        self._pulse_animation.setKeyValueAt(0.5, 92)
-        self._pulse_animation.setEndValue(28)
+        self._pulse_animation.setDuration(2800)
+        self._pulse_animation.setStartValue(0.0)
+        self._pulse_animation.setKeyValueAt(0.5, 1.0)
+        self._pulse_animation.setEndValue(0.0)
         self._pulse_animation.setLoopCount(-1)
 
         def update_pulse(value):
-            alpha = int(value)
+            strength = float(value)
+            bg_alpha = int(28 + (52 * strength))
+            border_alpha = int(82 + (70 * strength))
             self.status_box.setStyleSheet(
-                f"background:rgba(147,103,207,{alpha}); "
-                "border:1px solid rgba(147,103,207,82); "
+                f"background:rgba(82,184,128,{bg_alpha}); "
+                f"border:1px solid rgba(82,184,128,{border_alpha}); "
                 "border-radius:14px;"
             )
 
+        self.status_dot.setStyleSheet(
+            "color:#4FAF78; font-size:12px; background:transparent;"
+        )
+        self.status_label.setStyleSheet(
+            "color:#397E59; font-size:12px; font-weight:800; background:transparent;"
+        )
         self._pulse_animation.valueChanged.connect(update_pulse)
         self._pulse_animation.start()
 
