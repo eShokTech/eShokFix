@@ -39,6 +39,10 @@ class WarrantyDetailDialog(GlassDialog):
 
         self.status_box = QFrame()
         self.status_box.setObjectName("warrantyStatus")
+        self.status_box.setStyleSheet(
+            "background-color: rgba(147,103,207,34); "
+            "border: 1px solid rgba(147,103,207,100); border-radius: 16px;"
+        )
         status_layout = QHBoxLayout(self.status_box)
         status_layout.setContentsMargins(18, 12, 18, 12)
         self.status_label = QLabel("—")
@@ -67,11 +71,6 @@ class WarrantyDetailDialog(GlassDialog):
         self.setStyleSheet("""
             QLabel#warrantyTitle { color: #292631; font-size: 25px; font-weight: 700; }
             QLabel#warrantySubtitle { color: #898391; font-size: 12px; }
-            QFrame#warrantyStatus {
-                background-color: rgba(147,103,207,34);
-                border: 1px solid rgba(147,103,207,100);
-                border-radius: 16px;
-            }
             QLabel#warrantyStatusText { color: #6C4AB6; font-size: 15px; font-weight: 800; }
             QLabel#warrantyInfo { color: #4F4858; font-size: 13px; }
             QLabel#warrantyConditions {
