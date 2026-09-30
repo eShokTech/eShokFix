@@ -61,6 +61,7 @@ def get_repair_types(active_only=False, connection=None):
                         warranty_days,
                         applies_warranty,
                         active,
+                        warranty_conditions,
                         notes,
                         created_at,
                         updated_at
@@ -92,7 +93,7 @@ def get_repair_type(repair_type_id, include_variants=True, connection=None):
         variants = []
         if include_variants:
             variants = [_row_variant(v) for v in connection.execute(
-                "SELECT id, repair_type_id, code, name, warranty_days, applies_warranty, active, notes, created_at, updated_at FROM repair_type_variants WHERE repair_type_id = ? ORDER BY active DESC, name COLLATE NOCASE ASC, id ASC",
+                "SELECT id, repair_type_id, code, name, warranty_days, applies_warranty, active, warranty_conditions, notes, created_at, updated_at FROM repair_type_variants WHERE repair_type_id = ? ORDER BY active DESC, name COLLATE NOCASE ASC, id ASC",
                 (repair_type_id,),
             ).fetchall()]
         return _row_type(row, variants)
@@ -147,18 +148,18 @@ def save_repair_variant(variant, connection=None):
         now = _now()
         if variant.id is None:
             cur = connection.execute(
-                "INSERT INTO repair_type_variants (repair_type_id, code, name, warranty_days, applies_warranty, active, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (variant.repair_type_id, variant.code, variant.name, variant.warranty_days, int(bool(variant.applies_warranty)), int(bool(variant.active)), variant.notes, now),
+                "INSERT INTO repair_type_variants (repair_type_id, code, name, warranty_days, applies_warranty, active, warranty_conditions, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (variant.repair_type_id, variant.code, variant.name, variant.warranty_days, int(bool(variant.applies_warranty)), int(bool(variant.active)), variant.warranty_conditions, variant.notes, now),
             )
             variant.id = cur.lastrowid
         else:
             connection.execute(
-                "UPDATE repair_type_variants SET code=?, name=?, warranty_days=?, applies_warranty=?, active=?, notes=?, updated_at=? WHERE id=?",
-                (variant.code, variant.name, variant.warranty_days, int(bool(variant.applies_warranty)), int(bool(variant.active)), variant.notes, now, variant.id),
+                "UPDATE repair_type_variants SET code=?, name=?, warranty_days=?, applies_warranty=?, active=?, warranty_conditions=?, notes=?, updated_at=? WHERE id=?",
+                (variant.code, variant.name, variant.warranty_days, int(bool(variant.applies_warranty)), int(bool(variant.active)), variant.warranty_conditions, variant.notes, now, variant.id),
             )
         if owns:
             connection.commit()
-        return _row_variant(connection.execute("SELECT id, repair_type_id, code, name, warranty_days, applies_warranty, active, notes, created_at, updated_at FROM repair_type_variants WHERE id=?", (variant.id,)).fetchone())
+        return _row_variant(connection.execute("SELECT id, repair_type_id, code, name, warranty_days, applies_warranty, active, warranty_conditions, notes, created_at, updated_at FROM repair_type_variants WHERE id=?", (variant.id,)).fetchone())
     except Exception:
         if owns:
             connection.rollback()
