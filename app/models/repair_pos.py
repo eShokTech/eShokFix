@@ -37,6 +37,8 @@ class RepairPOSDraft:
     total_received_base: float = 0.0
     total_change_base: float = 0.0
     print_ticket: bool = True
+    piece_source: str = "NONE"
+    inventory_item_id: int | None = None
 
     @property
     def is_fully_paid(self) -> bool:
