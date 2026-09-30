@@ -618,7 +618,7 @@ class RepairPOSDialog(GlassDialog):
         footer.setSpacing(8)
 
         fh = QLabel(
-            "Al cobrar, el expediente pasará a ENTREGADO y se aplicará la garantía correspondiente."
+            "El cobro registra el pago. Después se abrirá POS Técnico para completar la operación interna."
         )
         fh.setObjectName("FooterHint")
         fh.setWordWrap(True)
@@ -633,23 +633,38 @@ class RepairPOSDialog(GlassDialog):
         cancel.setDefault(False)
         cancel.clicked.connect(self.reject)
 
-        continue_button = GlassButton(
-            "Continuar a POS Técnico",
-            variant=GlassButton.PRIMARY,
+        no_ticket = GlassButton(
+            "Cobrar sin ticket",
+            variant=GlassButton.SECONDARY,
         )
-        continue_button.setMinimumWidth(175)
-        continue_button.setAutoDefault(False)
-        continue_button.setDefault(False)
-        continue_button.clicked.connect(
+        no_ticket.setMinimumWidth(135)
+        no_ticket.setAutoDefault(False)
+        no_ticket.setDefault(False)
+        no_ticket.clicked.connect(
             lambda: self.submit(False)
         )
 
+        print_ticket = GlassButton(
+            "Cobrar e imprimir",
+            variant=GlassButton.PRIMARY,
+        )
+        print_ticket.setMinimumWidth(135)
+        print_ticket.setAutoDefault(False)
+        print_ticket.setDefault(False)
+        print_ticket.clicked.connect(
+            lambda: self.submit(True)
+        )
+
         self.cancel_button = cancel
-        self.continue_button = continue_button
-        self.charge_button = continue_button
+        self.no_ticket_button = no_ticket
+        self.print_ticket_button = print_ticket
+        # Compatibilidad con el control de foco existente.
+        self.continue_button = print_ticket
+        self.charge_button = print_ticket
 
         footer.addWidget(cancel)
-        footer.addWidget(continue_button)
+        footer.addWidget(no_ticket)
+        footer.addWidget(print_ticket)
         root.addLayout(footer)
 
         self.cobro_input.textChanged.connect(
