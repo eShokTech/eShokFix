@@ -396,6 +396,19 @@ def finalize_repair(
                 connection=connection,
             )
 
+        # Sincronizamos el resumen del expediente con la garantía que acaba
+        # de quedar oficialmente registrada. La fecha exacta vive en
+        # service_order_warranties, pero warranty_days debe quedar disponible
+        # también en el expediente para búsquedas, listados y compatibilidad.
+        connection.execute(
+            """
+            UPDATE service_orders
+            SET warranty_days = ?
+            WHERE id = ?
+            """,
+            (warranty_days if warranty_applies else 0, service_order_id),
+        )
+
         closed_operation = financial_service.close_operation(
             operation.id,
             closed_by=changed_by,
