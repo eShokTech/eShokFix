@@ -1,0 +1,177 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.models.service_order import ServiceOrder
+from app.services import repair_pos_service
+from app.services import repair_technical_service
+from app.services import inventory_service
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def connection(monkeypatch):
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript("""
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE,
+        password_hash TEXT,
+        role TEXT DEFAULT 'USER',
+        active INTEGER DEFAULT 1,
+        must_change_password INTEGER DEFAULT 0,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT
+    );
+    CREATE TABLE service_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        folio TEXT NOT NULL,
+        client_id INTEGER,
+        device_id INTEGER,
+        failure_description TEXT NOT NULL,
+        diagnosis TEXT DEFAULT '',
+        technician TEXT DEFAULT '',
+        status TEXT NOT NULL,
+        price REAL DEFAULT 0,
+        advance REAL DEFAULT 0,
+        balance REAL DEFAULT 0,
+        currency_code TEXT DEFAULT 'MXN',
+        payment_method TEXT DEFAULT '',
+        received_at TEXT DEFAULT '',
+        estimated_delivery_at TEXT DEFAULT '',
+        warranty_days INTEGER DEFAULT 0,
+        completed_at TEXT DEFAULT '',
+        delivered_at TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        customer_name TEXT DEFAULT '',
+        customer_phone TEXT DEFAULT '',
+        public_token TEXT DEFAULT '',
+        include_qr INTEGER DEFAULT 0,
+        repair_type_id INTEGER,
+        repair_variant_id INTEGER
+    );
+    """)
+    for name in (
+        "008_service_order_status_timestamps.sql",
+        "021_repair_catalog.sql",
+        "022_service_order_repair_type.sql",
+        "026_inventory_repair_parts.sql",
+        "027_repair_technical_operation.sql",
+        "028_repair_external_piece_name.sql",
+    ):
+        conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+
+    conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('tecnico','x','TECNICO')")
+    conn.execute("INSERT INTO clients (name) VALUES ('Cliente')")
+    conn.execute("""
+        INSERT INTO service_orders
+        (folio, client_id, failure_description, status, price, balance, currency_code)
+        VALUES ('ORD-TECH-01', 1, 'Cambio de pantalla', 'LISTO', 700, 700, 'MXN')
+    """)
+    conn.commit()
+
+    def current_order(order_id, connection=None):
+        row = conn.execute("""
+            SELECT id, folio, client_id, device_id, failure_description, diagnosis,
+                   technician, status, price, advance, balance, currency_code,
+                   payment_method, received_at, estimated_delivery_at, warranty_days,
+                   completed_at, delivered_at, notes, created_at, updated_at,
+                   customer_name, customer_phone, public_token, include_qr,
+                   repair_type_id, repair_variant_id
+            FROM service_orders WHERE id = ?
+        """, (order_id,)).fetchone()
+        return ServiceOrder(
+            id=row[0], folio=row[1], client_id=row[2], device_id=row[3],
+            failure_description=row[4], diagnosis=row[5], technician=row[6],
+            status=row[7], price=row[8], advance=row[9], balance=row[10],
+            currency_code=row[11], payment_method=row[12], received_at=row[13],
+            estimated_delivery_at=row[14], warranty_days=row[15],
+            completed_at=row[16], delivered_at=row[17], notes=row[18],
+            created_at=row[19], updated_at=row[20], customer_name=row[21],
+            customer_phone=row[22], public_token=row[23], include_qr=bool(row[24])
+        )
+
+    monkeypatch.setattr(repair_technical_service, "get_service_order", current_order)
+    yield conn
+    conn.close()
+
+
+def test_technical_operation_calculates_real_result_and_consumes_multiple_parts(connection):
+    first = inventory_service.create_inventory_item(
+        "Pantalla OLED", stock=2, unit_cost=200, connection=connection
+    )
+    second = inventory_service.create_inventory_item(
+        "Adhesivo", stock=5, unit_cost=20, connection=connection
+    )
+
+    result = repair_technical_service.save_technical_operation(
+        1,
+        technician_user_id=1,
+        pricing_method=repair_technical_service.PRICING_DIRECT_COST,
+        costs=[
+            {"concept_type": "LABOR", "label": "Mano de obra", "amount": 100},
+            {"concept_type": "OTHER", "label": "Envío", "amount": 50},
+        ],
+        created_by=1,
+        close=True,
+        part_usages=[
+            {
+                "source_type": "INVENTORY",
+                "inventory_item_id": first.id,
+                "quantity": 1,
+                "piece_name": first.name,
+                "unit_cost": first.unit_cost,
+            },
+            {
+                "source_type": "INVENTORY",
+                "inventory_item_id": second.id,
+                "quantity": 2,
+                "piece_name": second.name,
+                "unit_cost": second.unit_cost,
+            },
+        ],
+        connection=connection,
+    )
+
+    # 200 + (2 * 20) + 100 + 50 = 390; venta 700; resultado 310.
+    assert result["direct_cost_total"] == pytest.approx(390)
+    assert result["profit_amount"] == pytest.approx(310)
+    assert result["result_amount"] == pytest.approx(310)
+    assert result["status"] == "CLOSED"
+    assert inventory_service.get_inventory_item(first.id, connection).stock == pytest.approx(1)
+    assert inventory_service.get_inventory_item(second.id, connection).stock == pytest.approx(3)
+
+
+def test_external_piece_keeps_provider_and_cost_inside_repair(connection):
+    result = repair_technical_service.save_technical_operation(
+        1,
+        technician_user_id=1,
+        costs=[],
+        created_by=1,
+        close=True,
+        part_usages=[
+            {
+                "source_type": "EXTERNAL",
+                "quantity": 1,
+                "piece_name": "Pantalla OLED externa",
+                "provider_name": "Proveedor local",
+                "unit_cost": 450,
+            }
+        ],
+        connection=connection,
+    )
+
+    assert result["direct_cost_total"] == pytest.approx(450)
+    assert connection.execute(
+        "SELECT piece_name, provider_name, unit_cost FROM repair_part_usage WHERE service_order_id=1"
+    ).fetchone() == ("Pantalla OLED externa", "Proveedor local", 450)
