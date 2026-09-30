@@ -68,7 +68,7 @@ class WarrantyDetailDialog(GlassDialog):
             QLabel#warrantyTitle { color: #292631; font-size: 25px; font-weight: 700; }
             QLabel#warrantySubtitle { color: #898391; font-size: 12px; }
             QFrame#warrantyStatus {
-                background: rgba(147,103,207,34);
+                background-color: rgba(147,103,207,34);
                 border: 1px solid rgba(147,103,207,100);
                 border-radius: 16px;
             }
@@ -119,8 +119,8 @@ class WarrantyDetailDialog(GlassDialog):
                 "color: #A34F63; font-size: 15px; font-weight: 800;"
             )
             self.status_box.setStyleSheet(
-                "QFrame#warrantyStatus { background: rgba(196,102,116,34); "
-                "border: 1px solid rgba(196,102,116,115); border-radius: 16px; }"
+                "background-color: rgba(196,102,116,34); "
+                "border: 1px solid rgba(196,102,116,115); border-radius: 16px;"
             )
         else:
             self.status_label.setText(
@@ -159,8 +159,8 @@ class WarrantyDetailDialog(GlassDialog):
         self._pulse_on = not self._pulse_on
         alpha = 58 if self._pulse_on else 30
         self.status_box.setStyleSheet(
-            f"QFrame#warrantyStatus {{ background: rgba(147,103,207,{alpha}); "
-            "border: 1px solid rgba(147,103,207,105); border-radius: 16px; }}"
+            f"background-color: rgba(147,103,207,{alpha}); "
+            "border: 1px solid rgba(147,103,207,105); border-radius: 16px;"
         )
 
     @staticmethod
