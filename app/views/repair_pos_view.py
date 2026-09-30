@@ -7,7 +7,6 @@ from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent,
 from PySide6.QtGui import QGuiApplication
 
 from app.models.repair_pos import RepairPaymentLine
-from app.services.repair_finalization_service import finalize_repair
 from app.services.auth_service import authenticate_admin_password
 from app.services.repair_pos_service import (
 
@@ -18,8 +17,6 @@ from app.services.repair_pos_service import (
     prepare_repair_pos,
 )
 from app.services.service_order_service import get_service_order
-from app.services.inventory_service import PART_EXTERNAL, PART_INVENTORY, PART_NONE, get_inventory_items
-from app.views.inventory_manager_dialog import InventoryManagerDialog
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
@@ -1246,13 +1243,10 @@ class RepairPOSDialog(GlassDialog):
 
     def refresh_payment_totals(self):
         try:
-            piece_source, inventory_item_id = self._piece_selection_payload()
             draft = prepare_repair_pos(
                 self.order_id,
                 self.collect_lines(),
                 discount=self.discount_value,
-                piece_source=piece_source,
-                inventory_item_id=inventory_item_id,
             )
             code = draft.currency_code
 
