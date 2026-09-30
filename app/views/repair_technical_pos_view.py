@@ -1,6 +1,6 @@
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QComboBox, QSpinBox,
-    QDoubleSpinBox, QCheckBox, QWidget, QScrollArea
+    QDoubleSpinBox, QCheckBox, QWidget, QScrollArea, QFrame
 )
 from PySide6.QtCore import Qt
 
@@ -123,7 +123,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         scroll.setStyleSheet("QScrollArea { background: transparent; border: none; }")
 
         body = QWidget()
