@@ -2,6 +2,7 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
     QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox,
+    QTabWidget,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent, Signal
 from PySide6.QtGui import QGuiApplication
@@ -19,6 +20,7 @@ from app.services.repair_pos_service import (
 )
 from app.services.service_order_service import get_service_order
 from app.services.inventory_service import PART_EXTERNAL, PART_INVENTORY, PART_NONE, get_inventory_items
+from app.services.repair_type_service import get_repair_type
 from app.views.inventory_manager_dialog import InventoryManagerDialog
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
@@ -288,6 +290,34 @@ class RepairPOSDialog(GlassDialog):
             QLabel#ContextValue { color: #5E437F; font-size: 13px; font-weight: 700; }
             QLabel#WarrantyValue { color: #5E437F; font-size: 17px; font-weight: 700; }
             QLabel#FooterHint { color: #887C94; font-size: 11px; }
+
+            QTabWidget#RepairPOSTabs::pane {
+                border: 1px solid rgba(220, 207, 234, 180);
+                border-radius: 18px;
+                background: transparent;
+                top: -1px;
+            }
+            QTabBar::tab {
+                background: rgba(255,255,255,145);
+                color: #756A85;
+                border: 1px solid rgba(220,207,234,170);
+                border-bottom: none;
+                border-top-left-radius: 12px;
+                border-top-right-radius: 12px;
+                padding: 9px 18px;
+                margin-right: 5px;
+                min-width: 150px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            QTabBar::tab:selected {
+                background: rgba(238,229,249,235);
+                color: #6C4AB6;
+                border-color: #B99BDD;
+            }
+            QTabBar::tab:hover {
+                background: rgba(248,244,252,225);
+            }
             """
         )
 
@@ -487,7 +517,6 @@ class RepairPOSDialog(GlassDialog):
         self.piece_info.setWordWrap(True)
         piece_layout.addWidget(self.piece_info)
 
-        pl.addWidget(piece_card)
         pl.addStretch()
 
         self._refresh_piece_selector()
@@ -673,7 +702,41 @@ class RepairPOSDialog(GlassDialog):
         right.addWidget(warranty, 0)
 
         body.addLayout(right, 6)
-        root.addLayout(body, 1)
+
+        # El checkout financiero y la operación técnica viven en pestañas
+        # separadas. El cobro no debe cargar con el inventario de reparación.
+        self.pos_tabs = QTabWidget()
+        self.pos_tabs.setObjectName("RepairPOSTabs")
+        self.pos_tabs.setDocumentMode(True)
+
+        cobro_page = QWidget()
+        cobro_layout = QVBoxLayout(cobro_page)
+        cobro_layout.setContentsMargins(0, 0, 0, 0)
+        cobro_layout.addLayout(body)
+
+        tecnico_page = QWidget()
+        tecnico_layout = QVBoxLayout(tecnico_page)
+        tecnico_layout.setContentsMargins(0, 0, 0, 0)
+        tecnico_layout.setSpacing(10)
+
+        tecnico_header = QVBoxLayout()
+        tecnico_header.setSpacing(2)
+        tecnico_title = QLabel("POS Técnico")
+        tecnico_title.setObjectName("SectionTitle")
+        tecnico_title.setStyleSheet("font-size:18px;font-weight:800;color:#5E437F;")
+        tecnico_context = QLabel("")
+        tecnico_context.setObjectName("SectionHint")
+        tecnico_context.setWordWrap(True)
+        self.technical_context_label = tecnico_context
+        tecnico_header.addWidget(tecnico_title)
+        tecnico_header.addWidget(tecnico_context)
+        tecnico_layout.addLayout(tecnico_header)
+        tecnico_layout.addWidget(piece_card)
+        tecnico_layout.addStretch()
+
+        self.pos_tabs.addTab(cobro_page, "Cobro de reparación")
+        self.pos_tabs.addTab(tecnico_page, "POS Técnico")
+        root.addWidget(self.pos_tabs, 1)
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
@@ -1204,18 +1267,70 @@ class RepairPOSDialog(GlassDialog):
     # Repair part / inventory
     # =============================================================
 
+    def _technical_inventory_keywords(self):
+        repair = get_repair_type(
+            self.order.repair_type_id,
+        ) if self.order.repair_type_id else None
+        if repair is None:
+            return "Inventario técnico", []
+
+        code = (repair.code or "").upper()
+        name = (repair.name or "").upper()
+        text = f"{code} {name}"
+
+        groups = [
+            (("PANTALL", "DISPLAY", "LCD", "OLED"), "Pantallas", ("PANTALL", "DISPLAY", "LCD", "OLED")),
+            (("CENTRO_CARGA", "CENTRO DE CARGA", "CARGA"), "Centro de carga", ("CARGA", "USB", "TYPE C", "TIPO C", "V8", "PIN")),
+            (("BATER",), "Baterías", ("BATER",)),
+            (("SOFTWARE", "SOFT"), "Software", ("SOFTWARE", "SOFT")),
+            (("DIAGN",), "Diagnóstico", ("DIAGN",)),
+        ]
+        for needles, label, keywords in groups:
+            if any(needle in text for needle in needles):
+                return label, keywords
+        return repair.name or "Inventario técnico", ()
+
     def _refresh_piece_selector(self):
         current_id = self.piece_selector.currentData() if hasattr(self.piece_selector, "currentData") else None
         items = get_inventory_items()
+        context_label, keywords = self._technical_inventory_keywords()
+
+        if hasattr(self, "technical_context_label"):
+            if keywords:
+                self.technical_context_label.setText(
+                    f"Reparación seleccionada: {context_label}. "
+                    "Aquí solo se muestran piezas relacionadas con esta operación."
+                )
+            else:
+                self.technical_context_label.setText(
+                    "Esta reparación no tiene una familia de inventario técnico definida todavía."
+                )
+
         self.piece_selector.clear()
         self.piece_selector.addItem("Sin pieza de inventario", None)
+
+        filtered = []
         for item in items:
+            haystack = " ".join(
+                str(value or "") for value in (item.category, item.name, item.sku)
+            ).upper()
+            if keywords and not any(keyword in haystack for keyword in keywords):
+                continue
+            filtered.append(item)
+
+        for item in filtered:
             label = "{}{} · {} pzas".format(
                 f"[{item.sku}] " if item.sku else "",
                 item.name,
                 int(item.stock) if item.stock.is_integer() else item.stock,
             )
             self.piece_selector.addItem(label, item.id)
+
+        self.piece_info.setText(
+            f"{context_label}: selecciona la pieza que se instalará."
+            if keywords
+            else "Sin pieza de inventario registrada para esta reparación."
+        )
         if current_id is not None:
             for index in range(self.piece_selector.count()):
                 if self.piece_selector.itemData(index) == current_id:
