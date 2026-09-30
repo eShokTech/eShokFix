@@ -3,7 +3,11 @@ from pathlib import Path
 
 from app.models.warranty_rule import WarrantyRule
 from app.services import warranty_rule_service
-from app.services.repair_type_service import get_repair_types
+from app.services.repair_type_service import (
+    get_repair_types,
+    get_repair_warranty_conditions,
+    save_repair_variant,
+)
 
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "015_warranty_rules.sql"
@@ -200,9 +204,6 @@ def test_variant_conditions_override_parent_when_configured():
         )
         variant = next(v for v in center.variants if v.code == "TIPO_C")
         variant.warranty_conditions = "Solo cubre defecto de instalación de Tipo C."
-        warranty_rule_service.get_warranty_rules(connection=conn)
-
-        from app.services.repair_type_service import save_repair_variant, get_repair_warranty_conditions
         save_repair_variant(variant, connection=conn)
 
         conditions = get_repair_warranty_conditions(
