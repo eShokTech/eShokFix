@@ -13,13 +13,13 @@ def order(monkeypatch):
 
 
 def test_prepare_requires_listo(monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: ServiceOrder(id=1, status=service_order_service.STATUS_EN_REPARACION, price=2000))
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: ServiceOrder(id=1, status=service_order_service.STATUS_EN_REPARACION, price=2000))
     with pytest.raises(ValueError, match="LISTO"):
         repair_pos_service.prepare_repair_pos(1)
 
 
 def test_prepare_recognizes_advance_only_at_checkout(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     draft = repair_pos_service.prepare_repair_pos(1)
     assert draft.total == 2000
     assert draft.advance_recognized == 500
@@ -28,7 +28,7 @@ def test_prepare_recognizes_advance_only_at_checkout(order, monkeypatch):
 
 
 def test_multiple_payment_methods_and_change(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     lines = [
         RepairPaymentLine("EFECTIVO", 1000),
         RepairPaymentLine("TARJETA", 500, reference="REF-TARJETA"),
@@ -42,7 +42,7 @@ def test_multiple_payment_methods_and_change(order, monkeypatch):
 
 
 def test_cash_change_rounds_to_half_or_whole_peso(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
 
     # Saldo 1500.00. Los 6.40, 6.54, 6.55 y 6.70 son
     # ejemplos del redondeo que verá el cajero en cambio.
@@ -55,13 +55,13 @@ def test_cash_change_rounds_to_half_or_whole_peso(order, monkeypatch):
 
 
 def test_underpayment_is_rejected(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     with pytest.raises(ValueError, match="insuficiente"):
         repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 1499)])
 
 
 def test_usd_payment_uses_exchange_rate(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     monkeypatch.setattr(repair_pos_service, "get_exchange_rate", lambda code, base: 20.0 if code == "USD" else 1.0)
     draft = repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 100, "USD", 20)])
     assert draft.is_fully_paid
@@ -72,25 +72,25 @@ def test_usd_payment_uses_exchange_rate(order, monkeypatch):
 
 
 def test_secondary_currency_requires_cash(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     with pytest.raises(ValueError, match="solo puede cobrarse en efectivo"):
         repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TARJETA", 75, "USD", 20, "ABC")])
 
 
 def test_transfer_requires_reference(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     with pytest.raises(ValueError, match="requiere una referencia"):
         repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TRANSFERENCIA", 1500, "MXN", 1, "")])
 
 
 def test_card_requires_reference(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     with pytest.raises(ValueError, match="requiere una referencia"):
         repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("TARJETA", 1500, "MXN", 1, "")])
 
 
 def test_print_mode_does_not_change_financial_values(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     lines = [RepairPaymentLine("EFECTIVO", 1500)]
     a = repair_pos_service.prepare_repair_pos(1, lines, print_ticket=True)
     b = repair_pos_service.prepare_repair_pos(1, lines, print_ticket=False)
@@ -101,7 +101,7 @@ def test_print_mode_does_not_change_financial_values(order, monkeypatch):
 
 
 def test_cancel_does_not_keep_payment_state(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     draft = repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 1500)])
     cancelled = repair_pos_service.cancel_repair_pos(draft)
     assert cancelled.payments == []
@@ -110,7 +110,7 @@ def test_cancel_does_not_keep_payment_state(order, monkeypatch):
 
 
 def test_non_cash_overpayment_is_rejected(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     with pytest.raises(ValueError, match="no puede generar cambio"):
         repair_pos_service.prepare_repair_pos(
             1,
@@ -119,7 +119,7 @@ def test_non_cash_overpayment_is_rejected(order, monkeypatch):
 
 
 def test_usd_change_is_calculated_in_usd_then_converted_to_base(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     monkeypatch.setattr(repair_pos_service, "get_exchange_rate", lambda code, base: 18.50 if code == "USD" else 1.0)
     # Saldo 1500 MXN = 81.081... USD. Al recibir 85 USD,
     # el cambio físico correcto es 3.91 USD, no una conversión del cambio
@@ -134,7 +134,7 @@ def test_usd_change_is_calculated_in_usd_then_converted_to_base(order, monkeypat
 
 
 def test_piece_selection_is_validated_without_consuming_stock(order, monkeypatch):
-    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
     monkeypatch.setattr(repair_pos_service, "validate_part_selection", lambda source, item, connection=None: None)
     draft = repair_pos_service.prepare_repair_pos(
         1,
