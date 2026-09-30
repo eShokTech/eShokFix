@@ -59,7 +59,8 @@ def connection(monkeypatch):
                  "015_warranty_rules.sql",
                  "021_repair_catalog.sql",
                  "022_service_order_repair_type.sql",
-                 "023_final_evidence_warning.sql"):
+                 "023_final_evidence_warning.sql",
+                 "026_inventory_repair_parts.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
@@ -265,3 +266,63 @@ def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch)
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties"
     ).fetchone()[0] == 0
+
+
+def test_finalize_consumes_inventory_piece_only_at_final_close(connection, order):
+    connection.execute("INSERT INTO inventory_items (name, stock, minimum_stock) VALUES ('Pantalla OLED', 2, 0)")
+    item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Pantalla OLED'").fetchone()[0]
+    connection.commit()
+
+    result = repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        changed_by=1,
+        piece_source="INVENTORY",
+        inventory_item_id=item_id,
+        connection=connection,
+    )
+
+    assert result.status == "ENTREGADO"
+    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(1)
+    assert connection.execute(
+        "SELECT source_type, inventory_item_id FROM repair_part_usage WHERE service_order_id=?", (order,)
+    ).fetchone() == ("INVENTORY", item_id)
+
+
+def test_external_piece_does_not_consume_inventory(connection, order):
+    connection.execute("INSERT INTO inventory_items (name, stock) VALUES ('Pantalla externa disponible', 2)")
+    item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Pantalla externa disponible'").fetchone()[0]
+    connection.commit()
+
+    repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        changed_by=1,
+        piece_source="EXTERNAL",
+        connection=connection,
+    )
+
+    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(2)
+    assert connection.execute(
+        "SELECT source_type, inventory_item_id FROM repair_part_usage WHERE service_order_id=?", (order,)
+    ).fetchone() == ("EXTERNAL", None)
+
+
+def test_inventory_failure_rolls_back_entire_close(connection, order):
+    connection.execute("INSERT INTO inventory_items (name, stock) VALUES ('Sin existencia', 0)")
+    item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Sin existencia'").fetchone()[0]
+    connection.commit()
+
+    with pytest.raises(ValueError, match="existencia"):
+        repair_finalization_service.finalize_repair(
+            order,
+            [RepairPaymentLine("EFECTIVO", 1500)],
+            changed_by=1,
+            piece_source="INVENTORY",
+            inventory_item_id=item_id,
+            connection=connection,
+        )
+
+    assert connection.execute("SELECT status, balance FROM service_orders WHERE id=?", (order,)).fetchone() == ("LISTO", 1500)
+    assert connection.execute("SELECT COUNT(*) FROM financial_operations").fetchone()[0] == 0
+    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(0)
