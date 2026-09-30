@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
-from app.services.inventory_service import create_inventory_item, get_inventory_items
+from app.services.inventory_service import adjust_inventory_stock, create_inventory_item, get_inventory_items, MOVEMENT_IN
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
@@ -118,7 +118,12 @@ class InventoryManagerDialog(GlassDialog):
             self.items_host.addWidget(empty)
             return
         for item in items:
-            row = QLabel(
+            row = GlassCard(radius=12, shadow=False, tint="clear")
+            row_layout = QHBoxLayout(row)
+            row_layout.setContentsMargins(10, 5, 8, 5)
+            row_layout.setSpacing(8)
+
+            label = QLabel(
                 "{}{}  ·  {}  ·  {} pzas".format(
                     f"[{item.sku}] " if item.sku else "",
                     item.name,
@@ -126,10 +131,31 @@ class InventoryManagerDialog(GlassDialog):
                     int(item.stock) if item.stock.is_integer() else item.stock,
                 )
             )
-            row.setStyleSheet(
-                "color:#4F4659;background:rgba(255,255,255,120);border:1px solid rgba(220,207,234,150);border-radius:10px;padding:8px 10px;font-size:12px;"
-            )
+            label.setStyleSheet("color:#4F4659;font-size:12px;")
+            label.setWordWrap(True)
+            row_layout.addWidget(label, 1)
+
+            add_stock = GlassButton("+1", variant=GlassButton.GHOST)
+            add_stock.setMinimumWidth(46)
+            add_stock.setMinimumHeight(32)
+            add_stock.setAutoDefault(False)
+            add_stock.setDefault(False)
+            add_stock.clicked.connect(lambda _checked=False, item_id=item.id: self._add_stock(item_id))
+            row_layout.addWidget(add_stock)
             self.items_host.addWidget(row)
+
+    def _add_stock(self, item_id):
+        try:
+            adjust_inventory_stock(
+                item_id=item_id,
+                quantity=1,
+                movement_type=MOVEMENT_IN,
+                reference="Entrada manual C4",
+            )
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo actualizar", str(exc))
+            return
+        self._refresh_items()
 
     def _add_item(self):
         try:
