@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
-    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox,
+    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent, Signal
 from PySide6.QtGui import QGuiApplication
@@ -16,6 +16,8 @@ from app.services.repair_pos_service import (
     prepare_repair_pos,
 )
 from app.services.service_order_service import get_service_order
+from app.services.inventory_service import PART_EXTERNAL, PART_INVENTORY, PART_NONE, get_inventory_items
+from app.views.inventory_manager_dialog import InventoryManagerDialog
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
@@ -426,8 +428,66 @@ class RepairPOSDialog(GlassDialog):
         self.rows_host = QVBoxLayout()
         self.rows_host.setSpacing(7)
         pl.addLayout(self.rows_host)
+
+        # =====================================================
+        # PIEZA DE REPARACIÓN
+        # =====================================================
+        piece_card = GlassCard(radius=18, shadow=True, tint="clear")
+        piece_layout = QVBoxLayout(piece_card)
+        piece_layout.setContentsMargins(12, 10, 12, 10)
+        piece_layout.setSpacing(7)
+
+        piece_header = QHBoxLayout()
+        piece_titles = QVBoxLayout()
+        piece_titles.setSpacing(1)
+        piece_title = QLabel("Pieza de reparación")
+        piece_title.setObjectName("SectionTitle")
+        piece_hint = QLabel("Se descuenta del inventario únicamente al cobrar.")
+        piece_hint.setObjectName("SectionHint")
+        piece_titles.addWidget(piece_title)
+        piece_titles.addWidget(piece_hint)
+        piece_header.addLayout(piece_titles)
+        piece_header.addStretch()
+
+        manage_inventory = GlassButton("Gestionar", variant=GlassButton.SECONDARY)
+        manage_inventory.setMinimumWidth(92)
+        manage_inventory.setMinimumHeight(34)
+        manage_inventory.setAutoDefault(False)
+        manage_inventory.setDefault(False)
+        manage_inventory.clicked.connect(self._manage_inventory)
+        piece_header.addWidget(manage_inventory)
+        piece_layout.addLayout(piece_header)
+
+        piece_controls = QHBoxLayout()
+        piece_controls.setSpacing(8)
+
+        self.piece_external = QCheckBox("Pieza externa")
+        self.piece_external.setStyleSheet("""
+            QCheckBox { color:#5E5367; font-size:12px; font-weight:700; spacing:7px; }
+            QCheckBox::indicator { width:18px; height:18px; border-radius:6px; border:1px solid #B99BDD; background:rgba(255,255,255,180); }
+            QCheckBox::indicator:hover { border:1px solid #9568C9; }
+            QCheckBox::indicator:checked { background:#8B58C7; border:1px solid #7F55B7; }
+        """)
+        self.piece_external.setToolTip("La pieza la proporciona el cliente. No se descuenta inventario ni se genera garantía de pieza.")
+        self.piece_external.toggled.connect(self._piece_external_changed)
+        piece_controls.addWidget(self.piece_external)
+
+        self.piece_selector = GlassComboBox()
+        self.piece_selector.setPlaceholderText("Seleccionar pieza de inventario")
+        self.piece_selector.setMinimumWidth(260)
+        self.piece_selector.currentIndexChanged.connect(lambda _index: self._piece_selection_changed())
+        piece_controls.addWidget(self.piece_selector, 1)
+        piece_layout.addLayout(piece_controls)
+
+        self.piece_info = QLabel("Sin pieza registrada para esta reparación.")
+        self.piece_info.setObjectName("SectionHint")
+        self.piece_info.setWordWrap(True)
+        piece_layout.addWidget(self.piece_info)
+
+        pl.addWidget(piece_card)
         pl.addStretch()
 
+        self._refresh_piece_selector()
         body.addWidget(payments, 4)
 
         # =====================================================
@@ -1137,6 +1197,73 @@ class RepairPOSDialog(GlassDialog):
     # Payment rows
     # =============================================================
 
+    # =============================================================
+    # Repair part / inventory
+    # =============================================================
+
+    def _refresh_piece_selector(self):
+        current_id = self.piece_selector.currentData() if hasattr(self.piece_selector, "currentData") else None
+        items = get_inventory_items()
+        self.piece_selector.clear()
+        self.piece_selector.addItem("Sin pieza de inventario", None)
+        for item in items:
+            label = "{}{} · {} pzas".format(
+                f"[{item.sku}] " if item.sku else "",
+                item.name,
+                int(item.stock) if item.stock.is_integer() else item.stock,
+            )
+            self.piece_selector.addItem(label, item.id)
+        if current_id is not None:
+            for index in range(self.piece_selector.count()):
+                if self.piece_selector.itemData(index) == current_id:
+                    self.piece_selector.setCurrentIndex(index)
+                    break
+        self._piece_external_changed(self.piece_external.isChecked())
+        self._piece_selection_changed()
+
+    def _piece_external_changed(self, checked):
+        self.piece_selector.setEnabled(not checked)
+        if checked:
+            self.piece_selector.setCurrentIndex(0)
+            self.piece_info.setText("Pieza externa: no se descuenta inventario y no genera garantía de pieza.")
+        else:
+            self._piece_selection_changed()
+        self.refresh_payment_totals()
+
+    def _piece_selection_changed(self):
+        if self.piece_external.isChecked():
+            self.piece_info.setText("Pieza externa: no se descuenta inventario y no genera garantía de pieza.")
+            return
+        item_id = self.piece_selector.currentData()
+        if item_id is None:
+            self.piece_info.setText("Sin pieza de inventario registrada para esta reparación.")
+            return
+        items = get_inventory_items()
+        item = next((value for value in items if value.id == item_id), None)
+        if item is None:
+            self.piece_info.setText("La pieza seleccionada ya no está disponible.")
+            return
+        self.piece_info.setText(
+            "{} · Existencia: {} · Se descontará 1 pieza al cobrar.".format(
+                item.name,
+                int(item.stock) if item.stock.is_integer() else item.stock,
+            )
+        )
+        self.refresh_payment_totals()
+
+    def _piece_selection_payload(self):
+        if self.piece_external.isChecked():
+            return PART_EXTERNAL, None
+        item_id = self.piece_selector.currentData()
+        if item_id is None:
+            return PART_NONE, None
+        return PART_INVENTORY, int(item_id)
+
+    def _manage_inventory(self):
+        dialog = InventoryManagerDialog(self)
+        dialog.exec()
+        self._refresh_piece_selector()
+
     def add_payment_row(self):
         row = PaymentRowFrame()
         row.setObjectName("PaymentRow")
@@ -1409,10 +1536,13 @@ class RepairPOSDialog(GlassDialog):
 
     def refresh_payment_totals(self):
         try:
+            piece_source, inventory_item_id = self._piece_selection_payload()
             draft = prepare_repair_pos(
                 self.order_id,
                 self.collect_lines(),
                 discount=self.discount_value,
+                piece_source=piece_source,
+                inventory_item_id=inventory_item_id,
             )
             code = draft.currency_code
 
@@ -1533,11 +1663,14 @@ class RepairPOSDialog(GlassDialog):
         lines = self.collect_lines()
 
         try:
+            piece_source, inventory_item_id = self._piece_selection_payload()
             draft = prepare_repair_pos(
                 self.order_id,
                 lines,
                 discount=self.discount_value,
                 print_ticket=print_ticket,
+                piece_source=piece_source,
+                inventory_item_id=inventory_item_id,
             )
 
             if not draft.is_fully_paid:
@@ -1587,6 +1720,8 @@ class RepairPOSDialog(GlassDialog):
                 print_ticket=print_ticket,
                 warranty_days_override=self.warranty_days_override,
                 warranty_applies_override=self.warranty_applies_override,
+                piece_source=piece_source,
+                inventory_item_id=inventory_item_id,
             )
 
         except Exception as exc:
