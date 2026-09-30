@@ -228,13 +228,3 @@ def get_repair_warranty_conditions(repair_type_id, variant_id=None, connection=N
             return variant.warranty_conditions.strip()
     return repair.warranty_conditions.strip()
 
-
-def get_repair_warranty_conditions(repair_type_id, variant_id=None, connection=None):
-    repair = get_repair_type(repair_type_id, connection=connection)
-    if repair is None or not repair.active:
-        return ""
-    if variant_id is not None:
-        variant = next((v for v in repair.variants if v.id == variant_id and v.active), None)
-        if variant is not None and variant.warranty_conditions.strip():
-            return variant.warranty_conditions.strip()
-    return repair.warranty_conditions.strip()
