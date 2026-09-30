@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QPainter,
     QPainterPath,
     QLinearGradient,
+    QPen,
 )
 from PySide6.QtWidgets import (
     QApplication,
