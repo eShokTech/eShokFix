@@ -8,12 +8,14 @@ from app.services.repair_type_service import get_repair_types
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "015_warranty_rules.sql"
 REPAIR_CATALOG_MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "021_repair_catalog.sql"
+WARRANTY_CONDITIONS_MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "025_warranty_conditions.sql"
 
 
 def connection():
     conn = sqlite3.connect(":memory:")
     conn.executescript(MIGRATION.read_text(encoding="utf-8"))
     conn.executescript(REPAIR_CATALOG_MIGRATION.read_text(encoding="utf-8"))
+    conn.executescript(WARRANTY_CONDITIONS_MIGRATION.read_text(encoding="utf-8"))
     return conn
 
 
@@ -167,5 +169,47 @@ def test_rule_can_disable_warranty():
         assert resolved[0].code == "LIMPIEZA"
         assert resolved[1] == 0
         assert resolved[2] is False
+    finally:
+        conn.close()
+
+
+def test_explicit_repair_conditions_are_available():
+    conn = connection()
+
+    try:
+        screen = next(
+            repair
+            for repair in get_repair_types(connection=conn)
+            if repair.code == "CAMBIO_PANTALLA"
+        )
+
+        assert "pantalla instalada" in screen.warranty_conditions
+        assert "golpes" in screen.warranty_conditions
+    finally:
+        conn.close()
+
+
+def test_variant_conditions_override_parent_when_configured():
+    conn = connection()
+
+    try:
+        center = next(
+            repair
+            for repair in get_repair_types(connection=conn)
+            if repair.code == "CENTRO_CARGA"
+        )
+        variant = next(v for v in center.variants if v.code == "TIPO_C")
+        variant.warranty_conditions = "Solo cubre defecto de instalación de Tipo C."
+        warranty_rule_service.get_warranty_rules(connection=conn)
+
+        from app.services.repair_type_service import save_repair_variant, get_repair_warranty_conditions
+        save_repair_variant(variant, connection=conn)
+
+        conditions = get_repair_warranty_conditions(
+            center.id,
+            variant.id,
+            connection=conn,
+        )
+        assert conditions == "Solo cubre defecto de instalación de Tipo C."
     finally:
         conn.close()
