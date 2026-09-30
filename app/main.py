@@ -52,15 +52,14 @@ from app.views.setup_view import SetupDialog
 
 
 class NavigationTransition(QWidget):
-    """Transición rápida: engrane -> barrido -> nueva sección."""
+    """Barrido rápido tipo tumbleweed: la bola rueda sobre la vista y revela la nueva sección."""
 
     def __init__(self, parent=None):
         super().__init__(parent)
         self._progress = 0.0
-        self._source = QPointF()
-        self._target = QPointF()
         self._midpoint_callback = None
         self._midpoint_fired = False
+        self._ball_radius = 108.0
         self.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents,
             True,
@@ -71,13 +70,10 @@ class NavigationTransition(QWidget):
         )
         self.hide()
 
-        self._animation = QPropertyAnimation(
-            self,
-            b"progress",
-        )
-        self._animation.setDuration(285)
+        self._animation = QPropertyAnimation(self, b"progress")
+        self._animation.setDuration(340)
         self._animation.setEasingCurve(
-            QEasingCurve.Type.OutCubic
+            QEasingCurve.Type.InOutCubic
         )
         self._animation.finished.connect(self._finish)
 
@@ -94,44 +90,18 @@ class NavigationTransition(QWidget):
         set_progress,
     )
 
-    def _gear_path(self, center, outer_radius, inner_radius, teeth=10):
-        from math import cos, pi, sin
-
-        path = QPainterPath()
-        points = teeth * 4
-
-        for index in range(points):
-            angle = index * (2.0 * pi / points) - pi / 2.0
-            radius = outer_radius if index % 4 in (0, 1) else inner_radius
-            point = QPointF(
-                center.x() + cos(angle) * radius,
-                center.y() + sin(angle) * radius,
-            )
-            if index == 0:
-                path.moveTo(point)
-            else:
-                path.lineTo(point)
-
-        path.closeSubpath()
-        return path
-
     def start(self, source_pos, target_pos, on_midpoint):
-        self._source = QPointF(source_pos)
-        self._target = QPointF(target_pos)
+        del source_pos, target_pos
+
         self._midpoint_callback = on_midpoint
         self._midpoint_fired = False
         self._progress = 0.0
-
-        old_timer = getattr(self, "_midpoint_timer", None)
-        if old_timer is not None:
-            old_timer.stop()
-
         self.show()
         self.raise_()
 
         self._midpoint_timer = QTimer(self)
         self._midpoint_timer.setSingleShot(True)
-        self._midpoint_timer.setInterval(118)
+        self._midpoint_timer.setInterval(168)
         self._midpoint_timer.timeout.connect(self._fire_midpoint)
         self._midpoint_timer.start()
 
@@ -151,6 +121,128 @@ class NavigationTransition(QWidget):
         self._fire_midpoint()
         self.hide()
 
+    def _draw_tumbleweed(self, painter, center, radius, rotation):
+        from math import cos, pi, sin
+
+        painter.save()
+        painter.translate(center)
+        painter.rotate(rotation)
+
+        # Sombra compacta para que la bola parezca apoyada sobre la interfaz.
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(63, 44, 78, 55))
+        painter.drawEllipse(
+            QPointF(8.0, radius * 0.70),
+            radius * 0.86,
+            radius * 0.18,
+        )
+
+        painter.setBrush(QColor(148, 105, 76, 235))
+
+        # Núcleo irregular.
+        painter.drawEllipse(
+            QPointF(0, 0),
+            radius * 0.54,
+            radius * 0.54,
+        )
+
+        # Ramas radiales curvas. La rotación global hace que todo ruede como
+        # una sola masa, pero las ramas conservan una lectura orgánica.
+        branch_pen = painter.pen()
+        branch_pen.setWidthF(max(2.0, radius * 0.026))
+        branch_pen.setColor(QColor(112, 76, 56, 235))
+        painter.setPen(branch_pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+
+        branch_count = 30
+        for index in range(branch_count):
+            angle = (2.0 * pi * index) / branch_count
+            wobble = 0.76 + 0.15 * sin(index * 2.7)
+            end_radius = radius * wobble
+
+            path = QPainterPath()
+            path.moveTo(
+                cos(angle) * radius * 0.12,
+                sin(angle) * radius * 0.12,
+            )
+
+            tangent = QPointF(
+                -sin(angle) * radius * 0.24,
+                cos(angle) * radius * 0.24,
+            )
+            control = QPointF(
+                cos(angle) * radius * 0.48,
+                sin(angle) * radius * 0.48,
+            ) + tangent
+
+            end = QPointF(
+                cos(angle) * end_radius,
+                sin(angle) * end_radius,
+            )
+
+            path.quadTo(control, end)
+            painter.drawPath(path)
+
+            # Ramita secundaria.
+            if index % 2 == 0:
+                fork = QPainterPath()
+                fork.moveTo(
+                    cos(angle) * radius * 0.46,
+                    sin(angle) * radius * 0.46,
+                )
+                fork_angle = angle + (0.45 if index % 4 == 0 else -0.45)
+                fork.lineTo(
+                    cos(fork_angle) * radius * 0.73,
+                    sin(fork_angle) * radius * 0.73,
+                )
+                painter.drawPath(fork)
+
+        # Algunos filamentos claros para dar volumen al rodar.
+        highlight_pen = painter.pen()
+        highlight_pen.setWidthF(max(1.2, radius * 0.012))
+        highlight_pen.setColor(QColor(219, 187, 150, 170))
+        painter.setPen(highlight_pen)
+
+        for index in range(16):
+            angle = (2.0 * pi * index) / 16.0 + 0.17
+            path = QPainterPath()
+            path.moveTo(
+                cos(angle) * radius * 0.18,
+                sin(angle) * radius * 0.18,
+            )
+            path.quadTo(
+                cos(angle + 0.16) * radius * 0.53,
+                sin(angle + 0.16) * radius * 0.53,
+                cos(angle + 0.08) * radius * 0.82,
+                sin(angle + 0.08) * radius * 0.82,
+            )
+            painter.drawPath(path)
+
+        painter.restore()
+
+    def _draw_dust(self, painter, x, y, radius, progress):
+        from math import sin
+
+        # Polvo muy corto y sutil, solo detrás de la bola.
+        for index in range(9):
+            phase = index * 0.73
+            particle_t = max(0.0, min(1.0, progress * 1.15 - index * 0.045))
+            if particle_t <= 0.0:
+                continue
+
+            px = x - radius * (0.65 + index * 0.20)
+            py = y + sin(phase + progress * 8.0) * radius * 0.35
+            size = max(2.0, radius * (0.035 - index * 0.002))
+            alpha = int(70 * (1.0 - index / 10.0) * particle_t)
+
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(170, 139, 112, alpha))
+            painter.drawEllipse(
+                QPointF(px, py),
+                size,
+                size,
+            )
+
     def paintEvent(self, event):
         del event
 
@@ -158,86 +250,68 @@ class NavigationTransition(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         t = self._progress
-        move_t = min(1.0, t / 0.42)
-        move_t = 1.0 - (1.0 - move_t) ** 3
+        width = float(self.width())
+        height = float(self.height())
+        radius = self._ball_radius
 
-        center = QPointF(
-            self._source.x() + (self._target.x() - self._source.x()) * move_t,
-            self._source.y() + (self._target.y() - self._source.y()) * move_t,
-        )
+        # La bola cruza TODO el ancho. No viaja hacia el centro de la ventana:
+        # literalmente pasa por encima de la sección actual.
+        x = -radius * 1.35 + (width + radius * 2.70) * t
 
-        morph = max(0.0, min(1.0, (t - 0.30) / 0.38))
-        morph = morph * morph * (3.0 - 2.0 * morph)
+        # Una ligera ondulación vertical hace que parezca una bola que rueda,
+        # no un círculo que simplemente se desliza.
+        from math import sin, pi
 
-        panel_width = 34.0 + max(420.0, self.width() * 0.72) * morph
-        panel_height = 34.0 + max(260.0, self.height() * 0.62) * morph
-        panel_rect = QRectF(
-            center.x() - panel_width / 2.0,
-            center.y() - panel_height / 2.0,
-            panel_width,
-            panel_height,
-        )
-        panel_radius = 18.0 + 12.0 * morph
+        y = height * 0.50 + sin(t * pi) * height * 0.035
 
-        if morph > 0.0:
-            shadow = QPainterPath()
-            shadow.addRoundedRect(
-                panel_rect.adjusted(3, 6, -3, -1),
-                panel_radius,
-                panel_radius,
+        # Barrido luminoso pegado a la trayectoria.
+        trail = max(0.0, min(1.0, t / 0.55))
+        if trail > 0.0:
+            gradient = QLinearGradient(
+                max(0.0, x - radius * 2.8),
+                0,
+                x + radius * 0.25,
+                0,
             )
-            painter.fillPath(
-                shadow,
-                QColor(57, 39, 75, int(26 * morph)),
-            )
-
-            glass = QLinearGradient(
-                panel_rect.topLeft(),
-                panel_rect.bottomLeft(),
-            )
-            glass.setColorAt(0.0, QColor(255, 255, 255, int(212 * morph)))
-            glass.setColorAt(0.48, QColor(249, 246, 253, int(190 * morph)))
-            glass.setColorAt(1.0, QColor(231, 222, 242, int(178 * morph)))
-
-            panel = QPainterPath()
-            panel.addRoundedRect(
-                panel_rect,
-                panel_radius,
-                panel_radius,
-            )
-            painter.fillPath(panel, glass)
-            painter.setPen(QColor(181, 143, 219, int(125 * morph)))
-            painter.drawPath(panel)
-
-        gear_alpha = int(255 * (1.0 - max(0.0, (morph - 0.35) / 0.65)))
-        if gear_alpha > 0:
-            painter.save()
-            painter.translate(center)
-            painter.rotate(760.0 * t)
-            painter.translate(-center)
-
-            gear_radius = 18.0 - 5.0 * morph
-            gear = self._gear_path(
-                center,
-                gear_radius,
-                gear_radius * 0.72,
-            )
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(111, 73, 174, gear_alpha))
-            painter.drawPath(gear)
-            painter.setBrush(QColor(247, 244, 250, gear_alpha))
-            painter.drawEllipse(
-                center,
-                max(2.2, gear_radius * 0.30),
-                max(2.2, gear_radius * 0.30),
-            )
-            painter.restore()
-
-        sweep = max(0.0, min(1.0, (t - 0.52) / 0.48))
-        if sweep > 0.0:
+            gradient.setColorAt(0.0, QColor(235, 222, 246, 0))
+            gradient.setColorAt(0.55, QColor(235, 222, 246, 34))
+            gradient.setColorAt(1.0, QColor(255, 255, 255, 72))
             painter.fillRect(
-                QRectF(0, 0, self.width() * sweep, self.height()),
-                QColor(255, 255, 255, int(34 * (1.0 - sweep))),
+                QRectF(
+                    max(0.0, x - radius * 2.8),
+                    0,
+                    min(width, radius * 3.05),
+                    height,
+                ),
+                gradient,
+            )
+
+        self._draw_dust(
+            painter,
+            x,
+            y + radius * 0.68,
+            radius,
+            t,
+        )
+
+        # 1.08 vueltas completas por el recorrido: se lee claramente como rueda.
+        rotation = 360.0 * 1.08 * t
+        self._draw_tumbleweed(
+            painter,
+            QPointF(x, y),
+            radius,
+            rotation,
+        )
+
+        # Un destello corto cuando la bola cruza el centro.
+        flash = max(0.0, 1.0 - abs(t - 0.5) / 0.11)
+        if flash > 0.0:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(255, 255, 255, int(34 * flash)))
+            painter.drawEllipse(
+                QPointF(x, y),
+                radius * (1.0 + flash * 0.10),
+                radius * (1.0 + flash * 0.10),
             )
 
         painter.end()
