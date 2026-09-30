@@ -167,6 +167,7 @@ def prepare_repair_pos(
     print_ticket: bool = True,
     piece_source: str = PART_NONE,
     inventory_item_id: int | None = None,
+    connection=None,
 ) -> RepairPOSDraft:
     order = get_service_order(order_id)
     if order is None:
@@ -185,7 +186,7 @@ def prepare_repair_pos(
     balance_due = _money(total - advance)
 
     piece_source = (piece_source or PART_NONE).strip().upper()
-    validate_part_selection(piece_source, inventory_item_id)
+    validate_part_selection(piece_source, inventory_item_id, connection=connection)
 
     lines = list(payment_lines or [])
     if lines:
