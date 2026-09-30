@@ -54,10 +54,40 @@ def test_cash_change_rounds_to_half_or_whole_peso(order, monkeypatch):
     assert repair_pos_service._cash_change(0.00) == 0.00
 
 
-def test_underpayment_is_rejected(order, monkeypatch):
+def test_partial_payment_is_allowed_and_reports_remaining(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
-    with pytest.raises(ValueError, match="insuficiente"):
-        repair_pos_service.prepare_repair_pos(1, [RepairPaymentLine("EFECTIVO", 1499)])
+    draft = repair_pos_service.prepare_repair_pos(
+        1,
+        [RepairPaymentLine("EFECTIVO", 600)],
+    )
+    assert not draft.is_fully_paid
+    assert draft.total_applied == pytest.approx(600)
+    assert draft.balance_due == pytest.approx(1500)
+
+
+def test_partial_card_payment_is_allowed(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
+    draft = repair_pos_service.prepare_repair_pos(
+        1,
+        [RepairPaymentLine("TARJETA", 700, reference="REF-PARCIAL")],
+    )
+    assert not draft.is_fully_paid
+    assert draft.total_applied == pytest.approx(700)
+    assert draft.total_received_base == pytest.approx(700)
+
+
+def test_partial_transfer_then_cash_can_liquidate(order, monkeypatch):
+    monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id, connection=None: order)
+    draft = repair_pos_service.prepare_repair_pos(
+        1,
+        [
+            RepairPaymentLine("TRANSFERENCIA", 700, reference="REF-TRANSFER"),
+            RepairPaymentLine("EFECTIVO", 800),
+        ],
+    )
+    assert draft.is_fully_paid
+    assert draft.total_applied == pytest.approx(1500)
+    assert draft.total_received_base == pytest.approx(1500)
 
 
 def test_usd_payment_uses_exchange_rate(order, monkeypatch):
