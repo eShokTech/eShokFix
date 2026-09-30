@@ -42,6 +42,7 @@ from app.views.login_view import LoginDialog
 from app.ui.components.notification_dock import NotificationDock
 from app.views.notification_popup import NotificationPopup
 from app.views.warranty_detail_view import WarrantyDetailDialog
+from app.views.warranty_center_view import WarrantyCenterView
 from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
 
@@ -139,6 +140,7 @@ class MainWindow(QMainWindow):
         self.cash_page = PlaceholderView("Caja")
         self.reports_page = PlaceholderView("Reportes")
         self.settings_page = ConfigView()
+        self.warranty_page = WarrantyCenterView()
 
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.clients_page)
@@ -147,6 +149,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.cash_page)
         self.stack.addWidget(self.reports_page)
         self.stack.addWidget(self.settings_page)
+        self.stack.addWidget(self.warranty_page)
 
         for index, item in enumerate(self.glass_header.nav_items):
             item.clicked.connect(
@@ -175,6 +178,10 @@ class MainWindow(QMainWindow):
 
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
+        )
+
+        self.services_page.warranty_requested.connect(
+            lambda: self.change_page(7)
         )
 
         self.clients_page.back_requested.connect(
