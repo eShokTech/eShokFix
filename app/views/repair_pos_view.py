@@ -2,7 +2,6 @@ from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
     QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox,
-    QTabWidget,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent, Signal
 from PySide6.QtGui import QGuiApplication
@@ -20,7 +19,6 @@ from app.services.repair_pos_service import (
 )
 from app.services.service_order_service import get_service_order
 from app.services.inventory_service import PART_EXTERNAL, PART_INVENTORY, PART_NONE, get_inventory_items
-from app.services.repair_type_service import get_repair_type
 from app.views.inventory_manager_dialog import InventoryManagerDialog
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
@@ -53,6 +51,7 @@ class RepairPOSDialog(GlassDialog):
         self.warranty_days_override = None
         self.warranty_applies_override = None
         self.discount_value = 0.0
+        self.checkout_result = None
         self.order = get_service_order(order_id)
 
         if self.order is None or self.order.status != "LISTO":
@@ -291,33 +290,6 @@ class RepairPOSDialog(GlassDialog):
             QLabel#WarrantyValue { color: #5E437F; font-size: 17px; font-weight: 700; }
             QLabel#FooterHint { color: #887C94; font-size: 11px; }
 
-            QTabWidget#RepairPOSTabs::pane {
-                border: 1px solid rgba(220, 207, 234, 180);
-                border-radius: 18px;
-                background: transparent;
-                top: -1px;
-            }
-            QTabBar::tab {
-                background: rgba(255,255,255,145);
-                color: #756A85;
-                border: 1px solid rgba(220,207,234,170);
-                border-bottom: none;
-                border-top-left-radius: 12px;
-                border-top-right-radius: 12px;
-                padding: 9px 18px;
-                margin-right: 5px;
-                min-width: 150px;
-                font-size: 12px;
-                font-weight: 700;
-            }
-            QTabBar::tab:selected {
-                background: rgba(238,229,249,235);
-                color: #6C4AB6;
-                border-color: #B99BDD;
-            }
-            QTabBar::tab:hover {
-                background: rgba(248,244,252,225);
-            }
             """
         )
 
@@ -462,64 +434,6 @@ class RepairPOSDialog(GlassDialog):
         self.rows_host.setSpacing(7)
         pl.addLayout(self.rows_host)
 
-        # =====================================================
-        # PIEZA DE REPARACIÓN
-        # =====================================================
-        piece_card = GlassCard(radius=18, shadow=True, tint="clear")
-        piece_layout = QVBoxLayout(piece_card)
-        piece_layout.setContentsMargins(12, 10, 12, 10)
-        piece_layout.setSpacing(7)
-
-        piece_header = QHBoxLayout()
-        piece_titles = QVBoxLayout()
-        piece_titles.setSpacing(1)
-        piece_title = QLabel("Pieza de reparación")
-        piece_title.setObjectName("SectionTitle")
-        piece_hint = QLabel("Se descuenta del inventario únicamente al cobrar.")
-        piece_hint.setObjectName("SectionHint")
-        piece_titles.addWidget(piece_title)
-        piece_titles.addWidget(piece_hint)
-        piece_header.addLayout(piece_titles)
-        piece_header.addStretch()
-
-        manage_inventory = GlassButton("Gestionar", variant=GlassButton.SECONDARY)
-        manage_inventory.setMinimumWidth(92)
-        manage_inventory.setMinimumHeight(34)
-        manage_inventory.setAutoDefault(False)
-        manage_inventory.setDefault(False)
-        manage_inventory.clicked.connect(self._manage_inventory)
-        piece_header.addWidget(manage_inventory)
-        piece_layout.addLayout(piece_header)
-
-        piece_controls = QHBoxLayout()
-        piece_controls.setSpacing(8)
-
-        self.piece_external = QCheckBox("Pieza externa")
-        self.piece_external.setStyleSheet("""
-            QCheckBox { color:#5E5367; font-size:12px; font-weight:700; spacing:7px; }
-            QCheckBox::indicator { width:18px; height:18px; border-radius:6px; border:1px solid #B99BDD; background:rgba(255,255,255,180); }
-            QCheckBox::indicator:hover { border:1px solid #9568C9; }
-            QCheckBox::indicator:checked { background:#8B58C7; border:1px solid #7F55B7; }
-        """)
-        self.piece_external.setToolTip("La pieza la proporciona el cliente. No se descuenta inventario ni se genera garantía de pieza.")
-        self.piece_external.toggled.connect(self._piece_external_changed)
-        piece_controls.addWidget(self.piece_external)
-
-        self.piece_selector = GlassComboBox()
-        self.piece_selector.setPlaceholderText("Seleccionar pieza de inventario")
-        self.piece_selector.setMinimumWidth(260)
-        self.piece_selector.currentIndexChanged.connect(lambda _index: self._piece_selection_changed())
-        piece_controls.addWidget(self.piece_selector, 1)
-        piece_layout.addLayout(piece_controls)
-
-        self.piece_info = QLabel("Sin pieza registrada para esta reparación.")
-        self.piece_info.setObjectName("SectionHint")
-        self.piece_info.setWordWrap(True)
-        piece_layout.addWidget(self.piece_info)
-
-        pl.addStretch()
-
-        self._refresh_piece_selector()
         body.addWidget(payments, 4)
 
         # =====================================================
@@ -702,41 +616,6 @@ class RepairPOSDialog(GlassDialog):
         right.addWidget(warranty, 0)
 
         body.addLayout(right, 6)
-
-        # El checkout financiero y la operación técnica viven en pestañas
-        # separadas. El cobro no debe cargar con el inventario de reparación.
-        self.pos_tabs = QTabWidget()
-        self.pos_tabs.setObjectName("RepairPOSTabs")
-        self.pos_tabs.setDocumentMode(True)
-
-        cobro_page = QWidget()
-        cobro_layout = QVBoxLayout(cobro_page)
-        cobro_layout.setContentsMargins(0, 0, 0, 0)
-        cobro_layout.addLayout(body)
-
-        tecnico_page = QWidget()
-        tecnico_layout = QVBoxLayout(tecnico_page)
-        tecnico_layout.setContentsMargins(0, 0, 0, 0)
-        tecnico_layout.setSpacing(10)
-
-        tecnico_header = QVBoxLayout()
-        tecnico_header.setSpacing(2)
-        tecnico_title = QLabel("POS Técnico")
-        tecnico_title.setObjectName("SectionTitle")
-        tecnico_title.setStyleSheet("font-size:18px;font-weight:800;color:#5E437F;")
-        tecnico_context = QLabel("")
-        tecnico_context.setObjectName("SectionHint")
-        tecnico_context.setWordWrap(True)
-        self.technical_context_label = tecnico_context
-        tecnico_header.addWidget(tecnico_title)
-        tecnico_header.addWidget(tecnico_context)
-        tecnico_layout.addLayout(tecnico_header)
-        tecnico_layout.addWidget(piece_card)
-        tecnico_layout.addStretch()
-
-        self.pos_tabs.addTab(cobro_page, "Cobro de reparación")
-        self.pos_tabs.addTab(tecnico_page, "POS Técnico")
-        root.addWidget(self.pos_tabs, 1)
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
@@ -1264,315 +1143,6 @@ class RepairPOSDialog(GlassDialog):
     # =============================================================
 
     # =============================================================
-    # Repair part / inventory
-    # =============================================================
-
-    def _technical_inventory_keywords(self):
-        repair = get_repair_type(
-            self.order.repair_type_id,
-        ) if self.order.repair_type_id else None
-        if repair is None:
-            return "Inventario técnico", []
-
-        code = (repair.code or "").upper()
-        name = (repair.name or "").upper()
-        text = f"{code} {name}"
-
-        groups = [
-            (("PANTALL", "DISPLAY", "LCD", "OLED"), "Pantallas", ("PANTALL", "DISPLAY", "LCD", "OLED")),
-            (("CENTRO_CARGA", "CENTRO DE CARGA", "CARGA"), "Centro de carga", ("CARGA", "USB", "TYPE C", "TIPO C", "V8", "PIN")),
-            (("BATER",), "Baterías", ("BATER",)),
-            (("SOFTWARE", "SOFT"), "Software", ("SOFTWARE", "SOFT")),
-            (("DIAGN",), "Diagnóstico", ("DIAGN",)),
-        ]
-        for needles, label, keywords in groups:
-            if any(needle in text for needle in needles):
-                return label, keywords
-        return repair.name or "Inventario técnico", ()
-
-    def _refresh_piece_selector(self):
-        current_id = self.piece_selector.currentData() if hasattr(self.piece_selector, "currentData") else None
-        items = get_inventory_items()
-        context_label, keywords = self._technical_inventory_keywords()
-
-        if hasattr(self, "technical_context_label"):
-            if keywords:
-                self.technical_context_label.setText(
-                    f"Reparación seleccionada: {context_label}. "
-                    "Aquí solo se muestran piezas relacionadas con esta operación."
-                )
-            else:
-                self.technical_context_label.setText(
-                    "Esta reparación no tiene una familia de inventario técnico definida todavía."
-                )
-
-        self.piece_selector.clear()
-        self.piece_selector.addItem("Sin pieza de inventario", None)
-
-        filtered = []
-        for item in items:
-            haystack = " ".join(
-                str(value or "") for value in (item.category, item.name, item.sku)
-            ).upper()
-            if keywords and not any(keyword in haystack for keyword in keywords):
-                continue
-            filtered.append(item)
-
-        for item in filtered:
-            label = "{}{} · {} pzas".format(
-                f"[{item.sku}] " if item.sku else "",
-                item.name,
-                int(item.stock) if item.stock.is_integer() else item.stock,
-            )
-            self.piece_selector.addItem(label, item.id)
-
-        self.piece_info.setText(
-            f"{context_label}: selecciona la pieza que se instalará."
-            if keywords
-            else "Sin pieza de inventario registrada para esta reparación."
-        )
-        if current_id is not None:
-            for index in range(self.piece_selector.count()):
-                if self.piece_selector.itemData(index) == current_id:
-                    self.piece_selector.setCurrentIndex(index)
-                    break
-        self._piece_external_changed(self.piece_external.isChecked())
-        self._piece_selection_changed()
-
-    def _piece_external_changed(self, checked):
-        self.piece_selector.setEnabled(not checked)
-        if checked:
-            self.piece_selector.setCurrentIndex(0)
-            self.piece_info.setText("Pieza externa: no se descuenta inventario y no genera garantía de pieza.")
-        else:
-            self._piece_selection_changed()
-        if hasattr(self, "no_ticket_button"):
-            self.refresh_payment_totals()
-
-    def _piece_selection_changed(self):
-        if self.piece_external.isChecked():
-            self.piece_info.setText("Pieza externa: no se descuenta inventario y no genera garantía de pieza.")
-            return
-        item_id = self.piece_selector.currentData()
-        if item_id is None:
-            self.piece_info.setText("Sin pieza de inventario registrada para esta reparación.")
-            return
-        items = get_inventory_items()
-        item = next((value for value in items if value.id == item_id), None)
-        if item is None:
-            self.piece_info.setText("La pieza seleccionada ya no está disponible.")
-            return
-        self.piece_info.setText(
-            "{} · Existencia: {} · Se descontará 1 pieza al cobrar.".format(
-                item.name,
-                int(item.stock) if item.stock.is_integer() else item.stock,
-            )
-        )
-        if hasattr(self, "no_ticket_button"):
-            self.refresh_payment_totals()
-
-    def _piece_selection_payload(self):
-        if self.piece_external.isChecked():
-            return PART_EXTERNAL, None
-        item_id = self.piece_selector.currentData()
-        if item_id is None:
-            return PART_NONE, None
-        return PART_INVENTORY, int(item_id)
-
-    def _manage_inventory(self):
-        dialog = InventoryManagerDialog(self)
-        dialog.exec()
-        self._refresh_piece_selector()
-
-    def add_payment_row(self):
-        row = PaymentRowFrame()
-        row.setObjectName("PaymentRow")
-
-        layout = QHBoxLayout(row)
-        layout.setContentsMargins(9, 6, 8, 6)
-        layout.setSpacing(8)
-
-        method = GlassComboBox()
-        method.setObjectName("PaymentSelector")
-        enabled_methods = get_enabled_payment_methods()
-        method.addItems(enabled_methods)
-        if enabled_methods:
-            method.setCurrentIndex(0)
-
-        currency = GlassComboBox()
-        currency.setObjectName("PaymentSelector")
-        enabled_currencies = get_enabled_currencies()
-        if self.order.currency_code not in enabled_currencies:
-            enabled_currencies.insert(0, self.order.currency_code)
-        currency.addItems(enabled_currencies)
-        currency.setCurrentText(self.order.currency_code)
-        currency.setMinimumWidth(88)
-        currency.hide()
-
-        amount = QDoubleSpinBox()
-        amount.setDecimals(2)
-        amount.setMaximum(999999999)
-        amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        amount.setValue(0.0)
-        amount.hide()
-
-        reference = QLineEdit()
-        reference.setReadOnly(False)
-        reference.setEnabled(True)
-        reference.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        reference.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
-        reference.setPlaceholderText("Referencia")
-        reference.hide()
-
-        info = QLabel("")
-        info.setObjectName("PaymentInfo")
-        info.setWordWrap(True)
-
-        remove = GlassButton("Eliminar", variant=GlassButton.GHOST)
-        remove.setObjectName("RemovePayment")
-        remove.setMinimumHeight(38)
-        remove.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
-
-        layout.addWidget(method, 2)
-        layout.addWidget(currency, 1)
-        layout.addWidget(reference, 2)
-        layout.addWidget(info, 2)
-        layout.addWidget(remove, 0)
-
-        self.rows_host.addWidget(row)
-
-        item = (row, method, currency, reference, amount, info)
-        self.payment_rows.append(item)
-
-        method.currentTextChanged.connect(lambda _text: self._payment_method_changed(item))
-        currency.currentTextChanged.connect(lambda _text: self._payment_currency_changed(item))
-        reference.textChanged.connect(lambda _text: self.refresh_payment_totals())
-        remove.clicked.connect(lambda: self.remove_payment_row(row))
-        row.clicked.connect(
-            lambda: self._set_active_payment_index(
-                self.payment_rows.index(item)
-            )
-        )
-
-        # La fila completa funciona como selector, incluso al hacer clic
-        # sobre etiquetas y zonas ocupadas por widgets. Los controles
-        # siguen recibiendo normalmente su propio clic.
-        self._install_payment_row_click_filter(row)
-
-        self._set_active_payment_index(len(self.payment_rows) - 1, refresh=False)
-        self._payment_method_changed(item)
-        self.refresh_payment_totals()
-
-        if self.isVisible():
-            self._sync_cobro_from_active()
-            QTimer.singleShot(0, self._focus_cobro)
-
-    def _install_payment_row_click_filter(self, row):
-        for child in row.findChildren(QWidget):
-            child.installEventFilter(self)
-
-    def _payment_method_changed(self, item):
-        row, method, currency, reference, amount, info = item
-        selected = method.currentText().strip().upper()
-        is_transfer = selected == "TRANSFERENCIA"
-        is_card = selected == "TARJETA"
-        is_cash = selected == "EFECTIVO"
-
-        reference_visible = is_transfer or is_card
-        reference.setVisible(reference_visible)
-        if reference_visible:
-            reference.setPlaceholderText("Referencia de transferencia" if is_transfer else "Referencia de tarjeta")
-        else:
-            reference.clear()
-
-        currency.setVisible(is_cash)
-        if not is_cash:
-            currency.setCurrentText("MXN")
-
-        if is_cash:
-            info.setText("")
-        elif is_transfer:
-            info.setText("MXN · Requiere referencia")
-        elif is_card:
-            info.setText("MXN · Requiere referencia")
-        else:
-            info.setText("MXN")
-
-        self._set_active_payment_index(
-            self.payment_rows.index(item),
-            refresh=False,
-        )
-        self._sync_cobro_from_active()
-        self._update_cobro_conversion()
-        self.refresh_payment_totals()
-
-    def _payment_currency_changed(self, item):
-        row, method, currency, reference, amount, info = item
-        if method.currentText().strip().upper() == "EFECTIVO":
-            selected_currency = currency.currentText().strip().upper()
-            if selected_currency == self.order.currency_code:
-                info.setText("")
-            else:
-                try:
-                    rate = get_exchange_rate(selected_currency, self.order.currency_code)
-                    info.setText(
-                        "Tipo de cambio configurado: 1 {} = {:,.4f} {}".format(
-                            selected_currency,
-                            rate,
-                            self.order.currency_code,
-                        )
-                    )
-                except Exception as exc:
-                    info.setText(str(exc))
-        else:
-            info.setText("")
-        self._set_active_payment_index(
-            self.payment_rows.index(item),
-            refresh=False,
-        )
-        self._sync_cobro_from_active()
-        self._update_cobro_conversion()
-        self.refresh_summary()
-        self.refresh_payment_totals()
-
-        # El popup del combo es una ventana Qt independiente. Al elegir
-        # MXN/USD debemos devolver explícitamente la activación al POS y el
-        # foco al campo COBRO. El pequeño retardo evita que el cierre del
-        # popup vuelva a robar el foco después de esta llamada.
-        def restore_cobro_focus():
-            if not self.isVisible():
-                return
-            self.raise_()
-            self.activateWindow()
-            self._focus_cobro()
-
-        QTimer.singleShot(40, restore_cobro_focus)
-
-    def remove_payment_row(self, row):
-        # Siempre debe existir una forma de pago disponible para cobrar.
-        if len(self.payment_rows) <= 1:
-            self.payment_rows[0][4].setValue(0.0)
-            self._sync_cobro_from_active()
-            self.refresh_payment_totals()
-            return
-
-        for item in list(self.payment_rows):
-            if item[0] is row:
-                removed_index = self.payment_rows.index(item)
-                self.payment_rows.remove(item)
-                item[0].deleteLater()
-
-                self._set_active_payment_index(
-                    min(removed_index, len(self.payment_rows) - 1),
-                    refresh=False,
-                )
-
-                self._sync_cobro_from_active()
-                self.refresh_summary()
-                self.refresh_payment_totals()
-                return
-
-    # =============================================================
     # Financial logic
     # =============================================================
 
@@ -1807,14 +1377,11 @@ class RepairPOSDialog(GlassDialog):
         lines = self.collect_lines()
 
         try:
-            piece_source, inventory_item_id = self._piece_selection_payload()
             draft = prepare_repair_pos(
                 self.order_id,
                 lines,
                 discount=self.discount_value,
                 print_ticket=print_ticket,
-                piece_source=piece_source,
-                inventory_item_id=inventory_item_id,
             )
 
             if not draft.is_fully_paid:
@@ -1822,93 +1389,20 @@ class RepairPOSDialog(GlassDialog):
                     "La reparación no está completamente pagada."
                 )
 
-            # C3: antes del cierre definitivo se advierte si todavía no
-            # existe evidencia. No bloqueamos la entrega.
-            evidence_count = get_service_order_evidence_count(self.order_id)
-            if evidence_count == 0:
-                warning = QMessageBox(self)
-                warning.setIcon(QMessageBox.Icon.Warning)
-                warning.setWindowTitle("Falta evidencia final")
-                warning.setText(
-                    "Falta evidencia final. Se recomienda agregarla antes de cerrar."
-                )
-                warning.setInformativeText(
-                    "Puedes agregar evidencia ahora o continuar con la entrega. "
-                    "Si continúas sin evidencia, el expediente conservará "
-                    "permanentemente una advertencia de que fue entregado sin evidencia final."
-                )
-
-                add_button = warning.addButton(
-                    "Agregar evidencia",
-                    QMessageBox.ButtonRole.AcceptRole,
-                )
-                continue_button = warning.addButton(
-                    "Continuar sin evidencia",
-                    QMessageBox.ButtonRole.DestructiveRole,
-                )
-
-                warning.exec()
-
-                if warning.clickedButton() is add_button:
-                    self.done(2)
-                    return
-
-                if warning.clickedButton() is not continue_button:
-                    return
-
-            result = finalize_repair(
-                self.order_id,
-                payment_lines=lines,
-                discount=self.discount_value,
-                changed_by=(self.user or {}).get("id"),
-                print_ticket=print_ticket,
-                warranty_days_override=self.warranty_days_override,
-                warranty_applies_override=self.warranty_applies_override,
-                piece_source=piece_source,
-                inventory_item_id=inventory_item_id,
-            )
-
+            # Este diálogo termina el cobro financiero. El cierre técnico,
+            # inventario, garantía y ENTREGADO ocurren en POS Técnico.
+            self.checkout_result = {
+                "payment_lines": lines,
+                "discount": self.discount_value,
+                "print_ticket": print_ticket,
+                "warranty_days_override": self.warranty_days_override,
+                "warranty_applies_override": self.warranty_applies_override,
+            }
+            self.accept()
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
-                "No se pudo cobrar",
+                "No se pudo cerrar el cobro",
                 str(exc),
             )
-            return
 
-        warranty = (
-            "Garantía: {} días.".format(
-                result.warranty_days
-            )
-            if result.warranty_applies
-            else "Garantía: NO APLICA."
-        )
-
-        ticket = (
-            "Cierre marcado para emitir ticket."
-            if result.print_ticket
-            else "Cierre realizado sin ticket."
-        )
-
-        total = "$ {:,.2f} {}".format(
-            result.total,
-            self.order.currency_code,
-        )
-
-        GlassMessageBox.information(
-            self,
-            "Reparación entregada",
-            "{} fue cerrada correctamente.\n"
-            "Operación: {}\n"
-            "Total: {}\n"
-            "{}\n\n"
-            "{}".format(
-                self.order.folio,
-                result.operation_number,
-                total,
-                warranty,
-                ticket,
-            ),
-        )
-
-        self.accept()
