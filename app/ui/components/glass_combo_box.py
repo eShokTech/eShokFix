@@ -314,6 +314,10 @@ class GlassComboBox(QWidget):
         self._list.hide()
         self._list.installEventFilter(self)
 
+        app = QApplication.instance()
+        if app is not None:
+            app.installEventFilter(self)
+
         self._list.itemPressed.connect(
             self._on_item_clicked
         )
@@ -852,7 +856,7 @@ class GlassComboBox(QWidget):
         event,
     ):
         if (
-            watched is self._list
+            self._expanded
             and event.type()
             == QEvent.Type.MouseButtonPress
         ):
