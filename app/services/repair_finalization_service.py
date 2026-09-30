@@ -361,33 +361,37 @@ def finalize_repair(
         )
 
         if warranty_applies and warranty_days > 0:
+            warranty_notes = (
+                (
+                    "Garantía ajustada manualmente desde el POS para esta venta."
+                    + (
+                        f"\\n\\nCondiciones: {configured_conditions}"
+                        if configured_conditions
+                        else ""
+                    )
+                )
+                if warranty_days_override is not None
+                else (
+                    configured_conditions
+                    or (
+                        f"Regla automática: {rule.code}"
+                        if rule is not None
+                        else _automatic_warranty_note(
+                            repair_type_id=order[10],
+                            repair_variant_id=order[11],
+                            connection=connection,
+                        )
+                    )
+                )
+            )
+            if piece_source == "EXTERNAL":
+                warranty_notes += "\\n\\nPieza proporcionada por el cliente: la pieza no está cubierta por garantía de pieza del taller."
+
             warranty = apply_final_warranty(
                 service_order_id=service_order_id,
                 warranty_days=warranty_days,
                 source=_source_for_rule(rule),
-                notes=(
-                    (
-                        "Garantía ajustada manualmente desde el POS para esta venta."
-                        + (
-                            f"\n\nCondiciones: {configured_conditions}"
-                            if configured_conditions
-                            else ""
-                        )
-                    )
-                    if warranty_days_override is not None
-                    else (
-                        configured_conditions
-                        or (
-                            f"Regla automática: {rule.code}"
-                            if rule is not None
-                            else _automatic_warranty_note(
-                                repair_type_id=order[10],
-                                repair_variant_id=order[11],
-                                connection=connection,
-                            )
-                        )
-                    )
-                ),
+                notes=warranty_notes,
                 connection=connection,
             )
 
