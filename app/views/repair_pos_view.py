@@ -48,6 +48,7 @@ class RepairPOSDialog(GlassDialog):
         self.payment_rows = []
         self.warranty_days_override = None
         self.warranty_applies_override = None
+        self.discount_value = 0.0
         self.order = get_service_order(order_id)
 
         if self.order is None or self.order.status != "LISTO":
@@ -1228,7 +1229,8 @@ class RepairPOSDialog(GlassDialog):
             self.piece_info.setText("Pieza externa: no se descuenta inventario y no genera garantía de pieza.")
         else:
             self._piece_selection_changed()
-        self.refresh_payment_totals()
+        if hasattr(self, "no_ticket_button"):
+            self.refresh_payment_totals()
 
     def _piece_selection_changed(self):
         if self.piece_external.isChecked():
@@ -1249,7 +1251,8 @@ class RepairPOSDialog(GlassDialog):
                 int(item.stock) if item.stock.is_integer() else item.stock,
             )
         )
-        self.refresh_payment_totals()
+        if hasattr(self, "no_ticket_button"):
+            self.refresh_payment_totals()
 
     def _piece_selection_payload(self):
         if self.piece_external.isChecked():
