@@ -138,6 +138,15 @@ def test_finalize_closes_everything(connection, order):
         "SELECT COUNT(*) FROM service_order_warranties WHERE service_order_id=?", (order,)
     ).fetchone()[0] == 1
     assert connection.execute(
+        "SELECT warranty_days FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == 90
+    warranty_row = connection.execute(
+        "SELECT starts_at, expires_at FROM service_order_warranties WHERE service_order_id=?",
+        (order,),
+    ).fetchone()
+    assert warranty_row[0]
+    assert warranty_row[1]
+    assert connection.execute(
         "SELECT final_evidence_missing FROM service_orders WHERE id=?", (order,)
     ).fetchone()[0] == 1
 
@@ -186,6 +195,20 @@ def test_finalize_with_existing_evidence_does_not_mark_warning(connection, order
     assert connection.execute(
         "SELECT final_evidence_missing FROM service_orders WHERE id=?", (order,)
     ).fetchone()[0] == 0
+
+
+def test_finalize_rejects_partial_payment(connection, order):
+    with pytest.raises(ValueError, match="completamente pagada"):
+        repair_finalization_service.finalize_repair(
+            order,
+            [RepairPaymentLine("TARJETA", 700, reference="REF-PARCIAL")],
+            changed_by=1,
+            connection=connection,
+        )
+
+    assert connection.execute(
+        "SELECT status, balance FROM service_orders WHERE id=?", (order,)
+    ).fetchone() == ("LISTO", 1500)
 
 
 def test_finalize_multiple_payments_and_change(connection, order):
