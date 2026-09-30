@@ -59,6 +59,10 @@ class WarrantyCenterView(QWidget):
             QListWidget#warrantyList::item:selected { background:transparent; }
         """)
 
+    def refresh_data(self):
+        """Recarga la lista después de una entrega o nueva garantía."""
+        self._load_warranties()
+
     def _load_warranties(self):
         self.list_widget.clear(); self._row_items.clear()
         warranties = get_service_order_warranties()
