@@ -32,8 +32,6 @@ def _row_to_item(row) -> InventoryItem:
 def get_inventory_items(active_only: bool = True, connection=None) -> list[InventoryItem]:
     owns = connection is None
     if owns:
-        owns = connection is None
-    if owns:
         connection = get_connection()
     try:
         where = "WHERE active = 1" if active_only else ""
@@ -90,7 +88,9 @@ def create_inventory_item(
     if stock < 0 or minimum_stock < 0 or unit_cost < 0:
         raise ValueError("Los valores de inventario no pueden ser negativos.")
 
-    connection = get_connection()
+    owns = connection is None
+    if owns:
+        connection = get_connection()
     try:
         now = datetime.now().isoformat(timespec="seconds")
         cursor = connection.execute(
