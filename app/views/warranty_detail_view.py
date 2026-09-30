@@ -1,7 +1,7 @@
 from datetime import date, datetime
 
 from PySide6.QtCore import QPropertyAnimation, QTimer, Qt
-from PySide6.QtWidgets import QFrame, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.client_service import get_client
 from app.services.device_service import get_device
@@ -42,8 +42,10 @@ class WarrantyDetailDialog(GlassDialog):
         header.addWidget(icon); header.addLayout(title_box, 1); root.addLayout(header)
 
         self.status_box = QFrame(); self.status_box.setObjectName("warrantyStatus")
-        status_layout = QHBoxLayout(self.status_box); status_layout.setContentsMargins(16, 11, 16, 11); status_layout.setSpacing(10)
+        status_layout = QHBoxLayout(self.status_box); status_layout.setContentsMargins(4, 4, 4, 4); status_layout.setSpacing(10)
         self.status_dot = QLabel("●"); self.status_dot.setObjectName("warrantyStatusDot")
+        self.status_dot.setFixedSize(18, 18)
+        self.status_dot.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label = QLabel("—"); self.status_label.setObjectName("warrantyStatusText")
         status_layout.addWidget(self.status_dot); status_layout.addWidget(self.status_label); status_layout.addStretch(); root.addWidget(self.status_box)
 
@@ -68,8 +70,8 @@ class WarrantyDetailDialog(GlassDialog):
             QLabel#warrantyEyebrow { color:#8D8299; font-size:9px; font-weight:800; letter-spacing:1.5px; background:transparent; }
             QLabel#warrantyTitle { color:#292631; font-size:26px; font-weight:750; background:transparent; }
             QLabel#warrantySubtitle { color:#898391; font-size:11px; background:transparent; }
-            QFrame#warrantyStatus { background:rgba(147,103,207,28); border:1px solid rgba(147,103,207,82); border-radius:14px; }
-            QLabel#warrantyStatusDot { color:#8E6CCF; font-size:12px; background:transparent; }
+            QFrame#warrantyStatus { background:transparent; border:none; }
+            QLabel#warrantyStatusDot { color:#8E6CCF; font-size:12px; font-weight:900; background:transparent; }
             QLabel#warrantyStatusText { color:#65449D; font-size:12px; font-weight:800; background:transparent; }
             QLabel#warrantySection { color:#6F6678; font-size:9px; font-weight:800; letter-spacing:1.2px; background:transparent; }
             QLabel#warrantyFieldLabel { color:#968D9D; font-size:9px; font-weight:700; background:transparent; }
@@ -102,19 +104,21 @@ class WarrantyDetailDialog(GlassDialog):
         days_remaining = (expiration - today).days if expiration else 0
         if expired:
             self.status_label.setText("VENCIDA")
-            self.status_label.setStyleSheet("color:#65449D; font-size:12px; font-weight:800; background:transparent;")
-            self.status_dot.setStyleSheet("color:#8E6CCF; font-size:12px; background:transparent;")
-            self.status_box.setStyleSheet(
-                "background:rgba(147,103,207,28); "
-                "border:1px solid rgba(147,103,207,82); "
-                "border-radius:14px;"
+            self.status_label.setStyleSheet(
+                "color:#65449D; font-size:12px; font-weight:800; background:transparent;"
+            )
+            self.status_dot.setStyleSheet(
+                "color:#8E6CCF; font-size:12px; font-weight:900; background:transparent;"
             )
         else:
-            self.status_label.setText(f"EN GARANTÍA  ·  {days_remaining} día{'' if days_remaining == 1 else 's'} restantes")
-            self.status_box.setStyleSheet(
-                "background:rgba(82,184,128,34); "
-                "border:1px solid rgba(82,184,128,92); "
-                "border-radius:14px;"
+            self.status_label.setText(
+                f"EN GARANTÍA  ·  {days_remaining} día{'' if days_remaining == 1 else 's'} restantes"
+            )
+            self.status_label.setStyleSheet(
+                "color:#61783E; font-size:12px; font-weight:800; background:transparent;"
+            )
+            self.status_dot.setStyleSheet(
+                "color:#6F984A; font-size:15px; font-weight:900; background:transparent;"
             )
             self._start_status_pulse()
 
@@ -134,24 +138,12 @@ class WarrantyDetailDialog(GlassDialog):
         layout.addWidget(label_widget); layout.addWidget(value_widget); return widget
 
     def _start_status_pulse(self):
-        # La animación afecta únicamente la opacidad del widget completo.
-        # No se modifica el stylesheet ni la geometría durante el pulso.
-        effect = QGraphicsOpacityEffect(self.status_box)
-        effect.setOpacity(1.0)
-        self.status_box.setGraphicsEffect(effect)
-
-        self.status_dot.setStyleSheet(
-            "color:#4FAF78; font-size:12px; background:transparent;"
-        )
-        self.status_label.setStyleSheet(
-            "color:#397E59; font-size:12px; font-weight:800; background:transparent;"
-        )
-
-        self._pulse_animation = QPropertyAnimation(effect, b"opacity", self)
-        self._pulse_animation.setDuration(2800)
-        self._pulse_animation.setStartValue(0.62)
+        # Indicador limpio: solo el punto respira. La tarjeta y el texto permanecen estáticos.
+        self._pulse_animation = QPropertyAnimation(self.status_dot, b"windowOpacity", self)
+        self._pulse_animation.setDuration(1800)
+        self._pulse_animation.setStartValue(0.35)
         self._pulse_animation.setKeyValueAt(0.5, 1.0)
-        self._pulse_animation.setEndValue(0.62)
+        self._pulse_animation.setEndValue(0.35)
         self._pulse_animation.setLoopCount(-1)
         self._pulse_animation.start()
 
