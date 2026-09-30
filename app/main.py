@@ -184,6 +184,10 @@ class MainWindow(QMainWindow):
             lambda: self.change_page(7)
         )
 
+        self.warranty_page.back_requested.connect(
+            lambda: self.change_page(2)
+        )
+
         self.clients_page.back_requested.connect(
             lambda: self.change_page(2)
         )
