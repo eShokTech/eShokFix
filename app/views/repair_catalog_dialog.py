@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QSpinBox,
+    QTextEdit,
     QVBoxLayout,
     QSizePolicy,
     QWidget,
@@ -48,6 +49,28 @@ class RepairTypeDialog(GlassDialog):
             }
             QSpinBox:hover {
                 border: 1px solid rgba(174,136,211,145);
+            }
+            QTextEdit {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 78px;
+            }
+            QTextEdit:focus {
+                border: 1px solid rgba(174,136,211,185);
+            }
+            QTextEdit {
+                background: rgba(255,255,255,205);
+                color: #403849;
+                border: 1px solid rgba(181,151,211,105);
+                border-radius: 12px;
+                padding: 8px 12px;
+                min-height: 78px;
+            }
+            QTextEdit:focus {
+                border: 1px solid rgba(174,136,211,185);
             }
             QCheckBox {
                 color: #625a69;
@@ -92,6 +115,9 @@ class RepairTypeDialog(GlassDialog):
         self.applies.setChecked(repair.applies_warranty if repair else True)
         self.variants = QCheckBox("Tiene variantes")
         self.variants.setChecked(repair.has_variants if repair else False)
+        self.conditions = QTextEdit()
+        self.conditions.setPlainText(repair.warranty_conditions if repair else "")
+        self.conditions.setPlaceholderText("Qué cubre y qué no cubre esta garantía.")
         self.notes = GlassInput()
         self.notes.setText(repair.notes if repair else "")
 
@@ -101,6 +127,7 @@ class RepairTypeDialog(GlassDialog):
             ("Garantía (días)", self.days),
             ("", self.applies),
             ("", self.variants),
+            ("Condiciones de garantía", self.conditions),
             ("Notas", self.notes),
         ):
             form.addRow(label, widget)
@@ -127,6 +154,7 @@ class RepairTypeDialog(GlassDialog):
             warranty_days=self.days.value(),
             applies_warranty=self.applies.isChecked(),
             active=self.repair.active if self.repair else True,
+            warranty_conditions=self.conditions.toPlainText(),
             notes=self.notes.text(),
         )
 
@@ -196,6 +224,9 @@ class VariantDialog(GlassDialog):
         self.applies.setChecked(variant.applies_warranty if variant else True)
         self.active = QCheckBox("Activa")
         self.active.setChecked(variant.active if variant else True)
+        self.conditions = QTextEdit()
+        self.conditions.setPlainText(variant.warranty_conditions if variant else "")
+        self.conditions.setPlaceholderText("Qué cubre y qué no cubre esta garantía.")
         self.notes = GlassInput()
         self.notes.setText(variant.notes if variant else "")
 
@@ -205,6 +236,7 @@ class VariantDialog(GlassDialog):
             ("Garantía (días)", self.days),
             ("", self.applies),
             ("", self.active),
+            ("Condiciones de garantía", self.conditions),
             ("Notas", self.notes),
         ):
             form.addRow(label, widget)
@@ -231,6 +263,7 @@ class VariantDialog(GlassDialog):
             warranty_days=self.days.value(),
             applies_warranty=self.applies.isChecked(),
             active=self.active.isChecked(),
+            warranty_conditions=self.conditions.toPlainText(),
             notes=self.notes.text(),
         )
 
