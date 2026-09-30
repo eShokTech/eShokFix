@@ -1,0 +1,88 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.services import inventory_service
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def connection():
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
+    # C4 inventory migration depends on service_orders for its FK.
+    conn.executescript("""
+    CREATE TABLE service_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        folio TEXT NOT NULL
+    );
+    """)
+    conn.executescript((ROOT / "migrations" / "026_inventory_repair_parts.sql").read_text(encoding="utf-8"))
+    return conn
+
+
+def test_inventory_consumption_is_deferred_until_close(monkeypatch):
+    conn = connection()
+    try:
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00001')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+        item = inventory_service.create_inventory_item("Pantalla OLED", stock=2)
+        # create_inventory_item commits on the supplied mocked connection.
+        before = inventory_service.get_inventory_item(item.id, conn)
+        assert before.stock == pytest.approx(2)
+
+        inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
+        after = inventory_service.get_inventory_item(item.id, conn)
+        assert after.stock == pytest.approx(1)
+        usage = inventory_service.get_repair_part_usage(1, conn)
+        assert usage["source_type"] == inventory_service.PART_INVENTORY
+        assert usage["inventory_item_id"] == item.id
+    finally:
+        conn.close()
+
+
+def test_external_piece_never_touches_inventory(monkeypatch):
+    conn = connection()
+    try:
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00002')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+        item = inventory_service.create_inventory_item("Pantalla", stock=2)
+        inventory_service.consume_part_for_repair(1, inventory_service.PART_EXTERNAL, connection=conn)
+        assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(2)
+        usage = inventory_service.get_repair_part_usage(1, conn)
+        assert usage["source_type"] == inventory_service.PART_EXTERNAL
+        assert usage["inventory_item_id"] is None
+    finally:
+        conn.close()
+
+
+def test_inventory_shortage_is_rejected_without_negative_stock(monkeypatch):
+    conn = connection()
+    try:
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00003')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+        item = inventory_service.create_inventory_item("Pin", stock=0)
+        with pytest.raises(ValueError, match="existencia"):
+            inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
+        assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(0)
+    finally:
+        conn.close()
+
+
+def test_same_repair_cannot_consume_twice(monkeypatch):
+    conn = connection()
+    try:
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00004')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+        item = inventory_service.create_inventory_item("Bateria", stock=2)
+        inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
+        with pytest.raises(ValueError, match="ya fue registrada"):
+            inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
+        assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(1)
+    finally:
+        conn.close()
