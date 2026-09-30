@@ -489,6 +489,13 @@ class GlassComboBox(QWidget):
 
         return None
 
+    def itemData(self, index):
+        """Devuelve el dato asociado a una opción, como QComboBox."""
+        index = int(index)
+        if 0 <= index < len(self._data):
+            return self._data[index]
+        return None
+
     def _rebuild_list(self):
         self._list.clear()
 
