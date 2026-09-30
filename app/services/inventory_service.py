@@ -209,6 +209,116 @@ def validate_part_selection(
     return item
 
 
+def consume_parts_for_repair(
+    service_order_id: int,
+    usages: list[dict] | None,
+    created_by: int | None = None,
+    connection=None,
+) -> list[InventoryItem]:
+    """Consume las piezas definitivas dentro de la transacción de cierre."""
+    rows = list(usages or [])
+    if not rows:
+        return []
+
+    if connection is None:
+        raise ValueError("El consumo definitivo requiere la transacción del cierre.")
+
+    consumed = []
+    now = datetime.now().isoformat(timespec="seconds")
+
+    for usage in rows:
+        source = (usage.get("source_type") or PART_NONE).strip().upper()
+        inventory_item_id = usage.get("inventory_item_id")
+        quantity = _qty(usage.get("quantity", 1))
+        provider_name = (usage.get("provider_name") or "").strip()
+        unit_cost = _money(usage.get("unit_cost", 0))
+
+        if quantity <= 0:
+            raise ValueError("La cantidad de una pieza debe ser mayor que cero.")
+        if source not in {PART_INVENTORY, PART_EXTERNAL}:
+            raise ValueError("La fuente de la pieza no es válida.")
+
+        if source == PART_EXTERNAL:
+            if inventory_item_id is not None:
+                raise ValueError("Una pieza externa no puede usar inventario.")
+            if not provider_name:
+                raise ValueError("La pieza externa requiere proveedor.")
+            if unit_cost < 0:
+                raise ValueError("El costo de la pieza externa no puede ser negativo.")
+
+            connection.execute(
+                """
+                INSERT INTO repair_part_usage
+                    (service_order_id, source_type, inventory_item_id, quantity,
+                     provider_name, unit_cost, created_by, created_at)
+                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?)
+                """,
+                (
+                    service_order_id, quantity, provider_name, unit_cost,
+                    created_by, now,
+                ),
+            )
+            consumed.append(None)
+            continue
+
+        item = validate_part_selection(
+            PART_INVENTORY,
+            int(inventory_item_id) if inventory_item_id is not None else None,
+            connection=connection,
+        )
+        if item is None:
+            raise ValueError("Selecciona una pieza de inventario.")
+        if item.stock < quantity:
+            raise ValueError(
+                f"No hay existencia suficiente de '{item.name}' para {quantity:g} pieza(s)."
+            )
+
+        # El costo queda congelado en el momento de la utilización.
+        unit_cost = _money(item.unit_cost)
+        before = _qty(item.stock)
+        after = _qty(before - quantity)
+
+        connection.execute(
+            "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
+            (after, now, item.id),
+        )
+        connection.execute(
+            """
+            INSERT INTO inventory_movements
+                (inventory_item_id, movement_type, quantity, stock_before, stock_after,
+                 reference, service_order_id, created_by, created_at)
+            VALUES (?, 'SALIDA', ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                item.id, quantity, before, after,
+                f"Consumo reparación {service_order_id}",
+                service_order_id, created_by, now,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO repair_part_usage
+                (service_order_id, source_type, inventory_item_id, quantity,
+                 provider_name, unit_cost, created_by, created_at)
+            VALUES (?, 'INVENTORY', ?, ?, '', ?, ?, ?)
+            """,
+            (
+                service_order_id, item.id, quantity, unit_cost,
+                created_by, now,
+            ),
+        )
+        consumed.append(
+            InventoryItem(
+                id=item.id, sku=item.sku, name=item.name,
+                category=item.category, stock=after,
+                minimum_stock=item.minimum_stock, unit_cost=unit_cost,
+                active=item.active, created_at=item.created_at, updated_at=now,
+            )
+        )
+
+    return consumed
+
+
 def consume_part_for_repair(
     service_order_id: int,
     source_type: str,
@@ -216,92 +326,64 @@ def consume_part_for_repair(
     created_by: int | None = None,
     connection=None,
 ) -> InventoryItem | None:
-    """Registra la pieza definitiva. Solo se llama dentro del cierre POS."""
+    """Compatibilidad para el cierre antiguo de una sola pieza."""
     source = (source_type or PART_NONE).strip().upper()
-    item = validate_part_selection(source, inventory_item_id, connection=connection)
     if source == PART_NONE:
         return None
 
-    if connection is None:
-        raise ValueError("El consumo definitivo requiere la transacción del cierre.")
-
-    existing = connection.execute(
-        "SELECT source_type, inventory_item_id FROM repair_part_usage WHERE service_order_id = ?",
-        (service_order_id,),
-    ).fetchone()
-    if existing is not None:
-        raise ValueError("La pieza de esta reparación ya fue registrada.")
-
-    now = datetime.now().isoformat(timespec="seconds")
-    if source == PART_EXTERNAL:
-        connection.execute(
-            """
-            INSERT INTO repair_part_usage
-                (service_order_id, source_type, inventory_item_id, quantity, created_by, created_at)
-            VALUES (?, 'EXTERNAL', NULL, 1, ?, ?)
-            """,
-            (service_order_id, created_by, now),
-        )
-        return None
-
-    # Revalidación dentro de la misma transacción para evitar doble descuento.
-    row = connection.execute(
-        "SELECT name, stock, active, sku, category, minimum_stock, unit_cost, created_at, updated_at FROM inventory_items WHERE id = ?",
-        (inventory_item_id,),
-    ).fetchone()
-    if row is None or not row[2]:
-        raise ValueError("La pieza de inventario ya no está disponible.")
-    before = _qty(row[1])
-    if before < 1:
-        raise ValueError(f"La pieza '{row[0]}' se quedó sin existencia antes del cobro.")
-    after = _qty(before - 1)
-    connection.execute(
-        "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
-        (after, now, inventory_item_id),
+    usages = [{
+        "source_type": source,
+        "inventory_item_id": inventory_item_id,
+        "quantity": 1,
+        "provider_name": "",
+        "unit_cost": 0,
+    }]
+    result = consume_parts_for_repair(
+        service_order_id,
+        usages,
+        created_by=created_by,
+        connection=connection,
     )
-    connection.execute(
-        """
-        INSERT INTO inventory_movements
-            (inventory_item_id, movement_type, quantity, stock_before, stock_after,
-             reference, service_order_id, created_by, created_at)
-        VALUES (?, 'SALIDA', 1, ?, ?, ?, ?, ?, ?)
-        """,
-        (inventory_item_id, before, after, f"Consumo reparación {service_order_id}", service_order_id, created_by, now),
-    )
-    connection.execute(
-        """
-        INSERT INTO repair_part_usage
-            (service_order_id, source_type, inventory_item_id, quantity, created_by, created_at)
-        VALUES (?, 'INVENTORY', ?, 1, ?, ?)
-        """,
-        (service_order_id, inventory_item_id, created_by, now),
-    )
-    return InventoryItem(
-        id=inventory_item_id, sku=row[3] or "", name=row[0] or "",
-        category=row[4] or "GENERAL", stock=after, minimum_stock=float(row[5] or 0),
-        unit_cost=float(row[6] or 0), active=bool(row[2]),
-        created_at=row[7] or "", updated_at=now,
-    )
+    return result[0] if result else None
 
 
 def get_repair_part_usage(service_order_id: int, connection=None) -> dict | None:
+    """Compatibilidad: devuelve la primera pieza registrada."""
+    rows = get_repair_part_usages(service_order_id, connection=connection)
+    return rows[0] if rows else None
+
+
+def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]:
     owns = connection is None
     if owns:
         connection = get_connection()
     try:
-        row = connection.execute(
+        rows = connection.execute(
             """
-            SELECT source_type, inventory_item_id, quantity, created_by, created_at
-            FROM repair_part_usage WHERE service_order_id = ?
-            """, (service_order_id,)
-        ).fetchone()
-        if row is None:
-            return None
-        item = get_inventory_item(row[1], connection) if row[1] else None
-        return {
-            "source_type": row[0], "inventory_item_id": row[1], "quantity": float(row[2] or 0),
-            "created_by": row[3], "created_at": row[4] or "", "item": item,
-        }
+            SELECT id, source_type, inventory_item_id, quantity,
+                   provider_name, unit_cost, created_by, created_at
+            FROM repair_part_usage
+            WHERE service_order_id = ?
+            ORDER BY id
+            """,
+            (service_order_id,),
+        ).fetchall()
+
+        result = []
+        for row in rows:
+            item = get_inventory_item(row[2], connection) if row[2] else None
+            result.append({
+                "id": row[0],
+                "source_type": row[1],
+                "inventory_item_id": row[2],
+                "quantity": float(row[3] or 0),
+                "provider_name": row[4] or "",
+                "unit_cost": float(row[5] or 0),
+                "created_by": row[6],
+                "created_at": row[7] or "",
+                "item": item,
+            })
+        return result
     finally:
         if owns:
             connection.close()
