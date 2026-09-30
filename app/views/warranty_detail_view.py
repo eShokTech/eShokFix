@@ -1,6 +1,6 @@
 from datetime import date, datetime
 
-from PySide6.QtCore import QTimer, Qt
+from PySide6.QtCore import QPropertyAnimation, QTimer, Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.client_service import get_client
@@ -18,6 +18,7 @@ class WarrantyDetailDialog(GlassDialog):
         super().__init__(parent, title="Garantía", window_controls=False)
         self.warranty_id = warranty_id
         self._pulse_on = False
+        self._pulse_animation = None
         self.resize(780, 650)
         self.setMinimumSize(700, 580)
         self._build_ui()
@@ -106,7 +107,7 @@ class WarrantyDetailDialog(GlassDialog):
             self.status_box.setStyleSheet("background:rgba(196,102,116,28); border:1px solid rgba(196,102,116,92); border-radius:14px;")
         else:
             self.status_label.setText(f"EN GARANTÍA  ·  {days_remaining} día{'' if days_remaining == 1 else 's'} restantes")
-            self._pulse_timer = QTimer(self); self._pulse_timer.timeout.connect(self._pulse_status); self._pulse_timer.start(1800)
+            self._start_status_pulse()
 
         folio = order.folio if order else f"#{warranty.service_order_id}"
         client_name = client.name if client else (order.customer_name if order else "—")
@@ -123,10 +124,22 @@ class WarrantyDetailDialog(GlassDialog):
         value_widget = QLabel(str(value)); value_widget.setObjectName("warrantyFieldValue"); value_widget.setWordWrap(True)
         layout.addWidget(label_widget); layout.addWidget(value_widget); return widget
 
-    def _pulse_status(self):
-        if not self.isVisible() or self.status_label.text() == "VENCIDA": return
-        self._pulse_on = not self._pulse_on; alpha = 44 if self._pulse_on else 24
-        self.status_box.setStyleSheet(f"background:rgba(147,103,207,{alpha}); border:1px solid rgba(147,103,207,92); border-radius:14px;")
+    def _start_status_pulse(self):
+        # Animate only opacity so geometry, border and border-radius never change.
+        from PySide6.QtWidgets import QGraphicsOpacityEffect
+
+        effect = QGraphicsOpacityEffect(self.status_box)
+        effect.setOpacity(1.0)
+        self.status_box.setGraphicsEffect(effect)
+
+        self._pulse_animation = QPropertyAnimation(effect, b"opacity", self)
+        self._pulse_animation.setDuration(900)
+        self._pulse_animation.setKeyValueAt(0.0, 1.0)
+        self._pulse_animation.setKeyValueAt(0.5, 0.68)
+        self._pulse_animation.setKeyValueAt(1.0, 1.0)
+        self._pulse_animation.setLoopCount(-1)
+        self._pulse_animation.start()
+
 
     @staticmethod
     def _parse_date(value):
