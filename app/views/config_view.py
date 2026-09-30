@@ -41,19 +41,23 @@ class ConfigSectionPage(QWidget):
         back.clicked.connect(self.back_requested.emit)
         header.addWidget(back)
 
-        header.addStretch()
-
-        root.addLayout(header)
+        title_box = QVBoxLayout()
+        title_box.setSpacing(2)
 
         title_label = QLabel(title)
         title_label.setObjectName("pageTitle")
-        root.addWidget(title_label)
-
         subtitle = QLabel(description)
         subtitle.setObjectName("pageSubtitle")
         subtitle.setWordWrap(True)
-        root.addWidget(subtitle)
+        title_box.addWidget(title_label)
+        title_box.addWidget(subtitle)
 
+        header.addWidget(title_box, 1)
+        root.addLayout(header)
+
+        root.addSpacing(12)
+
+        subtitle = QLabel(description)
         root.addSpacing(12)
 
         card = GlassCard(radius=24, shadow=True, tint="soft")
