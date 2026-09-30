@@ -177,6 +177,7 @@ def finalize_repair(
         print_ticket=print_ticket,
         piece_source=piece_source,
         inventory_item_id=inventory_item_id,
+        connection=connection,
     )
 
     if not draft.is_fully_paid:
