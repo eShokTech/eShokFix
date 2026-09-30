@@ -102,6 +102,11 @@ def connection(monkeypatch):
         )
 
     monkeypatch.setattr(repair_technical_service, "get_service_order", current_order)
+    monkeypatch.setattr(
+        repair_technical_service,
+        "get_technical_pricing_config",
+        lambda: (repair_technical_service.PRICING_DIRECT_COST, 0),
+    )
     yield conn
     conn.close()
 
