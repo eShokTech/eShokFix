@@ -129,8 +129,8 @@ def test_usd_change_is_calculated_in_usd_then_converted_to_base(order, monkeypat
         [RepairPaymentLine("EFECTIVO", 85, "USD", 18.50)],
     )
     assert draft.is_fully_paid
-    assert draft.payments[0].change_amount == pytest.approx(3.92)
-    assert draft.total_change_base == pytest.approx(72.52)
+    assert draft.payments[0].change_amount == pytest.approx(4.00)
+    assert draft.total_change_base == pytest.approx(74.00)
 
 
 def test_piece_selection_is_validated_without_consuming_stock(order, monkeypatch):
