@@ -39,11 +39,12 @@ class WarrantyCenterView(QWidget):
         root.addWidget(self.list_widget, 1)
 
         actions = QHBoxLayout()
-        actions.addStretch()
+        actions.setContentsMargins(0, 0, 0, 0)
         back = GlassButton("← Regresar", variant=GlassButton.GHOST)
         back.clicked.connect(self.back_requested.emit)
         actions.addWidget(back)
-        root.addLayout(actions)
+        actions.addStretch()
+        root.insertLayout(0, actions)
 
         self.setStyleSheet("""
             QWidget#warrantyCenterView { background: transparent; }\n            QLabel#warrantyCenterTitle { color: #292631; font-size: 25px; font-weight: 700; }
