@@ -6,6 +6,7 @@ from app.models.financial_operation import FinancialOperation
 from app.models.financial_payment import FinancialPayment
 from app.models.repair_pos import RepairPaymentLine, RepairPOSDraft
 from app.services import financial_service
+from app.services.inventory_service import consume_part_for_repair, PART_NONE
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services import repair_pos_service
 from app.services import warranty_rule_service
@@ -151,6 +152,8 @@ def finalize_repair(
     print_ticket: bool = True,
     warranty_days_override: int | None = None,
     warranty_applies_override: bool | None = None,
+    piece_source: str = PART_NONE,
+    inventory_item_id: int | None = None,
     connection=None,
 ) -> RepairFinalizationResult:
     """Cierra una reparación de forma atómica.
@@ -172,6 +175,8 @@ def finalize_repair(
         payment_lines=payment_lines,
         discount=discount,
         print_ticket=print_ticket,
+        piece_source=piece_source,
+        inventory_item_id=inventory_item_id,
     )
 
     if not draft.is_fully_paid:
@@ -343,6 +348,17 @@ def finalize_repair(
                 variant_id=order[11],
                 connection=connection,
             )
+
+        # C4: la pieza se descuenta únicamente aquí, dentro de la
+        # misma transacción del cobro. Una falla revierte también el pago,
+        # el cambio, la garantía y el estado ENTREGADO.
+        consume_part_for_repair(
+            service_order_id=service_order_id,
+            source_type=piece_source,
+            inventory_item_id=inventory_item_id,
+            created_by=changed_by,
+            connection=connection,
+        )
 
         if warranty_applies and warranty_days > 0:
             warranty = apply_final_warranty(
