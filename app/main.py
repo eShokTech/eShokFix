@@ -59,7 +59,7 @@ class NavigationTransition(QWidget):
         self._progress = 0.0
         self._midpoint_callback = None
         self._midpoint_fired = False
-        self._ball_radius = 108.0
+        self._ball_radius = 82.0
         self.setAttribute(
             Qt.WidgetAttribute.WA_TransparentForMouseEvents,
             True,
@@ -71,7 +71,7 @@ class NavigationTransition(QWidget):
         self.hide()
 
         self._animation = QPropertyAnimation(self, b"progress")
-        self._animation.setDuration(340)
+        self._animation.setDuration(520)
         self._animation.setEasingCurve(
             QEasingCurve.Type.InOutCubic
         )
@@ -101,7 +101,7 @@ class NavigationTransition(QWidget):
 
         self._midpoint_timer = QTimer(self)
         self._midpoint_timer.setSingleShot(True)
-        self._midpoint_timer.setInterval(168)
+        self._midpoint_timer.setInterval(255)
         self._midpoint_timer.timeout.connect(self._fire_midpoint)
         self._midpoint_timer.start()
 
@@ -128,97 +128,109 @@ class NavigationTransition(QWidget):
         painter.translate(center)
         painter.rotate(rotation)
 
-        # Sombra compacta para que la bola parezca apoyada sobre la interfaz.
+        # Sombra: hace que el engrane parezca rodar físicamente sobre la vista.
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(63, 44, 78, 55))
+        painter.setBrush(QColor(48, 35, 62, 65))
         painter.drawEllipse(
-            QPointF(8.0, radius * 0.70),
-            radius * 0.86,
-            radius * 0.18,
+            QPointF(8.0, radius * 0.88),
+            radius * 0.78,
+            radius * 0.14,
         )
 
-        painter.setBrush(QColor(148, 105, 76, 235))
+        # Engrane mecánico real, con dientes claramente definidos.
+        teeth = 12
+        outer = radius
+        root = radius * 0.78
+        inner = radius * 0.48
+        path = QPainterPath()
 
-        # Núcleo irregular.
+        for index in range(teeth * 4):
+            angle = (2.0 * pi * index) / (teeth * 4)
+            slot = index % 4
+            tooth_radius = (
+                outer if slot in (1, 2) else
+                root
+            )
+            point = QPointF(
+                cos(angle) * tooth_radius,
+                sin(angle) * tooth_radius,
+            )
+            if index == 0:
+                path.moveTo(point)
+            else:
+                path.lineTo(point)
+        path.closeSubpath()
+
+        # Borde exterior y cuerpo metálico.
+        painter.setPen(QColor(91, 61, 124, 245))
+        painter.setBrush(QColor(126, 86, 163, 245))
+        painter.drawPath(path)
+
+        # Anillo interior.
+        painter.setPen(QColor(197, 166, 220, 220))
+        painter.setBrush(QColor(170, 132, 198, 235))
         painter.drawEllipse(
             QPointF(0, 0),
-            radius * 0.54,
-            radius * 0.54,
+            radius * 0.62,
+            radius * 0.62,
         )
 
-        # Ramas radiales curvas. La rotación global hace que todo ruede como
-        # una sola masa, pero las ramas conservan una lectura orgánica.
-        branch_pen = painter.pen()
-        branch_pen.setWidthF(max(2.0, radius * 0.026))
-        branch_pen.setColor(QColor(112, 76, 56, 235))
-        painter.setPen(branch_pen)
+        # Hueco central, inequívocamente de engrane.
+        painter.setPen(QColor(105, 72, 137, 230))
+        painter.setBrush(QColor(244, 240, 248, 235))
+        painter.drawEllipse(
+            QPointF(0, 0),
+            inner,
+            inner,
+        )
+
+        # Seis perforaciones alrededor del núcleo.
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(112, 77, 142, 220))
+        for index in range(6):
+            angle = (2.0 * pi * index) / 6.0
+            hole_radius = radius * 0.34
+            painter.drawEllipse(
+                QPointF(
+                    cos(angle) * hole_radius,
+                    sin(angle) * hole_radius,
+                ),
+                radius * 0.075,
+                radius * 0.075,
+            )
+
+        # Brillo corto sobre el borde para mantener el lenguaje GlassUI.
+        highlight = QPainterPath()
+        highlight.arcMoveTo(
+            QRectF(
+                -radius * 0.82,
+                -radius * 0.82,
+                radius * 1.64,
+                radius * 1.64,
+            ),
+            155,
+        )
+        highlight.arcTo(
+            QRectF(
+                -radius * 0.82,
+                -radius * 0.82,
+                radius * 1.64,
+                radius * 1.64,
+            ),
+            155,
+            72,
+        )
+        painter.setPen(
+            QPen(
+                QColor(255, 255, 255, 145),
+                max(1.5, radius * 0.025),
+            )
+        )
         painter.setBrush(Qt.BrushStyle.NoBrush)
-
-        branch_count = 30
-        for index in range(branch_count):
-            angle = (2.0 * pi * index) / branch_count
-            wobble = 0.76 + 0.15 * sin(index * 2.7)
-            end_radius = radius * wobble
-
-            path = QPainterPath()
-            path.moveTo(
-                cos(angle) * radius * 0.12,
-                sin(angle) * radius * 0.12,
-            )
-
-            tangent = QPointF(
-                -sin(angle) * radius * 0.24,
-                cos(angle) * radius * 0.24,
-            )
-            control = QPointF(
-                cos(angle) * radius * 0.48,
-                sin(angle) * radius * 0.48,
-            ) + tangent
-
-            end = QPointF(
-                cos(angle) * end_radius,
-                sin(angle) * end_radius,
-            )
-
-            path.quadTo(control, end)
-            painter.drawPath(path)
-
-            # Ramita secundaria.
-            if index % 2 == 0:
-                fork = QPainterPath()
-                fork.moveTo(
-                    cos(angle) * radius * 0.46,
-                    sin(angle) * radius * 0.46,
-                )
-                fork_angle = angle + (0.45 if index % 4 == 0 else -0.45)
-                fork.lineTo(
-                    cos(fork_angle) * radius * 0.73,
-                    sin(fork_angle) * radius * 0.73,
-                )
-                painter.drawPath(fork)
-
-        # Algunos filamentos claros para dar volumen al rodar.
-        highlight_pen = painter.pen()
-        highlight_pen.setWidthF(max(1.2, radius * 0.012))
-        highlight_pen.setColor(QColor(219, 187, 150, 170))
-        painter.setPen(highlight_pen)
-
-        for index in range(16):
-            angle = (2.0 * pi * index) / 16.0 + 0.17
-            path = QPainterPath()
-            path.moveTo(
-                cos(angle) * radius * 0.18,
-                sin(angle) * radius * 0.18,
-            )
-            path.quadTo(
-                cos(angle + 0.16) * radius * 0.53,
-                sin(angle + 0.16) * radius * 0.53,
-                cos(angle + 0.08) * radius * 0.82,
-                sin(angle + 0.08) * radius * 0.82,
-            )
-            painter.drawPath(path)
+        painter.drawPath(highlight)
 
         painter.restore()
+
 
     def _draw_dust(self, painter, x, y, radius, progress):
         from math import sin
@@ -294,8 +306,9 @@ class NavigationTransition(QWidget):
             t,
         )
 
-        # 1.08 vueltas completas por el recorrido: se lee claramente como rueda.
-        rotation = 360.0 * 1.08 * t
+        # Dos vueltas perceptibles: debe leerse como una rueda mecánica.
+        rotation = 720.0 * t
+
         self._draw_tumbleweed(
             painter,
             QPointF(x, y),
