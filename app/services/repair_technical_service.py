@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from app.database.database import get_connection
+from app.services.config_service import get_setting, set_setting
 from app.services.inventory_service import consume_parts_for_repair
 from app.services.service_order_service import get_service_order
 
@@ -28,6 +29,44 @@ def _calculate_sale_from_cost(cost, method, value):
         return _money(cost * (1 + (value / 100)))
     return _money(cost)
 
+
+
+TECHNICAL_PRICING_METHOD_SETTING = "repair_technical_pricing_method"
+TECHNICAL_PROFIT_VALUE_SETTING = "repair_technical_profit_value"
+
+
+def get_technical_pricing_config():
+    method = (get_setting(TECHNICAL_PRICING_METHOD_SETTING, PRICING_DIRECT_COST) or PRICING_DIRECT_COST).strip().upper()
+    if method not in {
+        PRICING_DIRECT_COST,
+        PRICING_FIXED_PROFIT,
+        PRICING_PERCENTAGE_PROFIT,
+    }:
+        method = PRICING_DIRECT_COST
+
+    try:
+        value = float(get_setting(TECHNICAL_PROFIT_VALUE_SETTING, "0") or 0)
+    except (TypeError, ValueError):
+        value = 0.0
+
+    if value < 0:
+        value = 0.0
+
+    return method, value
+
+
+def set_technical_pricing_config(method, value):
+    method = (method or PRICING_DIRECT_COST).strip().upper()
+    if method not in {
+        PRICING_DIRECT_COST,
+        PRICING_FIXED_PROFIT,
+        PRICING_PERCENTAGE_PROFIT,
+    }:
+        raise ValueError("El método de cálculo técnico no es válido.")
+    value = _percent(value)
+    set_setting(TECHNICAL_PRICING_METHOD_SETTING, method)
+    set_setting(TECHNICAL_PROFIT_VALUE_SETTING, str(value))
+    return method, value
 
 def get_technical_operation(service_order_id, connection=None):
     owns = connection is None
@@ -119,8 +158,8 @@ def save_technical_operation(
     service_order_id,
     *,
     technician_user_id=None,
-    pricing_method=PRICING_DIRECT_COST,
-    profit_value=0,
+    pricing_method=None,
+    profit_value=None,
     costs=None,
     notes="",
     created_by=None,
@@ -128,7 +167,9 @@ def save_technical_operation(
     part_usages=None,
     connection=None,
 ):
-    method = (pricing_method or PRICING_DIRECT_COST).strip().upper()
+    configured_method, configured_value = get_technical_pricing_config()
+    method = (pricing_method or configured_method).strip().upper()
+    value_input = configured_value if profit_value is None else profit_value
     if method not in {
         PRICING_DIRECT_COST,
         PRICING_FIXED_PROFIT,
@@ -136,7 +177,7 @@ def save_technical_operation(
     }:
         raise ValueError("El método de cálculo técnico no es válido.")
 
-    value = _percent(profit_value)
+    value = _percent(value_input)
     if method == PRICING_FIXED_PROFIT:
         value = _money(value)
 
