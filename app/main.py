@@ -4,28 +4,22 @@ from PySide6.QtCore import (
     QEvent,
     QTimer,
     QPoint,
-    QPointF,
     QRect,
-    QRectF,
-    QEasingCurve,
-    QPropertyAnimation,
-    Property,
     Qt,
 )
 from PySide6.QtGui import (
     QColor,
     QGuiApplication,
-    QPainter,
-    QPainterPath,
-    QLinearGradient,
-    QPen,
 )
 from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
     QMessageBox,
     QStackedWidget,
+    QGraphicsOpacityEffect,
     QVBoxLayout,
+    QPropertyAnimation,
+    QEasingCurve,
     QWidget,
 )
 
@@ -50,285 +44,6 @@ from app.views.notification_popup import NotificationPopup
 from app.views.warranty_detail_view import WarrantyDetailDialog
 from app.views.services_view import ServicesView
 from app.views.setup_view import SetupDialog
-
-
-class NavigationTransition(QWidget):
-    """Barrido rápido tipo tumbleweed: la bola rueda sobre la vista y revela la nueva sección."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._progress = 0.0
-        self._midpoint_callback = None
-        self._midpoint_fired = False
-        self._ball_radius = 82.0
-        self.setAttribute(
-            Qt.WidgetAttribute.WA_TransparentForMouseEvents,
-            True,
-        )
-        self.setAttribute(
-            Qt.WidgetAttribute.WA_TranslucentBackground,
-            True,
-        )
-        self.hide()
-
-        self._animation = QPropertyAnimation(self, b"progress")
-        self._animation.setDuration(520)
-        self._animation.setEasingCurve(
-            QEasingCurve.Type.InOutCubic
-        )
-        self._animation.finished.connect(self._finish)
-
-    def get_progress(self):
-        return self._progress
-
-    def set_progress(self, value):
-        self._progress = float(value)
-        self.update()
-
-    progress = Property(
-        float,
-        get_progress,
-        set_progress,
-    )
-
-    def start(self, source_pos, target_pos, on_midpoint):
-        del source_pos, target_pos
-
-        self._midpoint_callback = on_midpoint
-        self._midpoint_fired = False
-        self._progress = 0.0
-        self.show()
-        self.raise_()
-
-        self._midpoint_timer = QTimer(self)
-        self._midpoint_timer.setSingleShot(True)
-        self._midpoint_timer.setInterval(255)
-        self._midpoint_timer.timeout.connect(self._fire_midpoint)
-        self._midpoint_timer.start()
-
-        self._animation.stop()
-        self._animation.setStartValue(0.0)
-        self._animation.setEndValue(1.0)
-        self._animation.start()
-
-    def _fire_midpoint(self):
-        if self._midpoint_fired:
-            return
-        self._midpoint_fired = True
-        if self._midpoint_callback is not None:
-            self._midpoint_callback()
-
-    def _finish(self):
-        self._fire_midpoint()
-        self.hide()
-
-    def _draw_tumbleweed(self, painter, center, radius, rotation):
-        from math import cos, pi, sin
-
-        painter.save()
-        painter.translate(center)
-        painter.rotate(rotation)
-
-        # Sombra: hace que el engrane parezca rodar físicamente sobre la vista.
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(48, 35, 62, 65))
-        painter.drawEllipse(
-            QPointF(8.0, radius * 0.88),
-            radius * 0.78,
-            radius * 0.14,
-        )
-
-        # Engrane mecánico real, con dientes claramente definidos.
-        teeth = 12
-        outer = radius
-        root = radius * 0.78
-        inner = radius * 0.48
-        path = QPainterPath()
-
-        for index in range(teeth * 4):
-            angle = (2.0 * pi * index) / (teeth * 4)
-            slot = index % 4
-            tooth_radius = (
-                outer if slot in (1, 2) else
-                root
-            )
-            point = QPointF(
-                cos(angle) * tooth_radius,
-                sin(angle) * tooth_radius,
-            )
-            if index == 0:
-                path.moveTo(point)
-            else:
-                path.lineTo(point)
-        path.closeSubpath()
-
-        # Borde exterior y cuerpo metálico.
-        painter.setPen(QColor(91, 61, 124, 245))
-        painter.setBrush(QColor(126, 86, 163, 245))
-        painter.drawPath(path)
-
-        # Anillo interior.
-        painter.setPen(QColor(197, 166, 220, 220))
-        painter.setBrush(QColor(170, 132, 198, 235))
-        painter.drawEllipse(
-            QPointF(0, 0),
-            radius * 0.62,
-            radius * 0.62,
-        )
-
-        # Hueco central, inequívocamente de engrane.
-        painter.setPen(QColor(105, 72, 137, 230))
-        painter.setBrush(QColor(244, 240, 248, 235))
-        painter.drawEllipse(
-            QPointF(0, 0),
-            inner,
-            inner,
-        )
-
-        # Seis perforaciones alrededor del núcleo.
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(112, 77, 142, 220))
-        for index in range(6):
-            angle = (2.0 * pi * index) / 6.0
-            hole_radius = radius * 0.34
-            painter.drawEllipse(
-                QPointF(
-                    cos(angle) * hole_radius,
-                    sin(angle) * hole_radius,
-                ),
-                radius * 0.075,
-                radius * 0.075,
-            )
-
-        # Brillo corto sobre el borde para mantener el lenguaje GlassUI.
-        highlight = QPainterPath()
-        highlight.arcMoveTo(
-            QRectF(
-                -radius * 0.82,
-                -radius * 0.82,
-                radius * 1.64,
-                radius * 1.64,
-            ),
-            155,
-        )
-        highlight.arcTo(
-            QRectF(
-                -radius * 0.82,
-                -radius * 0.82,
-                radius * 1.64,
-                radius * 1.64,
-            ),
-            155,
-            72,
-        )
-        painter.setPen(
-            QPen(
-                QColor(255, 255, 255, 145),
-                max(1.5, radius * 0.025),
-            )
-        )
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(highlight)
-
-        painter.restore()
-
-
-    def _draw_dust(self, painter, x, y, radius, progress):
-        from math import sin
-
-        # Polvo muy corto y sutil, solo detrás de la bola.
-        for index in range(9):
-            phase = index * 0.73
-            particle_t = max(0.0, min(1.0, progress * 1.15 - index * 0.045))
-            if particle_t <= 0.0:
-                continue
-
-            px = x - radius * (0.65 + index * 0.20)
-            py = y + sin(phase + progress * 8.0) * radius * 0.35
-            size = max(2.0, radius * (0.035 - index * 0.002))
-            alpha = int(70 * (1.0 - index / 10.0) * particle_t)
-
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(170, 139, 112, alpha))
-            painter.drawEllipse(
-                QPointF(px, py),
-                size,
-                size,
-            )
-
-    def paintEvent(self, event):
-        del event
-
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-
-        t = self._progress
-        width = float(self.width())
-        height = float(self.height())
-        radius = self._ball_radius
-
-        # La bola cruza TODO el ancho. No viaja hacia el centro de la ventana:
-        # literalmente pasa por encima de la sección actual.
-        x = -radius * 1.35 + (width + radius * 2.70) * t
-
-        # Una ligera ondulación vertical hace que parezca una bola que rueda,
-        # no un círculo que simplemente se desliza.
-        from math import sin, pi
-
-        y = height * 0.50 + sin(t * pi) * height * 0.035
-
-        # Barrido luminoso pegado a la trayectoria.
-        trail = max(0.0, min(1.0, t / 0.55))
-        if trail > 0.0:
-            gradient = QLinearGradient(
-                max(0.0, x - radius * 2.8),
-                0,
-                x + radius * 0.25,
-                0,
-            )
-            gradient.setColorAt(0.0, QColor(235, 222, 246, 0))
-            gradient.setColorAt(0.55, QColor(235, 222, 246, 34))
-            gradient.setColorAt(1.0, QColor(255, 255, 255, 72))
-            painter.fillRect(
-                QRectF(
-                    max(0.0, x - radius * 2.8),
-                    0,
-                    min(width, radius * 3.05),
-                    height,
-                ),
-                gradient,
-            )
-
-        self._draw_dust(
-            painter,
-            x,
-            y + radius * 0.68,
-            radius,
-            t,
-        )
-
-        # Dos vueltas perceptibles: debe leerse como una rueda mecánica.
-        rotation = 720.0 * t
-
-        self._draw_tumbleweed(
-            painter,
-            QPointF(x, y),
-            radius,
-            rotation,
-        )
-
-        # Un destello corto cuando la bola cruza el centro.
-        flash = max(0.0, 1.0 - abs(t - 0.5) / 0.11)
-        if flash > 0.0:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(255, 255, 255, int(34 * flash)))
-            painter.drawEllipse(
-                QPointF(x, y),
-                radius * (1.0 + flash * 0.10),
-                radius * (1.0 + flash * 0.10),
-            )
-
-        painter.end()
 
 
 class PlaceholderView(QWidget):
@@ -415,9 +130,6 @@ class MainWindow(QMainWindow):
         )
 
         main_layout.addWidget(self.stack, 1)
-
-        self.navigation_transition = NavigationTransition(self.stack)
-        self.navigation_transition.setGeometry(self.stack.rect())
 
         self.home_page = HomeView()
         self.clients_page = ClientsView()
@@ -620,8 +332,6 @@ class MainWindow(QMainWindow):
         super().resizeEvent(event)
         self._position_notification_dock()
 
-        if self.navigation_transition is not None:
-            self.navigation_transition.setGeometry(self.stack.rect())
 
     def change_page(self, index: int, source_widget=None):
         if index < 0 or index >= self.stack.count():
@@ -632,6 +342,8 @@ class MainWindow(QMainWindow):
 
         def apply_page():
             self.stack.setCurrentIndex(index)
+            if index == 6:
+                self._fade_settings_in()
 
             for item_index, item in enumerate(self.glass_header.nav_items):
                 item.set_active(item_index == index)
@@ -641,41 +353,24 @@ class MainWindow(QMainWindow):
             elif index == 2:
                 self.services_page.load_orders()
 
-        # La transicion de engrane es exclusiva de Configuracion.
-        # El resto de la navegacion conserva el cambio de pagina normal.
-        use_configuration_transition = (
-            index == 6
-            and source_widget is self.glass_header.settings_button
-        )
+        apply_page()
 
-        if (
-            not use_configuration_transition
-            or self.navigation_transition is None
-        ):
-            apply_page()
-            return
 
-        self.navigation_transition.setGeometry(self.stack.rect())
+    def _fade_settings_in(self):
+        effect = QGraphicsOpacityEffect(self.settings_page)
+        effect.setOpacity(0.0)
+        self.settings_page.setGraphicsEffect(effect)
 
-        source_center = source_widget.mapToGlobal(
-            source_widget.rect().center()
+        animation = QPropertyAnimation(effect, b"opacity", self)
+        animation.setDuration(180)
+        animation.setStartValue(0.0)
+        animation.setEndValue(1.0)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.finished.connect(
+            lambda: self.settings_page.setGraphicsEffect(None)
         )
-        stack_top_left = self.stack.mapToGlobal(QPoint(0, 0))
-
-        source_in_stack = QPointF(
-            source_center.x() - stack_top_left.x(),
-            source_center.y() - stack_top_left.y(),
-        )
-        target_in_stack = QPointF(
-            self.stack.width() * 0.50,
-            self.stack.height() * 0.48,
-        )
-
-        self.navigation_transition.start(
-            source_in_stack,
-            target_in_stack,
-            apply_page,
-        )
+        self._settings_fade_animation = animation
+        animation.start()
 
     def closeEvent(self, event):
         result = GlassMessageBox.question(
