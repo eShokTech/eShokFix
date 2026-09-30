@@ -120,6 +120,11 @@ class NavigationTransition(QWidget):
         self._midpoint_callback = on_midpoint
         self._midpoint_fired = False
         self._progress = 0.0
+
+        old_timer = getattr(self, "_midpoint_timer", None)
+        if old_timer is not None:
+            old_timer.stop()
+
         self.show()
         self.raise_()
 
