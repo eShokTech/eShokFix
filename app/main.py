@@ -641,7 +641,17 @@ class MainWindow(QMainWindow):
             elif index == 2:
                 self.services_page.load_orders()
 
-        if source_widget is None or self.navigation_transition is None:
+        # La transicion de engrane es exclusiva de Configuracion.
+        # El resto de la navegacion conserva el cambio de pagina normal.
+        use_configuration_transition = (
+            index == 6
+            and source_widget is self.glass_header.settings_button
+        )
+
+        if (
+            not use_configuration_transition
+            or self.navigation_transition is None
+        ):
             apply_page()
             return
 
