@@ -52,12 +52,9 @@ class ConfigSectionPage(QWidget):
         title_box.addWidget(title_label)
         title_box.addWidget(subtitle)
 
-        header.addWidget(title_box, 1)
+        header.addLayout(title_box, 1)
         root.addLayout(header)
 
-        root.addSpacing(12)
-
-        subtitle = QLabel(description)
         root.addSpacing(12)
 
         card = GlassCard(radius=24, shadow=True, tint="soft")
