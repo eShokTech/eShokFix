@@ -28,7 +28,7 @@ def test_inventory_consumption_is_deferred_until_close(monkeypatch):
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00001')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
-        item = inventory_service.create_inventory_item("Pantalla OLED", stock=2)
+        item = inventory_service.create_inventory_item("Pantalla OLED", stock=2, connection=conn)
         # create_inventory_item commits on the supplied mocked connection.
         before = inventory_service.get_inventory_item(item.id, conn)
         assert before.stock == pytest.approx(2)
@@ -49,7 +49,7 @@ def test_external_piece_never_touches_inventory(monkeypatch):
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00002')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
-        item = inventory_service.create_inventory_item("Pantalla", stock=2)
+        item = inventory_service.create_inventory_item("Pantalla", stock=2, connection=conn)
         inventory_service.consume_part_for_repair(1, inventory_service.PART_EXTERNAL, connection=conn)
         assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(2)
         usage = inventory_service.get_repair_part_usage(1, conn)
@@ -65,7 +65,7 @@ def test_inventory_shortage_is_rejected_without_negative_stock(monkeypatch):
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00003')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
-        item = inventory_service.create_inventory_item("Pin", stock=0)
+        item = inventory_service.create_inventory_item("Pin", stock=0, connection=conn)
         with pytest.raises(ValueError, match="existencia"):
             inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
         assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(0)
@@ -79,7 +79,7 @@ def test_same_repair_cannot_consume_twice(monkeypatch):
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00004')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
-        item = inventory_service.create_inventory_item("Bateria", stock=2)
+        item = inventory_service.create_inventory_item("Bateria", stock=2, connection=conn)
         inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
         with pytest.raises(ValueError, match="ya fue registrada"):
             inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
