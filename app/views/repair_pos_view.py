@@ -1305,8 +1305,7 @@ class RepairPOSDialog(GlassDialog):
             self.cobro_status.setStyleSheet(
                 "color: #A35C70; font-weight: 900;"
             )
-            self.no_ticket_button.setEnabled(False)
-            self.charge_button.setEnabled(False)
+            self.continue_button.setEnabled(False)
             return
 
         self.cobro_remaining.setText("FALTA: $ 0.00 {}".format(code))
