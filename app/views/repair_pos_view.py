@@ -633,35 +633,23 @@ class RepairPOSDialog(GlassDialog):
         cancel.setDefault(False)
         cancel.clicked.connect(self.reject)
 
-        no_ticket = GlassButton(
-            "Cobrar sin ticket",
-            variant=GlassButton.SECONDARY,
+        continue_button = GlassButton(
+            "Continuar a POS Técnico",
+            variant=GlassButton.PRIMARY,
         )
-        no_ticket.setMinimumWidth(145)
-        no_ticket.setAutoDefault(False)
-        no_ticket.setDefault(False)
-        no_ticket.clicked.connect(
+        continue_button.setMinimumWidth(175)
+        continue_button.setAutoDefault(False)
+        continue_button.setDefault(False)
+        continue_button.clicked.connect(
             lambda: self.submit(False)
         )
 
-        charge = GlassButton(
-            "Cobrar e imprimir",
-            variant=GlassButton.PRIMARY,
-        )
-        charge.setMinimumWidth(155)
-        charge.setAutoDefault(False)
-        charge.setDefault(False)
-        charge.clicked.connect(
-            lambda: self.submit(True)
-        )
-
         self.cancel_button = cancel
-        self.no_ticket_button = no_ticket
-        self.charge_button = charge
+        self.continue_button = continue_button
+        self.charge_button = continue_button
 
         footer.addWidget(cancel)
-        footer.addWidget(no_ticket)
-        footer.addWidget(charge)
+        footer.addWidget(continue_button)
         root.addLayout(footer)
 
         self.cobro_input.textChanged.connect(
@@ -1298,8 +1286,7 @@ class RepairPOSDialog(GlassDialog):
             self.cobro_remaining.setText("FALTA: revisar cobro")
             self.cobro_status.setText("PENDIENTE DE COBRO")
             self.cobro_status.setStyleSheet("color: #806A8E; font-weight: 900;")
-            self.no_ticket_button.setEnabled(False)
-            self.charge_button.setEnabled(False)
+            self.continue_button.setEnabled(False)
             return
 
         accumulated = draft.total_applied
@@ -1337,8 +1324,7 @@ class RepairPOSDialog(GlassDialog):
                 "color: #6C4AB6; font-weight: 900;"
             )
 
-        self.no_ticket_button.setEnabled(True)
-        self.charge_button.setEnabled(True)
+        self.continue_button.setEnabled(True)
 
     def collect_lines(self):
         lines = []
