@@ -336,11 +336,13 @@ def finalize_repair(
             )
 
         warranty = None
-        configured_conditions = get_repair_warranty_conditions(
-            repair_type_id=order[10],
-            variant_id=order[11],
-            connection=connection,
-        )
+        configured_conditions = ""
+        if order[10]:
+            configured_conditions = get_repair_warranty_conditions(
+                repair_type_id=order[10],
+                variant_id=order[11],
+                connection=connection,
+            )
 
         if warranty_applies and warranty_days > 0:
             warranty = apply_final_warranty(
