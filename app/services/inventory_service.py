@@ -231,6 +231,7 @@ def consume_parts_for_repair(
         inventory_item_id = usage.get("inventory_item_id")
         quantity = _qty(usage.get("quantity", 1))
         provider_name = (usage.get("provider_name") or "").strip()
+        piece_name = (usage.get("piece_name") or "").strip()
         unit_cost = _money(usage.get("unit_cost", 0))
 
         if quantity <= 0:
@@ -241,6 +242,8 @@ def consume_parts_for_repair(
         if source == PART_EXTERNAL:
             if inventory_item_id is not None:
                 raise ValueError("Una pieza externa no puede usar inventario.")
+            if not piece_name:
+                raise ValueError("La pieza externa requiere nombre.")
             if not provider_name:
                 raise ValueError("La pieza externa requiere proveedor.")
             if unit_cost < 0:
@@ -250,12 +253,12 @@ def consume_parts_for_repair(
                 """
                 INSERT INTO repair_part_usage
                     (service_order_id, source_type, inventory_item_id, quantity,
-                     provider_name, unit_cost, created_by, created_at)
-                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?)
+                     provider_name, unit_cost, piece_name, created_by, created_at)
+                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     service_order_id, quantity, provider_name, unit_cost,
-                    created_by, now,
+                    piece_name, created_by, now,
                 ),
             )
             consumed.append(None)
@@ -361,7 +364,7 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
         rows = connection.execute(
             """
             SELECT id, source_type, inventory_item_id, quantity,
-                   provider_name, unit_cost, created_by, created_at
+                   provider_name, unit_cost, piece_name, created_by, created_at
             FROM repair_part_usage
             WHERE service_order_id = ?
             ORDER BY id
@@ -379,8 +382,9 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
                 "quantity": float(row[3] or 0),
                 "provider_name": row[4] or "",
                 "unit_cost": float(row[5] or 0),
-                "created_by": row[6],
-                "created_at": row[7] or "",
+                "piece_name": row[6] or "",
+                "created_by": row[7],
+                "created_at": row[8] or "",
                 "item": item,
             })
         return result
