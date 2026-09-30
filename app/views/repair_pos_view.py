@@ -13,6 +13,8 @@ from app.services.repair_pos_service import (
 
     get_enabled_payment_methods,
     get_usd_exchange_rate,
+    get_enabled_currencies,
+    get_exchange_rate,
     prepare_repair_pos,
 )
 from app.services.service_order_service import get_service_order
@@ -1284,8 +1286,11 @@ class RepairPOSDialog(GlassDialog):
 
         currency = GlassComboBox()
         currency.setObjectName("PaymentSelector")
-        currency.addItems(["MXN", "USD"])
-        currency.setCurrentText("MXN")
+        enabled_currencies = get_enabled_currencies()
+        if self.order.currency_code not in enabled_currencies:
+            enabled_currencies.insert(0, self.order.currency_code)
+        currency.addItems(enabled_currencies)
+        currency.setCurrentText(self.order.currency_code)
         currency.setMinimumWidth(88)
         currency.hide()
 
@@ -1388,9 +1393,23 @@ class RepairPOSDialog(GlassDialog):
 
     def _payment_currency_changed(self, item):
         row, method, currency, reference, amount, info = item
-        if method.currentText().strip().upper() == "EFECTIVO" and currency.currentText() == "USD":
-            info.setText("Tipo de cambio configurado: 1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
-        elif method.currentText().strip().upper() == "EFECTIVO":
+        if method.currentText().strip().upper() == "EFECTIVO":
+            selected_currency = currency.currentText().strip().upper()
+            if selected_currency == self.order.currency_code:
+                info.setText("")
+            else:
+                try:
+                    rate = get_exchange_rate(selected_currency, self.order.currency_code)
+                    info.setText(
+                        "Tipo de cambio configurado: 1 {} = {:,.4f} {}".format(
+                            selected_currency,
+                            rate,
+                            self.order.currency_code,
+                        )
+                    )
+                except Exception as exc:
+                    info.setText(str(exc))
+        else:
             info.setText("")
         self._set_active_payment_index(
             self.payment_rows.index(item),
@@ -1472,11 +1491,14 @@ class RepairPOSDialog(GlassDialog):
                 len(self.payment_rows) - 1,
             )
             selected_currency = self.payment_rows[active_index][2].currentText().strip().upper()
-            if selected_currency == "USD":
-                rate = get_usd_exchange_rate()
-                if rate:
-                    balance_value = draft.balance_due / rate
-                    balance_currency = "USD"
+            if selected_currency != code:
+                try:
+                    rate = get_exchange_rate(selected_currency, code)
+                    if rate:
+                        balance_value = draft.balance_due / rate
+                        balance_currency = selected_currency
+                except Exception:
+                    pass
 
         self.balance_card.value_label.setText(
             "$ {:,.2f} {}".format(
@@ -1556,24 +1578,24 @@ class RepairPOSDialog(GlassDialog):
                 )
             )
 
-            if (
-                self.payment_rows
-                and self.payment_rows[
+            if self.payment_rows:
+                selected_currency = self.payment_rows[
                     min(
                         max(getattr(self, "active_payment_index", 0), 0),
                         len(self.payment_rows) - 1,
                     )
-                ][2].currentText() == "USD"
-            ):
-                rate = get_usd_exchange_rate()
-                change_usd = (
-                    draft.total_change_base / rate
-                    if rate
-                    else 0.0
-                )
-                self.change_card.secondary_label.setText(
-                    "Equivalente: $ {:,.2f} USD".format(change_usd)
-                )
+                ][2].currentText().strip().upper()
+                if selected_currency != code:
+                    try:
+                        rate = get_exchange_rate(selected_currency, code)
+                        change_value = draft.total_change_base / rate if rate else 0.0
+                        self.change_card.secondary_label.setText(
+                            "Equivalente: $ {:,.2f} {}".format(change_value, selected_currency)
+                        )
+                    except Exception:
+                        self.change_card.secondary_label.setText("")
+                else:
+                    self.change_card.secondary_label.setText("")
             else:
                 self.change_card.secondary_label.setText("")
 
@@ -1644,8 +1666,12 @@ class RepairPOSDialog(GlassDialog):
 
         for (row, method, currency, reference, amount, info) in self.payment_rows:
             if amount.value() > 0:
-                selected_currency = currency.currentText()
-                rate = get_usd_exchange_rate() if selected_currency == "USD" else 1.0
+                selected_currency = currency.currentText().strip().upper()
+                rate = (
+                    get_exchange_rate(selected_currency, self.order.currency_code)
+                    if selected_currency != self.order.currency_code
+                    else 1.0
+                )
                 # El importe capturado está expresado en la moneda elegida.
                 # Para el cálculo interno del taller debemos convertirlo a MXN:
                 # 60 USD × 18.50 = 1,110.00 MXN.
