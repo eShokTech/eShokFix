@@ -12,7 +12,7 @@ def _row_variant(row):
     return RepairTypeVariant(
         id=row[0], repair_type_id=row[1], code=row[2] or "", name=row[3] or "",
         warranty_days=int(row[4] or 0), applies_warranty=bool(row[5]), active=bool(row[6]),
-        notes=row[7] or "", created_at=row[8] or "", updated_at=row[9] or "",
+        warranty_conditions=row[7] or "", notes=row[8] or "", created_at=row[9] or "", updated_at=row[10] or "",
     )
 
 
@@ -20,7 +20,7 @@ def _row_type(row, variants=None):
     return RepairType(
         id=row[0], code=row[1] or "", name=row[2] or "", has_variants=bool(row[3]),
         warranty_days=int(row[4] or 0), applies_warranty=bool(row[5]), active=bool(row[6]),
-        notes=row[7] or "", created_at=row[8] or "", updated_at=row[9] or "",
+        warranty_conditions=row[7] or "", notes=row[8] or "", created_at=row[9] or "", updated_at=row[10] or "",
         variants=variants or [],
     )
 
@@ -29,6 +29,7 @@ def _validate_type(repair_type):
     repair_type.code = (repair_type.code or "").strip().upper()
     repair_type.name = (repair_type.name or "").strip()
     repair_type.warranty_days = max(int(repair_type.warranty_days or 0), 0)
+    repair_type.warranty_conditions = (repair_type.warranty_conditions or "").strip()
     repair_type.notes = (repair_type.notes or "").strip()
     if not repair_type.code:
         raise ValueError("El código de la reparación es obligatorio.")
@@ -41,7 +42,7 @@ def get_repair_types(active_only=False, connection=None):
     if owns:
         connection = get_connection()
     try:
-        query = "SELECT id, code, name, has_variants, warranty_days, applies_warranty, active, notes, created_at, updated_at FROM repair_types"
+        query = "SELECT id, code, name, has_variants, warranty_days, applies_warranty, active, warranty_conditions, notes, created_at, updated_at FROM repair_types"
         if active_only:
             query += " WHERE active = 1"
         query += " ORDER BY active DESC, name COLLATE NOCASE ASC, id ASC"
@@ -82,7 +83,7 @@ def get_repair_type(repair_type_id, include_variants=True, connection=None):
         connection = get_connection()
     try:
         row = connection.execute(
-            "SELECT id, code, name, has_variants, warranty_days, applies_warranty, active, notes, created_at, updated_at FROM repair_types WHERE id = ?",
+            "SELECT id, code, name, has_variants, warranty_days, applies_warranty, active, warranty_conditions, notes, created_at, updated_at FROM repair_types WHERE id = ?",
             (repair_type_id,),
         ).fetchone()
         if not row:
@@ -108,14 +109,14 @@ def save_repair_type(repair_type, connection=None):
         now = _now()
         if repair_type.id is None:
             cur = connection.execute(
-                "INSERT INTO repair_types (code, name, has_variants, warranty_days, applies_warranty, active, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (repair_type.code, repair_type.name, int(repair_type.has_variants), repair_type.warranty_days, int(bool(repair_type.applies_warranty)), int(bool(repair_type.active)), repair_type.notes, now),
+                "INSERT INTO repair_types (code, name, has_variants, warranty_days, applies_warranty, active, warranty_conditions, notes, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (repair_type.code, repair_type.name, int(repair_type.has_variants), repair_type.warranty_days, int(bool(repair_type.applies_warranty)), int(bool(repair_type.active)), repair_type.warranty_conditions, repair_type.notes, now),
             )
             repair_type.id = cur.lastrowid
         else:
             connection.execute(
-                "UPDATE repair_types SET code=?, name=?, has_variants=?, warranty_days=?, applies_warranty=?, active=?, notes=?, updated_at=? WHERE id=?",
-                (repair_type.code, repair_type.name, int(repair_type.has_variants), repair_type.warranty_days, int(bool(repair_type.applies_warranty)), int(bool(repair_type.active)), repair_type.notes, now, repair_type.id),
+                "UPDATE repair_types SET code=?, name=?, has_variants=?, warranty_days=?, applies_warranty=?, active=?, warranty_conditions=?, notes=?, updated_at=? WHERE id=?",
+                (repair_type.code, repair_type.name, int(repair_type.has_variants), repair_type.warranty_days, int(bool(repair_type.applies_warranty)), int(bool(repair_type.active)), repair_type.warranty_conditions, repair_type.notes, now, repair_type.id),
             )
         if owns:
             connection.commit()
@@ -213,3 +214,14 @@ def resolve_repair_warranty(repair_type_id, variant_id=None, connection=None):
             return repair, 0, False
         return repair, variant.warranty_days, bool(variant.applies_warranty)
     return repair, repair.warranty_days, bool(repair.applies_warranty)
+
+
+def get_repair_warranty_conditions(repair_type_id, variant_id=None, connection=None):
+    repair = get_repair_type(repair_type_id, connection=connection)
+    if repair is None or not repair.active:
+        return ""
+    if variant_id is not None:
+        variant = next((v for v in repair.variants if v.id == variant_id and v.active), None)
+        if variant is not None and variant.warranty_conditions.strip():
+            return variant.warranty_conditions.strip()
+    return repair.warranty_conditions.strip()
