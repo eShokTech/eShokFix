@@ -19,6 +19,8 @@ def connection():
     );
     """)
     conn.executescript((ROOT / "migrations" / "026_inventory_repair_parts.sql").read_text(encoding="utf-8"))
+    conn.executescript((ROOT / "migrations" / "027_repair_technical_operation.sql").read_text(encoding="utf-8"))
+    conn.executescript((ROOT / "migrations" / "028_repair_external_piece_name.sql").read_text(encoding="utf-8"))
     return conn
 
 
@@ -73,16 +75,65 @@ def test_inventory_shortage_is_rejected_without_negative_stock(monkeypatch):
         conn.close()
 
 
-def test_same_repair_cannot_consume_twice(monkeypatch):
+def test_same_repair_can_consume_multiple_pieces_and_quantities(monkeypatch):
     conn = connection()
     try:
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00004')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
-        item = inventory_service.create_inventory_item("Bateria", stock=2, connection=conn)
-        inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
-        with pytest.raises(ValueError, match="ya fue registrada"):
-            inventory_service.consume_part_for_repair(1, inventory_service.PART_INVENTORY, item.id, connection=conn)
-        assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(1)
+        first = inventory_service.create_inventory_item("Bateria", stock=5, unit_cost=200, connection=conn)
+        second = inventory_service.create_inventory_item("Pantalla", stock=3, unit_cost=500, connection=conn)
+
+        inventory_service.consume_parts_for_repair(
+            1,
+            [
+                {"source_type": inventory_service.PART_INVENTORY, "inventory_item_id": first.id, "quantity": 2},
+                {"source_type": inventory_service.PART_INVENTORY, "inventory_item_id": second.id, "quantity": 1},
+            ],
+            connection=conn,
+        )
+
+        assert inventory_service.get_inventory_item(first.id, conn).stock == pytest.approx(3)
+        assert inventory_service.get_inventory_item(second.id, conn).stock == pytest.approx(2)
+
+        usages = inventory_service.get_repair_part_usages(1, conn)
+        assert len(usages) == 2
+        assert usages[0]["quantity"] == pytest.approx(2)
+        assert usages[0]["unit_cost"] == pytest.approx(200)
+        assert usages[1]["quantity"] == pytest.approx(1)
+    finally:
+        conn.close()
+
+
+def test_external_piece_requires_provider_and_name(monkeypatch):
+    conn = connection()
+    try:
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-00005')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+
+        with pytest.raises(ValueError, match="proveedor"):
+            inventory_service.consume_parts_for_repair(
+                2,
+                [{"source_type": inventory_service.PART_EXTERNAL, "quantity": 1, "piece_name": "Pantalla"}],
+                connection=conn,
+            )
+
+        inventory_service.consume_parts_for_repair(
+            2,
+            [{
+                "source_type": inventory_service.PART_EXTERNAL,
+                "quantity": 1,
+                "piece_name": "Pantalla OLED",
+                "provider_name": "Proveedor local",
+                "unit_cost": 850,
+            }],
+            connection=conn,
+        )
+
+        usage = inventory_service.get_repair_part_usages(2, conn)[0]
+        assert usage["piece_name"] == "Pantalla OLED"
+        assert usage["provider_name"] == "Proveedor local"
+        assert usage["unit_cost"] == pytest.approx(850)
     finally:
         conn.close()
