@@ -32,6 +32,8 @@ def _row_to_item(row) -> InventoryItem:
 def get_inventory_items(active_only: bool = True, connection=None) -> list[InventoryItem]:
     owns = connection is None
     if owns:
+        owns = connection is None
+    if owns:
         connection = get_connection()
     try:
         where = "WHERE active = 1" if active_only else ""
@@ -75,6 +77,7 @@ def create_inventory_item(
     stock: float = 0,
     minimum_stock: float = 0,
     unit_cost: float = 0,
+    connection=None,
 ) -> InventoryItem:
     name = (name or "").strip()
     sku = (sku or "").strip().upper()
@@ -117,7 +120,8 @@ def create_inventory_item(
         connection.rollback()
         raise
     finally:
-        connection.close()
+        if owns:
+            connection.close()
 
 
 def adjust_inventory_stock(
