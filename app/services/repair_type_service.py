@@ -30,7 +30,6 @@ def _validate_type(repair_type):
     repair_type.name = (repair_type.name or "").strip()
     repair_type.warranty_days = max(int(repair_type.warranty_days or 0), 0)
     repair_type.warranty_conditions = (repair_type.warranty_conditions or "").strip()
-    repair_type.warranty_conditions = (repair_type.warranty_conditions or "").strip()
     repair_type.notes = (repair_type.notes or "").strip()
     if not repair_type.code:
         raise ValueError("El código de la reparación es obligatorio.")
@@ -136,6 +135,7 @@ def save_repair_variant(variant, connection=None):
     variant.code = (variant.code or "").strip().upper()
     variant.name = (variant.name or "").strip()
     variant.warranty_days = max(int(variant.warranty_days or 0), 0)
+    variant.warranty_conditions = (variant.warranty_conditions or "").strip()
     variant.notes = (variant.notes or "").strip()
     if not variant.repair_type_id:
         raise ValueError("La variante necesita una reparación padre.")
