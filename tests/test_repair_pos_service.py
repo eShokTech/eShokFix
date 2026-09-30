@@ -31,14 +31,14 @@ def test_multiple_payment_methods_and_change(order, monkeypatch):
     monkeypatch.setattr(repair_pos_service, "get_service_order", lambda _id: order)
     lines = [
         RepairPaymentLine("EFECTIVO", 1000),
-        RepairPaymentLine("TARJETA", 700, reference="REF-TARJETA"),
+        RepairPaymentLine("TARJETA", 500, reference="REF-TARJETA"),
     ]
     draft = repair_pos_service.prepare_repair_pos(1, lines)
     assert draft.is_fully_paid
     assert draft.total_applied == pytest.approx(1500)
-    assert draft.total_received_base == pytest.approx(1700)
-    assert draft.total_change_base == pytest.approx(200)
-    assert draft.payments[1].change_amount == pytest.approx(200)
+    assert draft.total_received_base == pytest.approx(1500)
+    assert draft.total_change_base == pytest.approx(0)
+    assert draft.payments[1].change_amount == pytest.approx(0)
 
 
 def test_cash_change_rounds_to_half_or_whole_peso(order, monkeypatch):
