@@ -20,9 +20,6 @@ CREATE TABLE IF NOT EXISTS repair_technical_operations (
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     closed_at TEXT,
     FOREIGN KEY (service_order_id) REFERENCES service_orders(id) ON DELETE CASCADE,
-    FOREIGN KEY (technician_user_id) REFERENCES users(id),
-    FOREIGN KEY (created_by) REFERENCES users(id),
-    FOREIGN KEY (updated_by) REFERENCES users(id),
     CHECK (pricing_method IN ('DIRECT_COST', 'FIXED_PROFIT', 'PERCENTAGE_PROFIT')),
     CHECK (status IN ('OPEN', 'CLOSED')),
     CHECK (profit_value >= 0)
@@ -40,7 +37,6 @@ CREATE TABLE IF NOT EXISTS repair_technical_costs (
     created_by INTEGER,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (technical_operation_id) REFERENCES repair_technical_operations(id) ON DELETE CASCADE,
-    FOREIGN KEY (created_by) REFERENCES users(id),
     CHECK (amount >= 0)
 );
 
