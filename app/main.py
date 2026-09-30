@@ -6,6 +6,8 @@ from PySide6.QtCore import (
     QPoint,
     QRect,
     Qt,
+    QPropertyAnimation,
+    QEasingCurve,
 )
 from PySide6.QtGui import (
     QColor,
@@ -18,8 +20,6 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QGraphicsOpacityEffect,
     QVBoxLayout,
-    QPropertyAnimation,
-    QEasingCurve,
     QWidget,
 )
 
