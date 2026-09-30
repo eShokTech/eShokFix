@@ -60,7 +60,9 @@ def connection(monkeypatch):
                  "021_repair_catalog.sql",
                  "022_service_order_repair_type.sql",
                  "023_final_evidence_warning.sql",
-                 "026_inventory_repair_parts.sql"):
+                 "026_inventory_repair_parts.sql",
+                 "027_repair_technical_operation.sql",
+                 "028_repair_external_piece_name.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
@@ -321,14 +323,21 @@ def test_external_piece_does_not_consume_inventory(connection, order):
         order,
         [RepairPaymentLine("EFECTIVO", 1500)],
         changed_by=1,
-        piece_source="EXTERNAL",
+        part_usages=[{
+            "source_type": "EXTERNAL",
+            "quantity": 1,
+            "piece_name": "Pantalla externa",
+            "provider_name": "Proveedor externo",
+            "unit_cost": 700,
+        }],
         connection=connection,
     )
 
     assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(2)
     assert connection.execute(
-        "SELECT source_type, inventory_item_id FROM repair_part_usage WHERE service_order_id=?", (order,)
-    ).fetchone() == ("EXTERNAL", None)
+        "SELECT source_type, inventory_item_id, piece_name, provider_name, unit_cost "
+        "FROM repair_part_usage WHERE service_order_id=?", (order,)
+    ).fetchone() == ("EXTERNAL", None, "Pantalla externa", "Proveedor externo", 700)
 
 
 def test_inventory_failure_rolls_back_entire_close(connection, order):
