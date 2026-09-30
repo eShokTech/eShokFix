@@ -1,6 +1,7 @@
 from datetime import date, datetime
 
 from PySide6.QtCore import QPropertyAnimation, QTimer, Qt
+from PySide6.QtWidgets import QGraphicsOpacityEffect
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from app.services.client_service import get_client
@@ -44,6 +45,9 @@ class WarrantyDetailDialog(GlassDialog):
         self.status_box = QFrame(); self.status_box.setObjectName("warrantyStatus")
         status_layout = QHBoxLayout(self.status_box); status_layout.setContentsMargins(4, 4, 4, 4); status_layout.setSpacing(10)
         self.status_dot = QLabel("●"); self.status_dot.setObjectName("warrantyStatusDot")
+        self.status_dot_effect = QGraphicsOpacityEffect(self.status_dot)
+        self.status_dot_effect.setOpacity(1.0)
+        self.status_dot.setGraphicsEffect(self.status_dot_effect)
         self.status_dot.setFixedSize(18, 18)
         self.status_dot.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.status_label = QLabel("—"); self.status_label.setObjectName("warrantyStatusText")
@@ -139,11 +143,11 @@ class WarrantyDetailDialog(GlassDialog):
 
     def _start_status_pulse(self):
         # Indicador limpio: solo el punto respira. La tarjeta y el texto permanecen estáticos.
-        self._pulse_animation = QPropertyAnimation(self.status_dot, b"windowOpacity", self)
+        self._pulse_animation = QPropertyAnimation(self.status_dot_effect, b"opacity", self)
         self._pulse_animation.setDuration(1800)
-        self._pulse_animation.setStartValue(0.35)
+        self._pulse_animation.setStartValue(0.15)
         self._pulse_animation.setKeyValueAt(0.5, 1.0)
-        self._pulse_animation.setEndValue(0.35)
+        self._pulse_animation.setEndValue(0.15)
         self._pulse_animation.setLoopCount(-1)
         self._pulse_animation.start()
 
