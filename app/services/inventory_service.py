@@ -10,6 +10,8 @@ MOVEMENT_ADJUSTMENT = "AJUSTE"
 PART_NONE = "NONE"
 PART_INVENTORY = "INVENTORY"
 PART_EXTERNAL = "EXTERNAL"
+USAGE_PART = "PART"
+USAGE_SHRINKAGE = "SHRINKAGE"
 
 
 def _money(value: float) -> float:
@@ -233,6 +235,12 @@ def consume_parts_for_repair(
         provider_name = (usage.get("provider_name") or "").strip()
         piece_name = (usage.get("piece_name") or "").strip()
         unit_cost = _money(usage.get("unit_cost", 0))
+        usage_type = (usage.get("usage_type") or USAGE_PART).strip().upper()
+
+        if usage_type not in {USAGE_PART, USAGE_SHRINKAGE}:
+            raise ValueError("El tipo de uso de pieza no es válido.")
+        if usage_type == USAGE_SHRINKAGE and source != PART_INVENTORY:
+            raise ValueError("La merma o daño debe corresponder a una pieza de inventario.")
 
         if quantity <= 0:
             raise ValueError("La cantidad de una pieza debe ser mayor que cero.")
@@ -253,12 +261,13 @@ def consume_parts_for_repair(
                 """
                 INSERT INTO repair_part_usage
                     (service_order_id, source_type, inventory_item_id, quantity,
-                     provider_name, unit_cost, piece_name, created_by, created_at)
-                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?)
+                     provider_name, unit_cost, piece_name, created_by, created_at,
+                     usage_type)
+                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     service_order_id, quantity, provider_name, unit_cost,
-                    piece_name, created_by, now,
+                    piece_name, created_by, now, usage_type,
                 ),
             )
             consumed.append(None)
@@ -285,29 +294,34 @@ def consume_parts_for_repair(
             "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
             (after, now, item.id),
         )
+        movement_type = "MERMA" if usage_type == USAGE_SHRINKAGE else "SALIDA"
+        movement_label = (
+            f"Merma/daño reparación {service_order_id}"
+            if usage_type == USAGE_SHRINKAGE
+            else f"Consumo reparación {service_order_id}"
+        )
         connection.execute(
             """
             INSERT INTO inventory_movements
                 (inventory_item_id, movement_type, quantity, stock_before, stock_after,
                  reference, service_order_id, created_by, created_at)
-            VALUES (?, 'SALIDA', ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
-                item.id, quantity, before, after,
-                f"Consumo reparación {service_order_id}",
-                service_order_id, created_by, now,
+                item.id, movement_type, quantity, before, after,
+                movement_label, service_order_id, created_by, now,
             ),
         )
         connection.execute(
             """
             INSERT INTO repair_part_usage
                 (service_order_id, source_type, inventory_item_id, quantity,
-                 provider_name, unit_cost, created_by, created_at)
-            VALUES (?, 'INVENTORY', ?, ?, '', ?, ?, ?)
+                 provider_name, unit_cost, created_by, created_at, usage_type)
+            VALUES (?, 'INVENTORY', ?, ?, '', ?, ?, ?, ?)
             """,
             (
                 service_order_id, item.id, quantity, unit_cost,
-                created_by, now,
+                created_by, now, usage_type,
             ),
         )
         consumed.append(
