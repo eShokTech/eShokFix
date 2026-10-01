@@ -279,7 +279,7 @@ El POS Normal es independiente del POS de Reparación y está destinado a la ven
 
 #### Verificador de precios
 - El POS Normal tendrá un acceso rápido de mostrador para consultar precios sin iniciar una venta.
-- Atajo inicial definido: F6.
+- Atajo inicial definido: F9.
 - F6 abre una ventana flotante UI Glass.
 - La ventana funciona como herramienta independiente, con foco directo en el campo de búsqueda.
 - Permite escanear un código de barras o introducir manualmente el código.
@@ -362,7 +362,7 @@ El POS Normal es independiente del POS de Reparación y está destinado a la ven
 - Promociones según las reglas de Cliente/Fidelidad/Promociones.
 - Devoluciones mediante movimientos compensatorios, sin alterar silenciosamente operaciones históricas.
 - Comparte infraestructura financiera, caja, inventario, auditoría y reportes.
-- Incluye Verificador de precios como herramienta rápida de mostrador mediante F6.
+- Incluye Verificador de precios como herramienta rápida de mostrador mediante F9.
 - El Verificador de precios abre una ventana flotante UI Glass, permite escaneo o captura de código y muestra el precio sin iniciar una venta ni modificar inventario.
 - No contiene lógica de diagnóstico, expediente, garantía de reparación ni POS Técnico.
 
