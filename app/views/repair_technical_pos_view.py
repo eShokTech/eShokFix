@@ -532,9 +532,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 )
                 if variant:
                     text += " " + (variant.code or "") + " " + variant.name
-            if variant:
-                text += " " + (variant.code or "") + " " + variant.name
-
         if any(x in text for x in ("PANTALL", "DISPLAY", "LCD", "OLED")):
             return ("PANTALL", "DISPLAY", "LCD", "OLED")
 
