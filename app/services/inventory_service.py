@@ -367,6 +367,7 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
                    provider_name, unit_cost, piece_name, created_by, created_at
             FROM repair_part_usage
             WHERE service_order_id = ?
+              AND active = 1
             ORDER BY id
             """,
             (service_order_id,),
