@@ -274,3 +274,20 @@ def test_technical_costs_and_parts_can_belong_to_individual_repairs(connection):
     assert breakdown["sale_total"] == pytest.approx(1300)
     assert breakdown["direct_cost_total"] == pytest.approx(250)
     assert breakdown["result_total"] == pytest.approx(1050)
+
+
+def test_percentage_sale_method_can_be_saved_on_technical_operation(connection):
+    result = repair_technical_service.save_technical_operation(
+        1,
+        technician_user_id=1,
+        pricing_method=repair_technical_service.PRICING_PERCENTAGE_SALE,
+        profit_value=30,
+        costs=[],
+        created_by=1,
+        close=True,
+        part_usages=[],
+        connection=connection,
+    )
+
+    assert result["pricing_method"] == repair_technical_service.PRICING_PERCENTAGE_SALE
+    assert result["result_amount"] == pytest.approx(700)
