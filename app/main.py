@@ -140,7 +140,7 @@ class MainWindow(QMainWindow):
         self.inventory_page = PlaceholderView("Inventario")
         self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = PlaceholderView("Reportes")
-        self.settings_page = ConfigView()
+        self.settings_page = ConfigView(user=self.user)
         self.warranty_page = WarrantyCenterView()
 
         self.stack.addWidget(self.home_page)
