@@ -41,10 +41,14 @@ def connection():
     );
     """)
     for name in (
+        "009_add_warranty_to_service_orders.sql",
+        "021_repair_catalog.sql",
+        "022_service_order_repair_type.sql",
         "026_inventory_repair_parts.sql",
         "027_repair_technical_operation.sql",
         "028_repair_external_piece_name.sql",
         "030_audit_log.sql",
+        "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
         "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
