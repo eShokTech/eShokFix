@@ -20,6 +20,7 @@ from app.services.service_order_service import get_service_order
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
+from app.services import promotion_service
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
@@ -48,6 +49,8 @@ class RepairPOSDialog(GlassDialog):
         self.warranty_days_override = None
         self.warranty_applies_override = None
         self.discount_value = 0.0
+        self.promotion_id = None
+        self.available_promotions = []
         self.checkout_result = None
         self.order = get_service_order(order_id)
 
@@ -74,6 +77,7 @@ class RepairPOSDialog(GlassDialog):
 
         self._discount_animation = None
         self.refresh_summary()
+        self._refresh_available_promotions()
 
         if self.balance_due > 0:
             self.add_payment_row()
@@ -681,33 +685,66 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_warranty_preview()
 
     def _handle_discount_notice(self):
-        if self.discount_value <= 0:
+        if not self.available_promotions:
+            return
+        promotion = self.available_promotions[0]
+        discount = promotion_service.calculate_discount(
+            promotion, float(self.order.price or 0)
+        )
+        if discount <= 0:
             return
         result = GlassMessageBox.question(
             self,
-            "Descuento disponible",
-            "Este cliente cumple con las condiciones del descuento.\n\n"
-            "Si lo aplicas, el total y el cobro se actualizarán automáticamente "
-            "y la operación quedará identificada como venta con descuento.\n\n"
-            "¿Deseas aplicar el descuento?",
+            "Beneficio disponible",
+            "El cliente cumple las condiciones de esta promoción:\n\n"
+            "{}\n{}\n\n"
+            "Beneficio: $ {:,.2f} {}\n\n"
+            "¿Deseas aplicar este beneficio al cobro?".format(
+                promotion.name,
+                promotion.description or "Promoción disponible para este cliente.",
+                discount,
+                self.order.currency_code,
+            ),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.Yes,
         )
-        if result == QMessageBox.Yes:
-            self._refresh_discount_state()
+        if result != QMessageBox.Yes:
+            return
+        self.promotion_id = promotion.id
+        self.discount_value = discount
+        self._refresh_discount_state()
+        self.refresh_summary()
+        self.refresh_payment_totals()
 
     def _refresh_discount_state(self):
-        if self.discount_value > 0:
+        if self.promotion_id is not None and self.discount_value > 0:
             self.discount_notice.setText(
-                "DESCUENTO APLICADO  ·  $ {:,.2f} {}".format(
-                    self.discount_value,
-                    self.order.currency_code,
+                "BENEFICIO APLICADO  ·  $ {:,.2f} {}".format(
+                    self.discount_value, self.order.currency_code
                 )
             )
             self.discount_notice.show()
             self._start_discount_blink()
+        elif self.available_promotions:
+            promotion = self.available_promotions[0]
+            preview = promotion_service.calculate_discount(
+                promotion, float(self.order.price or 0)
+            )
+            if preview > 0:
+                self.discount_notice.setText(
+                    "BENEFICIO DISPONIBLE  ·  {}".format(promotion.name)
+                )
+                self.discount_notice.show()
+                self._stop_discount_blink()
+            else:
+                self.discount_notice.hide()
         else:
             self.discount_notice.hide()
+
+    def _stop_discount_blink(self):
+        if self._discount_animation is not None:
+            self._discount_animation.stop()
+            self._discount_animation = None
 
     def _start_discount_blink(self):
         effect = self.discount_notice.graphicsEffect()
@@ -1146,6 +1183,18 @@ class RepairPOSDialog(GlassDialog):
     # Financial logic
     # =============================================================
 
+    def _refresh_available_promotions(self):
+        self.available_promotions = []
+        if self.order.client_id:
+            try:
+                self.available_promotions = promotion_service.get_eligible_promotions(
+                    self.order.client_id,
+                    purchase_amount=float(self.order.price or 0),
+                )
+            except Exception:
+                self.available_promotions = []
+        self._refresh_discount_state()
+
     def refresh_summary(self):
         draft = prepare_repair_pos(
             self.order_id,
@@ -1388,6 +1437,7 @@ class RepairPOSDialog(GlassDialog):
             self.checkout_result = {
                 "payment_lines": lines,
                 "discount": self.discount_value,
+                "promotion_id": self.promotion_id,
                 "print_ticket": print_ticket,
                 "warranty_days_override": self.warranty_days_override,
                 "warranty_applies_override": self.warranty_applies_override,
