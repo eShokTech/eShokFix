@@ -191,6 +191,12 @@ class AuditView(QWidget):
         self.user_input.setPlaceholderText("ID usuario")
         self.reference_input = QLineEdit()
         self.reference_input.setPlaceholderText("Referencia")
+        self.entity_input = QLineEdit()
+        self.entity_input.setPlaceholderText("Entidad")
+        self.date_from_input = QLineEdit()
+        self.date_from_input.setPlaceholderText("Desde AAAA-MM-DD")
+        self.date_to_input = QLineEdit()
+        self.date_to_input.setPlaceholderText("Hasta AAAA-MM-DD")
 
         self.refresh_button = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
         self.refresh_button.clicked.connect(self.refresh_data)
@@ -200,6 +206,9 @@ class AuditView(QWidget):
             self.action_input,
             self.user_input,
             self.reference_input,
+            self.entity_input,
+            self.date_from_input,
+            self.date_to_input,
         ):
             fl.addWidget(widget, 1)
         fl.addWidget(self.refresh_button)
@@ -237,7 +246,10 @@ class AuditView(QWidget):
             module=self.module_combo.currentData() or None,
             user_id=user_id,
             action=self.action_input.text().strip() or None,
+            entity_type=self.entity_input.text().strip() or None,
             reference=self.reference_input.text().strip() or None,
+            date_from=self.date_from_input.text().strip() or None,
+            date_to=self.date_to_input.text().strip() or None,
         )
 
         self.table.setRowCount(len(self.events))
