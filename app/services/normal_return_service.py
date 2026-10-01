@@ -4,6 +4,7 @@ from datetime import datetime
 from app.database.database import get_connection
 from app.models.cash_movement import CashMovement
 from app.models.financial_operation import FinancialOperation
+from app.models.financial_payment import FinancialPayment
 from app.services import audit_service, financial_service
 from app.services.currency_service import get_main_currency
 
@@ -181,6 +182,20 @@ def finalize_normal_return(
             connection,
         )
 
+        # La devolución conserva también el medio de reembolso en la capa financiera.
+        financial_service.add_payment(
+            FinancialPayment(
+                financial_operation_id=operation.id,
+                payment_method="EFECTIVO",
+                currency_code=get_main_currency(),
+                received_amount=total,
+                applied_amount=total,
+                exchange_rate=1.0,
+                reference=f"DEVOLUCION {sale['operation_number']}",
+            ),
+            connection,
+        )
+
         # La devolución es una salida de dinero en la moneda principal.
         financial_service.create_cash_movement(
             CashMovement(
@@ -213,8 +228,6 @@ def finalize_normal_return(
             ).fetchone()
             if row is None:
                 raise ValueError(f"El producto '{item['product_name']}' ya no existe en inventario.")
-            if not row[1]:
-                raise ValueError(f"El producto '{item['product_name']}' está inactivo y no puede recibir devolución.")
 
             before = _qty(row[0])
             after = _qty(before + item["quantity"])
