@@ -61,7 +61,7 @@ def get_inventory_item(item_id: int, connection=None) -> InventoryItem | None:
         row = connection.execute(
             """
             SELECT id, sku, name, category, stock, minimum_stock, unit_cost,
-                   active, created_at, updated_at
+                   sale_price, active, created_at, updated_at
             FROM inventory_items WHERE id = ?
             """, (item_id,)
         ).fetchone()
