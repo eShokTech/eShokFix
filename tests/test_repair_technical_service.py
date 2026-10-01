@@ -180,3 +180,27 @@ def test_external_piece_keeps_provider_and_cost_inside_repair(connection):
     assert connection.execute(
         "SELECT piece_name, provider_name, unit_cost FROM repair_part_usage WHERE service_order_id=1"
     ).fetchone() == ("Pantalla OLED externa", "Proveedor local", 450)
+
+
+def test_percentage_sale_rule_calculates_target_without_changing_historical_sale(connection):
+    repair_technical_service.set_technical_pricing_config(
+        repair_technical_service.PRICING_PERCENTAGE_SALE,
+        30,
+    )
+    result = repair_technical_service.calculate_technical_result(
+        sale=700,
+        direct_cost=350,
+    )
+    assert result["result"] == pytest.approx(350)
+    assert result["target_sale"] == pytest.approx(500)
+    assert result["method"] == repair_technical_service.PRICING_PERCENTAGE_SALE
+
+
+def test_negative_result_is_preserved_as_real_loss(connection):
+    result = repair_technical_service.calculate_technical_result(
+        sale=200,
+        direct_cost=350,
+        method=repair_technical_service.PRICING_DIRECT_COST,
+        value=0,
+    )
+    assert result["result"] == pytest.approx(-150)
