@@ -171,7 +171,7 @@ def test_eligible_promotion_and_historical_snapshot():
         updated = promotion
         updated.name = "Otro nombre"
         updated.benefit_value = 25
-        assert promotion_service.update_promotion(updated)
+        assert promotion_service.update_promotion(updated, connection=connection)
 
         historical = connection.execute(
             """
