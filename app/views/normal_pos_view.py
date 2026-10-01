@@ -25,6 +25,7 @@ from app.services.normal_pos_service import (
     finalize_normal_sale,
     prepare_normal_sale,
 )
+from app.views.normal_return_view import NormalReturnDialog
 from app.services.repair_pos_service import (
     get_enabled_currencies,
     get_enabled_payment_methods,
@@ -475,6 +476,10 @@ class NormalPOSView(QWidget):
         cuts.clicked.connect(self.open_cash_cuts)
         rl.addWidget(cuts)
 
+        returns = GlassButton("Devoluciones", variant=GlassButton.GHOST)
+        returns.clicked.connect(self.open_returns)
+        rl.addWidget(returns)
+
         rl.addStretch()
 
         self.total = QLabel("$ 0.00")
@@ -651,6 +656,11 @@ class NormalPOSView(QWidget):
         window = self.window()
         if hasattr(window, "change_page"):
             window.change_page(8)
+
+    def open_returns(self):
+        dialog = NormalReturnDialog(self, user=self.user)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh_products()
 
     def open_checkout(self):
         if not self.cart:
