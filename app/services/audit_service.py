@@ -94,7 +94,8 @@ def log_event(
 
 
 def get_events(*, module=None, user_id=None, action=None, entity_type=None,
-               entity_id=None, reference=None, connection=None):
+               entity_id=None, reference=None, date_from=None, date_to=None,
+               connection=None):
     owns = connection is None
     if owns:
         connection = get_connection()
@@ -113,6 +114,13 @@ def get_events(*, module=None, user_id=None, action=None, entity_type=None,
             if value is not None and value != "":
                 clauses.append(f"{column} = ?")
                 params.append(value)
+
+        if date_from:
+            clauses.append("created_at >= ?")
+            params.append(str(date_from)[:10] + "T00:00:00")
+        if date_to:
+            clauses.append("created_at <= ?")
+            params.append(str(date_to)[:10] + "T23:59:59")
 
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         rows = connection.execute(
