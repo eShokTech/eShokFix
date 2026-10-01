@@ -30,12 +30,28 @@ def connection():
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         folio TEXT NOT NULL,
         client_id INTEGER,
+        device_id INTEGER,
         failure_description TEXT NOT NULL,
+        diagnosis TEXT DEFAULT '',
+        technician TEXT DEFAULT '',
         status TEXT NOT NULL,
         price REAL DEFAULT 0,
         advance REAL DEFAULT 0,
         balance REAL DEFAULT 0,
         currency_code TEXT DEFAULT 'MXN',
+        payment_method TEXT DEFAULT '',
+        received_at TEXT DEFAULT '',
+        estimated_delivery_at TEXT DEFAULT '',
+        warranty_days INTEGER DEFAULT 0,
+        completed_at TEXT DEFAULT '',
+        delivered_at TEXT DEFAULT '',
+        notes TEXT DEFAULT '',
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        customer_name TEXT DEFAULT '',
+        customer_phone TEXT DEFAULT '',
+        public_token TEXT DEFAULT '',
+        include_qr INTEGER DEFAULT 0,
         repair_type_id INTEGER,
         repair_variant_id INTEGER
     );
@@ -49,7 +65,6 @@ def connection():
         "030_audit_log.sql",
         "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
-        "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
         "038_technical_operation_active.sql",
     ):
@@ -70,6 +85,8 @@ def connection():
         VALUES ('ORD-1', 1, 'Pantalla', 'LISTO', 700, 700)
         """
     )
+    conn.commit()
+    conn.executescript((ROOT / "migrations" / "033_multiple_repair_items.sql").read_text(encoding="utf-8"))
     conn.commit()
     return conn
 
