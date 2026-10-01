@@ -92,6 +92,8 @@ def create_inventory_item(
     stock: float = 0,
     minimum_stock: float = 0,
     unit_cost: float = 0,
+    sale_price: float = 0,
+    changed_by: int | None = None,
     connection=None,
 ) -> InventoryItem:
     name = (name or "").strip()
@@ -100,9 +102,10 @@ def create_inventory_item(
     stock = _qty(stock)
     minimum_stock = _qty(minimum_stock)
     unit_cost = _money(unit_cost)
+    sale_price = _money(sale_price)
     if not name:
         raise ValueError("El nombre de la pieza es obligatorio.")
-    if stock < 0 or minimum_stock < 0 or unit_cost < 0:
+    if stock < 0 or minimum_stock < 0 or unit_cost < 0 or sale_price < 0:
         raise ValueError("Los valores de inventario no pueden ser negativos.")
 
     owns = connection is None
@@ -110,14 +113,25 @@ def create_inventory_item(
         connection = get_connection()
     try:
         now = datetime.now().isoformat(timespec="seconds")
-        cursor = connection.execute(
-            """
-            INSERT INTO inventory_items
-                (sku, name, category, stock, minimum_stock, unit_cost, active, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
-            """,
-            (sku, name, category, stock, minimum_stock, unit_cost, now, now),
-        )
+        has_sale_price = _has_sale_price_column(connection)
+        if has_sale_price:
+            cursor = connection.execute(
+                """
+                INSERT INTO inventory_items
+                    (sku, name, category, stock, minimum_stock, unit_cost, sale_price, active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+                """,
+                (sku, name, category, stock, minimum_stock, unit_cost, sale_price, now, now),
+            )
+        else:
+            cursor = connection.execute(
+                """
+                INSERT INTO inventory_items
+                    (sku, name, category, stock, minimum_stock, unit_cost, active, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
+                """,
+                (sku, name, category, stock, minimum_stock, unit_cost, now, now),
+            )
         item_id = cursor.lastrowid
         if stock > 0:
             connection.execute(
@@ -135,6 +149,62 @@ def create_inventory_item(
         return item
     except Exception:
         connection.rollback()
+        raise
+    finally:
+        if owns:
+            connection.close()
+
+
+def set_inventory_sale_price(
+    item_id: int,
+    sale_price: float,
+    changed_by: int | None = None,
+    reason: str = "",
+    connection=None,
+) -> InventoryItem:
+    sale_price = _money(sale_price)
+    if sale_price < 0:
+        raise ValueError("El precio de venta no puede ser negativo.")
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT sale_price, active FROM inventory_items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("El producto de inventario no existe.")
+        if not row[1]:
+            raise ValueError("El producto de inventario está inactivo.")
+        old_price = _money(row[0])
+        if abs(old_price - sale_price) > 0.005:
+            now = datetime.now().isoformat(timespec="seconds")
+            connection.execute(
+                "UPDATE inventory_items SET sale_price = ?, updated_at = ? WHERE id = ?",
+                (sale_price, now, item_id),
+            )
+            has_history = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_price_history'"
+            ).fetchone()
+            if has_history:
+                connection.execute(
+                    """
+                    INSERT INTO inventory_price_history
+                        (inventory_item_id, old_price, new_price, changed_by, reason, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?)
+                    """,
+                    (item_id, old_price, sale_price, changed_by, (reason or "").strip(), now),
+                )
+        if owns:
+            connection.commit()
+        item = get_inventory_item(item_id, connection)
+        if item is None:
+            raise RuntimeError("El precio se actualizó pero el producto no pudo recuperarse.")
+        return item
+    except Exception:
+        if owns:
+            connection.rollback()
         raise
     finally:
         if owns:
