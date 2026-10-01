@@ -63,6 +63,7 @@ def connection(monkeypatch):
                  "026_inventory_repair_parts.sql",
                  "027_repair_technical_operation.sql",
                  "028_repair_external_piece_name.sql",
+                 "032_repair_part_usage_type.sql",
                  "033_multiple_repair_items.sql",
                  "034_technical_pricing_percentage_sale.sql",
                  "038_technical_operation_active.sql"):
