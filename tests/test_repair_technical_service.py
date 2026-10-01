@@ -56,11 +56,12 @@ def connection(monkeypatch):
         customer_name TEXT DEFAULT '',
         customer_phone TEXT DEFAULT '',
         public_token TEXT DEFAULT '',
-        include_qr INTEGER DEFAULT 0,
+        include_qr INTEGER DEFAULT 0
     );
     """)
     for name in (
         "008_service_order_status_timestamps.sql",
+        "009_add_warranty_to_service_orders.sql",
         "021_repair_catalog.sql",
         "022_service_order_repair_type.sql",
         "026_inventory_repair_parts.sql",
@@ -70,6 +71,7 @@ def connection(monkeypatch):
         "032_repair_part_usage_type.sql",
         "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
+        "038_technical_operation_active.sql",
     ):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
 
