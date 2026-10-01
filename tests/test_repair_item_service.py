@@ -65,7 +65,6 @@ def connection(monkeypatch):
         "028_repair_external_piece_name.sql",
         "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
-        "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
     ):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
@@ -79,6 +78,8 @@ def connection(monkeypatch):
                 'LISTO', 1000, 0, 1000, 'MXN')
         """
     )
+    conn.commit()
+    conn.executescript((ROOT / "migrations" / "033_multiple_repair_items.sql").read_text(encoding="utf-8"))
     conn.commit()
     conn.executescript((ROOT / "migrations" / "038_technical_operation_active.sql").read_text(encoding="utf-8"))
     conn.commit()
