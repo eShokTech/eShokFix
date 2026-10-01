@@ -806,6 +806,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 self.order_id,
                 payment_lines=self.checkout_result.get("payment_lines", []),
                 discount=self.checkout_result.get("discount", 0.0),
+                promotion_id=self.checkout_result.get("promotion_id"),
                 changed_by=(self.user or {}).get("id"),
                 print_ticket=self.checkout_result.get("print_ticket", True),
                 warranty_days_override=self.checkout_result.get("warranty_days_override"),
