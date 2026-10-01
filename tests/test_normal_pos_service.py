@@ -22,6 +22,7 @@ def connection(monkeypatch):
         role TEXT DEFAULT 'USER',
         active INTEGER DEFAULT 1
     );
+    INSERT INTO users (username, password_hash, role, active) VALUES ('tester', '', 'ADMIN', 1);
     CREATE TABLE clients (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT
