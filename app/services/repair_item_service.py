@@ -347,3 +347,74 @@ def validate_repair_total(service_order_id, connection=None):
             "El total del expediente no coincide con la suma de sus reparaciones."
         )
     return total
+
+
+def get_repair_item_financials(item_id, connection=None):
+    """Devuelve costo directo y resultado real de una reparación individual."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        item = get_repair_item(item_id, connection)
+        if item is None:
+            raise ValueError("La reparación no existe.")
+
+        cost_rows = connection.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM repair_technical_costs
+            WHERE repair_item_id = ? AND active = 1
+            """,
+            (item_id,),
+        ).fetchone()
+        labor_and_other = _money(cost_rows[0] or 0)
+
+        part_rows = connection.execute(
+            """
+            SELECT COALESCE(SUM(quantity * unit_cost), 0)
+            FROM repair_part_usage
+            WHERE repair_item_id = ? AND active = 1
+            """,
+            (item_id,),
+        ).fetchone()
+        parts = _money(part_rows[0] or 0)
+
+        direct_cost = _money(labor_and_other + parts)
+        result = _money(item["sale_amount"] - direct_cost)
+
+        return {
+            **item,
+            "costs_total": labor_and_other,
+            "parts_total": parts,
+            "direct_cost_total": direct_cost,
+            "result_amount": result,
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_repair_items_with_financials(service_order_id, connection=None):
+    """Devuelve cada reparación con su resultado y el acumulado del expediente."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        items = [
+            get_repair_item_financials(item["id"], connection)
+            for item in get_repair_items(service_order_id, connection)
+        ]
+        aggregate = {
+            "sale_total": _money(sum(item["sale_amount"] for item in items)),
+            "direct_cost_total": _money(
+                sum(item["direct_cost_total"] for item in items)
+            ),
+            "result_total": _money(sum(item["result_amount"] for item in items)),
+        }
+        return {
+            "items": items,
+            **aggregate,
+        }
+    finally:
+        if owns:
+            connection.close()
