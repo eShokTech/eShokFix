@@ -1,4 +1,4 @@
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from app.services.cash_cut_service import (
@@ -105,7 +105,7 @@ class CashCutView(QWidget):
         pending = get_pending_technical_repairs()
         if not pending:
             item = QListWidgetItem("No hay POS Técnico pendientes.")
-            item.setFlags(item.flags() & ~item.flags().ItemIsSelectable)
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
             self.pending_list.addItem(item)
             return
 
