@@ -9,6 +9,7 @@ from app.services.service_order_service import get_service_order
 PRICING_DIRECT_COST = "DIRECT_COST"
 PRICING_FIXED_PROFIT = "FIXED_PROFIT"
 PRICING_PERCENTAGE_PROFIT = "PERCENTAGE_PROFIT"
+PRICING_PERCENTAGE_SALE = "PERCENTAGE_SALE"
 
 
 def _money(value):
@@ -22,12 +23,56 @@ def _percent(value):
     return value
 
 
-def _calculate_sale_from_cost(cost, method, value):
+def _calculate_sale_from_cost(cost, method, value, sale_reference=0):
+    """Calcula el precio objetivo según la regla configurada.
+
+    POS Técnico conserva como resultado real `venta cobrada - costo directo`.
+    Esta función solo calcula el valor objetivo de la regla, sin modificar
+    una venta histórica ya cobrada.
+    """
+    cost = _money(cost)
+    value = _percent(value)
     if method == PRICING_FIXED_PROFIT:
         return _money(cost + value)
     if method == PRICING_PERCENTAGE_PROFIT:
         return _money(cost * (1 + (value / 100)))
-    return _money(cost)
+    if method == PRICING_PERCENTAGE_SALE:
+        margin = min(value, 99.9999) / 100
+        if margin <= 0:
+            return cost
+        return _money(cost / (1 - margin))
+    return cost
+
+
+def calculate_technical_result(sale, direct_cost, method=None, value=None):
+    """Devuelve resultado real y precio objetivo de la regla configurada.
+
+    La venta recibida nunca se altera. El resultado real siempre es venta
+    menos costo directo, incluso cuando la regla configurada es informativa.
+    """
+    configured_method, configured_value = get_technical_pricing_config()
+    method = (method or configured_method).strip().upper()
+    value = configured_value if value is None else value
+    if method not in {
+        PRICING_DIRECT_COST,
+        PRICING_FIXED_PROFIT,
+        PRICING_PERCENTAGE_PROFIT,
+        PRICING_PERCENTAGE_SALE,
+    }:
+        raise ValueError("El método de cálculo técnico no es válido.")
+    value = _percent(value)
+    sale = _money(sale)
+    direct_cost = _money(direct_cost)
+    return {
+        "sale": sale,
+        "direct_cost": direct_cost,
+        "result": _money(sale - direct_cost),
+        "target_sale": _calculate_sale_from_cost(
+            direct_cost, method, value, sale_reference=sale
+        ),
+        "method": method,
+        "value": value,
+    }
 
 
 
@@ -41,6 +86,7 @@ def get_technical_pricing_config():
         PRICING_DIRECT_COST,
         PRICING_FIXED_PROFIT,
         PRICING_PERCENTAGE_PROFIT,
+        PRICING_PERCENTAGE_SALE,
     }:
         method = PRICING_DIRECT_COST
 
@@ -61,6 +107,7 @@ def set_technical_pricing_config(method, value):
         PRICING_DIRECT_COST,
         PRICING_FIXED_PROFIT,
         PRICING_PERCENTAGE_PROFIT,
+        PRICING_PERCENTAGE_SALE,
     }:
         raise ValueError("El método de cálculo técnico no es válido.")
     value = _percent(value)
