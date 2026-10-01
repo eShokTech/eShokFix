@@ -16,6 +16,7 @@ from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.views.repair_catalog_dialog import RepairCatalogView
 from app.views.warranty_config_view import WarrantyConfigView
+from app.views.audit_view import AuditView
 
 
 class ConfigSectionPage(QWidget):
@@ -88,8 +89,9 @@ class ConfigView(QWidget):
     abre su propia página interna y puede regresar al panel maestro.
     """
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or {}
         self.setObjectName("configView")
         self._pages = {}
         self._build_ui()
@@ -278,6 +280,14 @@ class ConfigView(QWidget):
         if key == "garantías":
             if key not in self._pages:
                 page = WarrantyConfigView()
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+
+        elif key == "seguridad":
+            if key not in self._pages:
+                page = AuditView(user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
