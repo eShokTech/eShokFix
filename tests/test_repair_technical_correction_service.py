@@ -48,6 +48,7 @@ def connection():
         "032_repair_part_usage_type.sql",
         "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
+        "038_technical_operation_active.sql",
     ):
         conn.executescript(
             (ROOT / "migrations" / name).read_text(encoding="utf-8")
