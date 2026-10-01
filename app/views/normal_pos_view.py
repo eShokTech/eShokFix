@@ -26,6 +26,8 @@ from app.services.normal_pos_service import (
     prepare_normal_sale,
 )
 from app.views.normal_return_view import NormalReturnDialog
+from app.views.closed_ticket_view import show_closed_ticket_message
+from app.views.ticket_history_view import TicketHistoryDialog
 from app.services.repair_pos_service import (
     get_enabled_currencies,
     get_enabled_payment_methods,
@@ -480,6 +482,10 @@ class NormalPOSView(QWidget):
         returns.clicked.connect(self.open_returns)
         rl.addWidget(returns)
 
+        history = GlassButton("Historial de tickets", variant=GlassButton.GHOST)
+        history.clicked.connect(self.open_ticket_history)
+        rl.addWidget(history)
+
         rl.addStretch()
 
         self.total = QLabel("$ 0.00")
@@ -662,6 +668,9 @@ class NormalPOSView(QWidget):
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh_products()
 
+    def open_ticket_history(self):
+        TicketHistoryDialog(self).exec()
+
     def open_checkout(self):
         if not self.cart:
             GlassMessageBox.warning(self, "Venta vacía", "Agrega al menos un producto.")
@@ -673,6 +682,33 @@ class NormalPOSView(QWidget):
             user=self.user,
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
+            result = dialog.result or {}
+            operation = result.get("operation")
+            if operation is not None:
+                operation_id = int(operation.id)
+                message = (
+                    f"La venta {operation.operation_number} fue cerrada correctamente.\n"
+                    f"Total: $ {float(operation.total):,.2f} {operation.currency_code}."
+                )
+                if result.get("print_ticket"):
+                    try:
+                        from app.services.ticket_service import print_ticket
+                        print_ticket(operation_id)
+                    except Exception as exc:
+                        GlassMessageBox.warning(
+                            self,
+                            "Venta cerrada, impresión pendiente",
+                            f"La venta quedó cerrada correctamente, pero no se pudo imprimir el ticket.\n\n{exc}",
+                        )
+                    show_closed_ticket_message(
+                        self,
+                        operation_id,
+                        "Venta cerrada",
+                        message,
+                    )
+                else:
+                    GlassMessageBox.information(self, "Venta cerrada", message)
+
             self.clear_cart()
             self.client_id = None
             self.client_label.setText("Cliente: Ocasional")
