@@ -77,8 +77,8 @@ def test_payment_and_product_reports(monkeypatch, connection):
     connection.commit()
     monkeypatch.setattr(report_service, "get_connection", lambda: connection)
 
-    payments = report_service.get_payment_summary("2026-10-01", "2026-10-01")
-    products = report_service.get_product_summary("2026-10-01", "2026-10-01")
+    payments = report_service.get_payment_summary("2026-10-01", "2026-10-01", connection)
+    products = report_service.get_product_summary("2026-10-01", "2026-10-01", connection)
 
     assert payments[0]["payment_method"] == "EFECTIVO"
     assert payments[0]["received"] == pytest.approx(100)
