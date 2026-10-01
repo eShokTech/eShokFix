@@ -43,6 +43,7 @@ from app.views.login_view import LoginDialog
 from app.views.normal_pos_view import NormalPOSView
 from app.ui.components.notification_dock import NotificationDock
 from app.views.notification_popup import NotificationPopup
+from app.views.reports_view import ReportsView
 from app.views.warranty_detail_view import WarrantyDetailDialog
 from app.views.warranty_center_view import WarrantyCenterView
 from app.views.services_view import ServicesView
@@ -141,7 +142,7 @@ class MainWindow(QMainWindow):
         self.inventory_page = PlaceholderView("Inventario")
         self.pos_page = NormalPOSView(self, user=self.user)
         self.cash_page = CashCutView(self, user=self.user)
-        self.reports_page = PlaceholderView("Reportes")
+        self.reports_page = ReportsView(self, user=self.user)
         self.settings_page = ConfigView(user=self.user)
         self.warranty_page = WarrantyCenterView()
 
@@ -369,6 +370,8 @@ class MainWindow(QMainWindow):
                 self.services_page.load_orders()
             elif index == 4:
                 self.pos_page.refresh_products()
+            elif index == 5:
+                self.reports_page.refresh_data()
             elif index == 7:
                 self.warranty_page.refresh_data()
             elif index == 8:
