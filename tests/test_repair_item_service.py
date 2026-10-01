@@ -80,6 +80,9 @@ def connection(monkeypatch):
         """
     )
     conn.commit()
+    conn.executescript((ROOT / "migrations" / "033_multiple_repair_items.sql").read_text(encoding="utf-8"))
+    conn.executescript((ROOT / "migrations" / "038_technical_operation_active.sql").read_text(encoding="utf-8"))
+    conn.commit()
     yield conn
     conn.close()
 
