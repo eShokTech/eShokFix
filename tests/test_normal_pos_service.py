@@ -1,0 +1,211 @@
+import sqlite3
+from pathlib import Path
+
+import pytest
+
+from app.models.repair_pos import RepairPaymentLine
+from app.services import normal_pos_service, inventory_service
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture
+def connection(monkeypatch):
+    conn = sqlite3.connect(":memory:")
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript("""
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT,
+        password_hash TEXT,
+        role TEXT DEFAULT 'USER',
+        active INTEGER DEFAULT 1
+    );
+    CREATE TABLE clients (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT
+    );
+    CREATE TABLE service_orders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        folio TEXT,
+        failure_description TEXT,
+        status TEXT
+    );
+    CREATE TABLE financial_operations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        operation_number TEXT UNIQUE NOT NULL,
+        operation_type TEXT NOT NULL,
+        service_order_id INTEGER,
+        client_id INTEGER,
+        currency_code TEXT,
+        subtotal REAL,
+        discount REAL,
+        total REAL,
+        advance_recognized REAL,
+        final_payment REAL,
+        total_paid REAL,
+        status TEXT,
+        created_by INTEGER,
+        closed_by INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        closed_at TEXT
+    );
+    CREATE TABLE financial_payments (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        financial_operation_id INTEGER NOT NULL,
+        payment_method TEXT,
+        currency_code TEXT,
+        received_amount REAL,
+        applied_amount REAL,
+        exchange_rate REAL,
+        reference TEXT,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE cash_movements (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        financial_operation_id INTEGER,
+        movement_type TEXT,
+        payment_method TEXT,
+        currency_code TEXT,
+        amount REAL,
+        reference TEXT,
+        created_by INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE schema_version (version INTEGER PRIMARY KEY);
+    """)
+    conn.executescript(
+        (ROOT / "migrations" / "026_inventory_repair_parts.sql").read_text(encoding="utf-8")
+    )
+    conn.executescript(
+        (ROOT / "migrations" / "030_audit_log.sql").read_text(encoding="utf-8")
+    )
+    conn.executescript(
+        (ROOT / "migrations" / "035_normal_pos_products.sql").read_text(encoding="utf-8")
+    )
+
+    monkeypatch.setattr(normal_pos_service, "get_main_currency", lambda: "MXN")
+
+    def fake_allocate(lines, balance_due, base_currency):
+        remaining = round(balance_due, 2)
+        allocated = []
+        received = 0.0
+        change = 0.0
+        for source in lines:
+            line = RepairPaymentLine(
+                payment_method=source.payment_method,
+                currency_code=source.currency_code,
+                received_amount=source.received_amount,
+                exchange_rate=source.exchange_rate,
+                reference=source.reference,
+            )
+            applied = min(line.received_amount * line.exchange_rate, remaining)
+            line.applied_amount = round(applied, 2)
+            line.change_amount = round(
+                max(line.received_amount * line.exchange_rate - applied, 0),
+                2,
+            )
+            remaining = round(remaining - applied, 2)
+            received += line.received_amount * line.exchange_rate
+            change += line.change_amount
+            allocated.append(line)
+        return allocated, round(balance_due - remaining, 2), round(received, 2), round(change, 2)
+
+    monkeypatch.setattr(
+        normal_pos_service.repair_pos_service,
+        "_allocate_payments",
+        fake_allocate,
+    )
+
+    yield conn
+    conn.close()
+
+
+def test_normal_sale_closes_financially_and_deducts_inventory(connection):
+    item = inventory_service.create_inventory_item(
+        "Cable USB-C",
+        sku="USB-C-01",
+        stock=5,
+        unit_cost=30,
+        connection=connection,
+    )
+    connection.execute(
+        "UPDATE inventory_items SET sale_price = 100 WHERE id = ?",
+        (item.id,),
+    )
+    connection.commit()
+
+    result = normal_pos_service.finalize_normal_sale(
+        [{"inventory_item_id": item.id, "quantity": 2}],
+        payment_lines=[
+            RepairPaymentLine(
+                payment_method="EFECTIVO",
+                currency_code="MXN",
+                received_amount=200,
+                exchange_rate=1,
+            )
+        ],
+        changed_by=1,
+        connection=connection,
+    )
+
+    assert result["operation"].operation_type == "VENTA"
+    assert result["operation"].status == "CLOSED"
+    assert result["operation"].total == pytest.approx(200)
+    assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(3)
+
+    sale_row = connection.execute(
+        """
+        SELECT product_name, quantity, unit_price, unit_cost, line_total
+        FROM normal_sale_items
+        WHERE financial_operation_id = ?
+        """,
+        (result["operation"].id,),
+    ).fetchone()
+    assert sale_row == ("Cable USB-C", 2, 100, 30, 200)
+
+    movement = connection.execute(
+        """
+        SELECT movement_type, quantity
+        FROM inventory_movements
+        WHERE inventory_item_id = ? AND movement_type = 'SALIDA'
+        ORDER BY id DESC LIMIT 1
+        """,
+        (item.id,),
+    ).fetchone()
+    assert movement == ("SALIDA", 2)
+
+
+def test_normal_sale_does_not_consume_inventory_when_payment_is_partial(connection):
+    item = inventory_service.create_inventory_item(
+        "Cargador",
+        stock=3,
+        unit_cost=80,
+        connection=connection,
+    )
+    connection.execute(
+        "UPDATE inventory_items SET sale_price = 150 WHERE id = ?",
+        (item.id,),
+    )
+    connection.commit()
+
+    with pytest.raises(ValueError, match="completamente pagada"):
+        normal_pos_service.finalize_normal_sale(
+            [{"inventory_item_id": item.id, "quantity": 1}],
+            payment_lines=[
+                RepairPaymentLine(
+                    payment_method="EFECTIVO",
+                    currency_code="MXN",
+                    received_amount=50,
+                    exchange_rate=1,
+                )
+            ],
+            changed_by=1,
+            connection=connection,
+        )
+
+    assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(3)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM normal_sale_items"
+    ).fetchone()[0] == 0
