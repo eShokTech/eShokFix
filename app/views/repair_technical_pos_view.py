@@ -440,6 +440,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         repair_combo = GlassComboBox()
         self._fill_repair_combo(repair_combo)
+        repair_combo.currentIndexChanged.connect(
+            lambda _=0, r=row: self._refresh_part_search(r)
+        )
         layout.addWidget(repair_combo, 2)
 
         search = QLineEdit()
@@ -508,16 +511,27 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 inv.id,
             )
 
-    def _repair_inventory_keywords(self):
-        repair = get_repair_type(self.order.repair_type_id) if self.order.repair_type_id else None
+    def _repair_inventory_keywords(self, row=None):
+        item_id = row._repair.currentData() if row is not None else self.repair_items[0]["id"]
+        repair_item = next(
+            (item for item in self.repair_items if item["id"] == item_id),
+            self.repair_items[0],
+        )
+        repair = (
+            get_repair_type(repair_item["repair_type_id"])
+            if repair_item["repair_type_id"] else None
+        )
         if repair is None:
-            return ()
-        text = "{} {}".format(repair.code or "", repair.name or "").upper()
-        if self.order.repair_variant_id:
-            variant = next(
-                (x for x in repair.variants if x.id == self.order.repair_variant_id),
-                None,
-            )
+            text = repair_item["description"] or ""
+        else:
+            text = "{} {}".format(repair.code or "", repair.name or "").upper()
+            if repair_item["repair_variant_id"]:
+                variant = next(
+                    (x for x in repair.variants if x.id == repair_item["repair_variant_id"]),
+                    None,
+                )
+                if variant:
+                    text += " " + (variant.code or "") + " " + variant.name
             if variant:
                 text += " " + (variant.code or "") + " " + variant.name
 
@@ -548,7 +562,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         if row._source.currentData() not in {"INVENTORY", "SHRINKAGE"}:
             return
         query = row._search.text().strip().upper()
-        keywords = self._repair_inventory_keywords()
+        keywords = self._repair_inventory_keywords(row)
         current = row._item.currentData()
 
         row._item.blockSignals(True)
