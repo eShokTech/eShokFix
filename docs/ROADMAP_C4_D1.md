@@ -473,3 +473,11 @@ Los tipos y destinos de estos eventos quedan registrados desde el motor inicial 
 - La garantía activa se comunica con una pulsación lenta y continua.
 - La garantía vencida permanece estática.
 - La configuración posterior del catálogo no reescribe garantías históricas ya aplicadas.
+
+## Deuda visual para fase de pulido
+
+- Reprogramar visual: algunas zonas presentan empalmes y GlassUI no está presente de forma pareja en todas las zonas.
+- Aplicar GlassUI parejo para una interfaz más limpia y consistente.
+- FALTAN más acciones en el POS.
+
+**Nota:** estas correcciones visuales y acciones adicionales del POS se posponen deliberadamente para terminar primero la construcción funcional de la aplicación. No se consideran bloqueantes para continuar con el desarrollo del roadmap.
