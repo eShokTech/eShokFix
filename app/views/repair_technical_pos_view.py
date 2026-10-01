@@ -23,6 +23,7 @@ from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.views.closed_ticket_view import show_closed_ticket_message
 
 
 class RepairTechnicalPOSDialog(GlassDialog):
@@ -829,9 +830,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             if result.warranty_applies
             else "Garantía: NO APLICA."
         )
-        GlassMessageBox.information(
-            self,
-            "Reparación entregada",
+        message = (
             "{} fue cerrada correctamente.\n"
             "Operación: {}\n"
             "Total: $ {:,.2f} {}\n"
@@ -841,6 +840,31 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 result.total,
                 self.order.currency_code,
                 warranty,
-            ),
+            )
         )
+
+        if result.print_ticket:
+            try:
+                from app.services.ticket_service import print_ticket
+                print_ticket(result.financial_operation_id)
+            except Exception as exc:
+                GlassMessageBox.warning(
+                    self,
+                    "Reparación cerrada, impresión pendiente",
+                    "La reparación quedó cerrada correctamente, pero no se pudo imprimir el ticket.\n\n{}".format(exc),
+                )
+
+            show_closed_ticket_message(
+                self,
+                result.financial_operation_id,
+                "Reparación cerrada",
+                message,
+            )
+        else:
+            GlassMessageBox.information(
+                self,
+                "Reparación entregada",
+                message,
+            )
+
         self.done(1)
