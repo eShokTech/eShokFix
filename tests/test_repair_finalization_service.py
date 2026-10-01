@@ -68,6 +68,36 @@ def connection(monkeypatch):
                  "034_technical_pricing_percentage_sale.sql",
                  "038_technical_operation_active.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+    conn.executescript("""
+    CREATE TABLE promotions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        valid_from TEXT,
+        valid_until TEXT,
+        benefit_type TEXT NOT NULL,
+        benefit_value REAL NOT NULL DEFAULT 0,
+        min_purchase_amount REAL NOT NULL DEFAULT 0,
+        min_completed_operations INTEGER NOT NULL DEFAULT 0,
+        min_total_spend REAL NOT NULL DEFAULT 0,
+        max_uses_per_client INTEGER,
+        created_by INTEGER,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE TABLE promotion_applications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        promotion_id INTEGER NOT NULL,
+        client_id INTEGER NOT NULL,
+        financial_operation_id INTEGER NOT NULL,
+        promotion_name TEXT NOT NULL,
+        benefit_type TEXT NOT NULL,
+        benefit_value REAL NOT NULL,
+        discount_amount REAL NOT NULL,
+        applied_at TEXT DEFAULT CURRENT_TIMESTAMP
+    );
+    """)
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
 
@@ -362,3 +392,52 @@ def test_inventory_failure_rolls_back_entire_close(connection, order):
     assert connection.execute("SELECT status, balance FROM service_orders WHERE id=?", (order,)).fetchone() == ("LISTO", 1500)
     assert connection.execute("SELECT COUNT(*) FROM financial_operations").fetchone()[0] == 0
     assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(0)
+
+
+def test_finalize_applies_and_records_eligible_promotion(connection, order):
+    from app.models.promotion import Promotion
+    from app.services import promotion_service
+
+    promotion_id = promotion_service.create_promotion(
+        Promotion(
+            name="Cliente frecuente 10%",
+            benefit_type="PERCENTAGE",
+            benefit_value=10,
+            min_purchase_amount=1000,
+        )
+    )
+
+    result = repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1350)],
+        discount=200,
+        promotion_id=promotion_id,
+        changed_by=1,
+        connection=connection,
+    )
+
+    assert result.total == pytest.approx(1800)
+    row = connection.execute(
+        """
+        SELECT promotion_id, client_id, financial_operation_id,
+               promotion_name, benefit_type, benefit_value, discount_amount
+        FROM promotion_applications
+        WHERE financial_operation_id = ?
+        """,
+        (result.financial_operation_id,),
+    ).fetchone()
+    assert row == (
+        promotion_id, 1, result.financial_operation_id,
+        "Cliente frecuente 10%", "PERCENTAGE", 10, 200,
+    )
+
+
+def test_finalize_rejects_manual_discount_without_promotion(connection, order):
+    with pytest.raises(ValueError, match="promoción elegible"):
+        repair_finalization_service.finalize_repair(
+            order,
+            [RepairPaymentLine("EFECTIVO", 1300)],
+            discount=200,
+            changed_by=1,
+            connection=connection,
+        )
