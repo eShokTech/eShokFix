@@ -23,12 +23,24 @@ def _qty(value: float) -> float:
 
 
 def _row_to_item(row) -> InventoryItem:
+    has_sale_price = len(row) >= 11
+    sale_price = float(row[7] or 0) if has_sale_price else 0.0
+    active_index = 8 if has_sale_price else 7
+    created_index = 9 if has_sale_price else 8
+    updated_index = 10 if has_sale_price else 9
     return InventoryItem(
         id=row[0], sku=row[1] or "", name=row[2] or "",
         category=row[3] or "GENERAL", stock=float(row[4] or 0),
         minimum_stock=float(row[5] or 0), unit_cost=float(row[6] or 0),
-        sale_price=float(row[7] or 0), active=bool(row[8]),
-        created_at=row[9] or "", updated_at=row[10] or "",
+        sale_price=sale_price, active=bool(row[active_index]),
+        created_at=row[created_index] or "", updated_at=row[updated_index] or "",
+    )
+
+
+def _has_sale_price_column(connection):
+    return any(
+        row[1] == "sale_price"
+        for row in connection.execute("PRAGMA table_info(inventory_items)").fetchall()
     )
 
 
@@ -38,10 +50,11 @@ def get_inventory_items(active_only: bool = True, connection=None) -> list[Inven
         connection = get_connection()
     try:
         where = "WHERE active = 1" if active_only else ""
+        sale_column = ", sale_price" if _has_sale_price_column(connection) else ""
         rows = connection.execute(
             f"""
-            SELECT id, sku, name, category, stock, minimum_stock, unit_cost,
-                   sale_price, active, created_at, updated_at
+            SELECT id, sku, name, category, stock, minimum_stock, unit_cost
+                   {sale_column}, active, created_at, updated_at
             FROM inventory_items
             {where}
             ORDER BY name COLLATE NOCASE, id
@@ -58,10 +71,11 @@ def get_inventory_item(item_id: int, connection=None) -> InventoryItem | None:
     if owns:
         connection = get_connection()
     try:
+        sale_column = ", sale_price" if _has_sale_price_column(connection) else ""
         row = connection.execute(
-            """
-            SELECT id, sku, name, category, stock, minimum_stock, unit_cost,
-                   sale_price, active, created_at, updated_at
+            f"""
+            SELECT id, sku, name, category, stock, minimum_stock, unit_cost
+                   {sale_column}, active, created_at, updated_at
             FROM inventory_items WHERE id = ?
             """, (item_id,)
         ).fetchone()
