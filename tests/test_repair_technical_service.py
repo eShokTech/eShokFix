@@ -70,6 +70,7 @@ def connection(monkeypatch):
         "028_repair_external_piece_name.sql",
         "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
+        "033_multiple_repair_items.sql",
     ):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
 
@@ -206,3 +207,69 @@ def test_negative_result_is_preserved_as_real_loss(connection):
         value=0,
     )
     assert result["result"] == pytest.approx(-150)
+
+
+def test_technical_costs_and_parts_can_belong_to_individual_repairs(connection):
+    from app.services import repair_item_service
+
+    first = repair_item_service.get_repair_items(1, connection)[0]
+    second = repair_item_service.add_repair_item(
+        1,
+        description="Cambio de batería",
+        sale_amount=300,
+        connection=connection,
+    )
+
+    item = inventory_service.create_inventory_item(
+        "Batería", stock=2, unit_cost=100, connection=connection
+    )
+
+    result = repair_technical_service.save_technical_operation(
+        1,
+        technician_user_id=1,
+        pricing_method=repair_technical_service.PRICING_DIRECT_COST,
+        costs=[
+            {
+                "concept_type": "LABOR",
+                "label": "Pantalla mano de obra",
+                "amount": 100,
+                "repair_item_id": first["id"],
+            },
+            {
+                "concept_type": "LABOR",
+                "label": "Batería mano de obra",
+                "amount": 50,
+                "repair_item_id": second["id"],
+            },
+        ],
+        created_by=1,
+        close=True,
+        part_usages=[
+            {
+                "source_type": "INVENTORY",
+                "inventory_item_id": item.id,
+                "quantity": 1,
+                "piece_name": item.name,
+                "unit_cost": item.unit_cost,
+                "repair_item_id": second["id"],
+            },
+        ],
+        connection=connection,
+    )
+
+    assert result["parts"][0]["repair_item_id"] == second["id"]
+
+    breakdown = repair_item_service.get_repair_items_with_financials(
+        1,
+        connection=connection,
+    )
+    first_financial = next(x for x in breakdown["items"] if x["id"] == first["id"])
+    second_financial = next(x for x in breakdown["items"] if x["id"] == second["id"])
+
+    assert first_financial["direct_cost_total"] == pytest.approx(100)
+    assert first_financial["result_amount"] == pytest.approx(900)
+    assert second_financial["direct_cost_total"] == pytest.approx(150)
+    assert second_financial["result_amount"] == pytest.approx(150)
+    assert breakdown["sale_total"] == pytest.approx(1300)
+    assert breakdown["direct_cost_total"] == pytest.approx(250)
+    assert breakdown["result_total"] == pytest.approx(1050)
