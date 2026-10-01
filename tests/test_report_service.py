@@ -102,8 +102,9 @@ def test_report_ignores_open_repair_technical_operation(monkeypatch, connection)
     result = report_service.get_repair_profitability("2026-10-01", "2026-10-01")
 
     assert len(result) == 1
-    assert result[0]["direct_cost"] == pytest.approx(200)
-    assert result[0]["result"] == pytest.approx(300)
+    assert result[0]["direct_cost"] == pytest.approx(0)
+    assert result[0]["result"] == pytest.approx(0)
+    assert result[0]["technical_closed"] is False
 
 
 def test_report_data_contains_all_sections(monkeypatch, connection):
