@@ -463,13 +463,17 @@ class NormalPOSView(QWidget):
         rl.addWidget(QLabel("SUBTOTAL"))
         rl.addWidget(self.subtotal)
 
-        client_btn = GlassButton("Cliente", variant=GlassButton.SECONDARY)
+        client_btn = GlassButton("F7 · Cliente", variant=GlassButton.SECONDARY)
         client_btn.clicked.connect(self.select_client)
         rl.addWidget(client_btn)
 
-        clear = GlassButton("Vaciar venta", variant=GlassButton.GHOST)
+        clear = GlassButton("Ctrl+Delete · Vaciar", variant=GlassButton.GHOST)
         clear.clicked.connect(self.clear_cart)
         rl.addWidget(clear)
+
+        cuts = GlassButton("Ctrl+F2 · Caja / cortes", variant=GlassButton.GHOST)
+        cuts.clicked.connect(self.open_cash_cuts)
+        rl.addWidget(cuts)
 
         rl.addStretch()
 
@@ -485,7 +489,7 @@ class NormalPOSView(QWidget):
         rl.addWidget(charge)
 
         hint = QLabel(
-            "F9 Verificador · F10 Buscar · ENTER Agregar · DEL Eliminar · F12 Cobrar"
+            "F9 Verificador · F10 Buscar · F7 Cliente · DEL Eliminar · F12 Cobrar"
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color:#887C94;font-size:11px;")
@@ -498,8 +502,11 @@ class NormalPOSView(QWidget):
         QShortcut(QKeySequence("F9"), self, activated=self.open_verifier)
         QShortcut(QKeySequence("F10"), self, activated=self.open_product_search)
         QShortcut(QKeySequence("F12"), self, activated=self.open_checkout)
+        QShortcut(QKeySequence("F7"), self, activated=self.select_client)
+        QShortcut(QKeySequence("Ctrl+Delete"), self, activated=self.clear_cart)
         QShortcut(QKeySequence("Delete"), self, activated=self.remove_selected)
         QShortcut(QKeySequence("Escape"), self, activated=self.clear_search_focus)
+        QShortcut(QKeySequence("Ctrl+F2"), self, activated=self.open_cash_cuts)
         QShortcut(QKeySequence("+"), self, activated=lambda: self.change_selected_quantity(1))
         QShortcut(QKeySequence("-"), self, activated=lambda: self.change_selected_quantity(-1))
 
@@ -639,6 +646,11 @@ class NormalPOSView(QWidget):
 
     def clear_search_focus(self):
         self.search.clearFocus()
+
+    def open_cash_cuts(self):
+        window = self.window()
+        if hasattr(window, "change_page"):
+            window.change_page(8)
 
     def open_checkout(self):
         if not self.cart:
