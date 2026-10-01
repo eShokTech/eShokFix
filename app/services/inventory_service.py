@@ -407,7 +407,7 @@ def consume_parts_for_repair(
             """,
             (
                 service_order_id, item.id, quantity, unit_cost,
-                created_by, now, usage_type,
+                repair_item_id, created_by, now, usage_type,
             ),
         )
         consumed.append(
