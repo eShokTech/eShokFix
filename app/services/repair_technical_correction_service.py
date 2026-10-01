@@ -1,4 +1,5 @@
 from datetime import datetime
+import json
 
 from app.database.database import get_connection
 from app.services import audit_service
@@ -209,6 +210,7 @@ def correct_closed_technical_operation(
                 """,
                 (
                     operation[0],
+                    repair_item_id,
                     concept_type,
                     label,
                     amount,
@@ -287,6 +289,22 @@ def correct_closed_technical_operation(
             "costs": clean_costs,
             "parts": clean_parts,
         }
+
+        connection.execute(
+            """
+            INSERT INTO repair_technical_correction_history
+                (technical_operation_id, changed_by, reason, old_value, new_value, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (
+                operation[0],
+                changed_by,
+                reason.strip(),
+                json.dumps(old_snapshot, ensure_ascii=False, sort_keys=True),
+                json.dumps(new_snapshot, ensure_ascii=False, sort_keys=True),
+                now,
+            ),
+        )
 
         audit_service.log_event(
             user_id=changed_by,
