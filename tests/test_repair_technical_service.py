@@ -68,7 +68,6 @@ def connection(monkeypatch):
         "028_repair_external_piece_name.sql",
         "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
-        "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
         "038_technical_operation_active.sql",
     ):
@@ -81,6 +80,8 @@ def connection(monkeypatch):
         (folio, client_id, failure_description, status, price, balance, currency_code)
         VALUES ('ORD-TECH-01', 1, 'Cambio de pantalla', 'LISTO', 700, 700, 'MXN')
     """)
+    conn.commit()
+    conn.executescript((ROOT / "migrations" / "033_multiple_repair_items.sql").read_text(encoding="utf-8"))
     conn.commit()
 
     def current_order(order_id, connection=None):
@@ -282,9 +283,9 @@ def test_technical_costs_and_parts_can_belong_to_individual_repairs(connection):
     assert first_financial["result_amount"] == pytest.approx(600)
     assert second_financial["direct_cost_total"] == pytest.approx(150)
     assert second_financial["result_amount"] == pytest.approx(150)
-    assert breakdown["sale_total"] == pytest.approx(1300)
+    assert breakdown["sale_total"] == pytest.approx(1000)
     assert breakdown["direct_cost_total"] == pytest.approx(250)
-    assert breakdown["result_total"] == pytest.approx(1050)
+    assert breakdown["result_total"] == pytest.approx(750)
 
 
 def test_percentage_sale_method_can_be_saved_on_technical_operation(connection):
