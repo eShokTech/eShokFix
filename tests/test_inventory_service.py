@@ -23,8 +23,29 @@ def connection():
     CREATE TABLE service_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         folio TEXT NOT NULL,
+        client_id INTEGER,
+        device_id INTEGER,
         failure_description TEXT NOT NULL DEFAULT '',
+        diagnosis TEXT NOT NULL DEFAULT '',
+        technician TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'LISTO',
+        price REAL NOT NULL DEFAULT 0,
+        advance REAL NOT NULL DEFAULT 0,
+        balance REAL NOT NULL DEFAULT 0,
+        currency_code TEXT NOT NULL DEFAULT 'MXN',
+        payment_method TEXT NOT NULL DEFAULT '',
+        received_at TEXT NOT NULL DEFAULT '',
+        estimated_delivery_at TEXT NOT NULL DEFAULT '',
         warranty_days INTEGER NOT NULL DEFAULT 0,
+        completed_at TEXT NOT NULL DEFAULT '',
+        delivered_at TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        customer_name TEXT NOT NULL DEFAULT '',
+        customer_phone TEXT NOT NULL DEFAULT '',
+        public_token TEXT NOT NULL DEFAULT '',
+        include_qr INTEGER NOT NULL DEFAULT 0,
         repair_type_id INTEGER,
         repair_variant_id INTEGER
     );
@@ -36,11 +57,19 @@ def connection():
         "028_repair_external_piece_name.sql",
         "031_technical_correction_history.sql",
         "032_repair_part_usage_type.sql",
-        "033_multiple_repair_items.sql",
         "034_technical_pricing_percentage_sale.sql",
         "038_technical_operation_active.sql",
     ):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
+    conn.execute(
+        """
+        INSERT INTO service_orders
+            (folio, failure_description, status, price, balance, currency_code)
+        VALUES ('ORD-00001', 'Base de prueba', 'LISTO', 0, 0, 'MXN')
+        """
+    )
+    conn.commit()
+    conn.executescript((ROOT / "migrations" / "033_multiple_repair_items.sql").read_text(encoding="utf-8"))
     conn.commit()
     return conn
 
