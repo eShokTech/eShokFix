@@ -91,6 +91,12 @@ class TicketConfigView(QWidget):
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
+
+        history = GlassButton("Historial de tickets", variant=GlassButton.SECONDARY)
+        history.setMinimumWidth(145)
+        history.clicked.connect(lambda: TicketHistoryDialog(self).exec())
+        header.addWidget(history)
+
         root.addLayout(header)
         root.addSpacing(10)
 
