@@ -1,9 +1,23 @@
 from datetime import datetime, timedelta
 
+import pytest
+
 from app.database.database import get_connection
 from app.models.financial_operation import FinancialOperation
 from app.models.promotion import Promotion
 from app.services import financial_service, promotion_service
+
+
+@pytest.fixture(autouse=True)
+def clean_promotion_data():
+    connection = get_connection()
+    try:
+        connection.execute("DELETE FROM promotion_applications")
+        connection.execute("DELETE FROM promotions")
+        connection.commit()
+    finally:
+        connection.close()
+    yield
 
 
 def test_promotion_requires_registered_client():
