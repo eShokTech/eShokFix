@@ -57,7 +57,6 @@ def connection():
     );
     """)
     for name in (
-        "009_add_warranty_to_service_orders.sql",
         "021_repair_catalog.sql",
         "026_inventory_repair_parts.sql",
         "027_repair_technical_operation.sql",
