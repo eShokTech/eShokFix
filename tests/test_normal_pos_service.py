@@ -84,6 +84,12 @@ def connection(monkeypatch):
     conn.executescript(
         (ROOT / "migrations" / "035_normal_pos_products.sql").read_text(encoding="utf-8")
     )
+    conn.executescript(
+        (ROOT / "migrations" / "036_inventory_price_history.sql").read_text(encoding="utf-8")
+    )
+    conn.executescript(
+        (ROOT / "migrations" / "037_financial_operation_notes.sql").read_text(encoding="utf-8")
+    )
 
     monkeypatch.setattr(normal_pos_service, "get_main_currency", lambda: "MXN")
 
@@ -128,14 +134,9 @@ def test_normal_sale_closes_financially_and_deducts_inventory(connection):
         sku="USB-C-01",
         stock=5,
         unit_cost=30,
+        sale_price=100,
         connection=connection,
     )
-    connection.execute(
-        "UPDATE inventory_items SET sale_price = 100 WHERE id = ?",
-        (item.id,),
-    )
-    connection.commit()
-
     result = normal_pos_service.finalize_normal_sale(
         [{"inventory_item_id": item.id, "quantity": 2}],
         payment_lines=[
@@ -209,3 +210,50 @@ def test_normal_sale_does_not_consume_inventory_when_payment_is_partial(connecti
     assert connection.execute(
         "SELECT COUNT(*) FROM normal_sale_items"
     ).fetchone()[0] == 0
+
+
+def test_normal_sale_persists_notes_and_price_history(connection):
+    item = inventory_service.create_inventory_item(
+        "Mica",
+        sku="MICA-01",
+        stock=2,
+        unit_cost=20,
+        sale_price=60,
+        connection=connection,
+    )
+    inventory_service.set_inventory_sale_price(
+        item.id,
+        70,
+        changed_by=1,
+        reason="Actualización de mostrador",
+        connection=connection,
+    )
+    result = normal_pos_service.finalize_normal_sale(
+        [{"inventory_item_id": item.id, "quantity": 1}],
+        payment_lines=[
+            RepairPaymentLine(
+                payment_method="EFECTIVO",
+                currency_code="MXN",
+                received_amount=70,
+                exchange_rate=1,
+            )
+        ],
+        changed_by=1,
+        notes="Cliente pidió revisar el empaque.",
+        connection=connection,
+    )
+    assert result["operation"].total == pytest.approx(70)
+    notes = connection.execute(
+        "SELECT notes FROM financial_operations WHERE id = ?",
+        (result["operation"].id,),
+    ).fetchone()[0]
+    assert notes == "Cliente pidió revisar el empaque."
+    history = connection.execute(
+        """
+        SELECT old_price, new_price, reason
+        FROM inventory_price_history
+        WHERE inventory_item_id = ?
+        """,
+        (item.id,),
+    ).fetchone()
+    assert history == (60, 70, "Actualización de mostrador")
