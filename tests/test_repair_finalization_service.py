@@ -398,14 +398,38 @@ def test_finalize_applies_and_records_eligible_promotion(connection, order):
     from app.models.promotion import Promotion
     from app.services import promotion_service
 
-    promotion_id = promotion_service.create_promotion(
-        Promotion(
-            name="Cliente frecuente 10%",
-            benefit_type="PERCENTAGE",
-            benefit_value=10,
-            min_purchase_amount=1000,
-        )
+    promotion = Promotion(
+        name="Cliente frecuente 10%",
+        benefit_type="PERCENTAGE",
+        benefit_value=10,
+        min_purchase_amount=1000,
     )
+    cursor = connection.execute(
+        """
+        INSERT INTO promotions (
+            name, description, active, valid_from, valid_until,
+            benefit_type, benefit_value, min_purchase_amount,
+            min_completed_operations, min_total_spend,
+            max_uses_per_client, created_by
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            promotion.name,
+            promotion.description,
+            int(promotion.active),
+            promotion.valid_from,
+            promotion.valid_until,
+            promotion.benefit_type,
+            promotion.benefit_value,
+            promotion.min_purchase_amount,
+            promotion.min_completed_operations,
+            promotion.min_total_spend,
+            promotion.max_uses_per_client,
+            promotion.created_by,
+        ),
+    )
+    promotion_id = cursor.lastrowid
 
     result = repair_finalization_service.finalize_repair(
         order,
