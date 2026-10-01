@@ -137,3 +137,39 @@ def test_external_piece_requires_provider_and_name(monkeypatch):
         assert usage["unit_cost"] == pytest.approx(850)
     finally:
         conn.close()
+
+
+def test_shrinkage_creates_inventory_merma_and_reduces_stock(monkeypatch):
+    conn = connection()
+    try:
+        conn.executescript(
+            (ROOT / "migrations" / "032_repair_part_usage_type.sql").read_text(encoding="utf-8")
+        )
+        conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-MERMA')")
+        conn.commit()
+        monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
+
+        item = inventory_service.create_inventory_item(
+            "Pantalla dañada", stock=3, unit_cost=250, connection=conn
+        )
+        inventory_service.consume_parts_for_repair(
+            1,
+            [{
+                "source_type": inventory_service.PART_INVENTORY,
+                "inventory_item_id": item.id,
+                "quantity": 1,
+                "usage_type": inventory_service.USAGE_SHRINKAGE,
+            }],
+            connection=conn,
+        )
+
+        assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(2)
+        movement = conn.execute(
+            "SELECT movement_type, quantity FROM inventory_movements "
+            "WHERE service_order_id=1 ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+        assert movement == ("MERMA", 1)
+        usage = inventory_service.get_repair_part_usages(1, conn)[0]
+        assert usage["usage_type"] == "SHRINKAGE"
+    finally:
+        conn.close()
