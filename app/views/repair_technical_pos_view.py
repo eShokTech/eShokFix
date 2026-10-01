@@ -460,7 +460,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         return ()
 
     def _refresh_part_search(self, row):
-        if row._source.currentData() != "INVENTORY":
+        if row._source.currentData() not in {"INVENTORY", "SHRINKAGE"}:
             return
         query = row._search.text().strip().upper()
         keywords = self._repair_inventory_keywords()
