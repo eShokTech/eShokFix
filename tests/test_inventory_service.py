@@ -11,8 +11,15 @@ ROOT = Path(__file__).resolve().parents[1]
 def connection():
     conn = sqlite3.connect(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
-    # C4 inventory migration depends on service_orders for its FK.
+    # C4 inventory/technical migrations depend on service_orders and users.
     conn.executescript("""
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT NOT NULL DEFAULT '',
+        password_hash TEXT NOT NULL DEFAULT '',
+        role TEXT NOT NULL DEFAULT 'ADMIN',
+        active INTEGER NOT NULL DEFAULT 1
+    );
     CREATE TABLE service_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         folio TEXT NOT NULL
