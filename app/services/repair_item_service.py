@@ -94,7 +94,10 @@ def _sync_order_header(service_order_id, connection):
     if order is None:
         raise ValueError("El expediente no existe.")
 
-    current_paid = _money(float(order.price or 0) - float(order.balance or 0))
+    # El anticipo representa lo efectivamente pagado del expediente.
+    # No derivamos el importe pagado desde price - balance porque ambos
+    # campos pueden quedar temporalmente desincronizados durante una edición.
+    current_paid = _money(float(order.advance or 0))
     if total < current_paid:
         raise ValueError(
             "El nuevo total no puede ser menor al importe ya pagado."
