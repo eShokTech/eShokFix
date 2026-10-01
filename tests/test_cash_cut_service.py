@@ -37,6 +37,9 @@ def connection():
         (ROOT / "migrations" / "011_financial_core.sql").read_text(encoding="utf-8")
     )
     conn.executescript(
+        (ROOT / "migrations" / "026_inventory_repair_parts.sql").read_text(encoding="utf-8")
+    )
+    conn.executescript(
         (ROOT / "migrations" / "027_repair_technical_operation.sql").read_text(encoding="utf-8")
     )
     conn.executescript(
