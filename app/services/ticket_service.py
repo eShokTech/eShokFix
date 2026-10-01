@@ -230,13 +230,17 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
             connection.close()
 
 
-def render_ticket_html(ticket: TicketData, width_mm: float | None = None) -> str:
+def render_ticket_html(
+    ticket: TicketData,
+    width_mm: float | None = None,
+    footer_text: str | None = None,
+) -> str:
     width_mm = width_mm or TICKET_WIDTHS_MM.get(get_ticket_width(), 58.0)
     business_name = get_setting("business_name", "eShokFix") or "eShokFix"
     address = get_setting("business_address", "") or ""
     phone = get_setting("business_phone", "") or ""
     whatsapp = get_setting("business_whatsapp", "") or ""
-    footer = get_ticket_footer()
+    footer = get_ticket_footer() if footer_text is None else (footer_text or "")
 
     title = "TICKET DE VENTA" if ticket.operation_type == "VENTA" else "TICKET DE REPARACIÓN"
     folio_label = ticket.service_order_folio or ticket.operation_number
@@ -297,21 +301,34 @@ def render_ticket_html(ticket: TicketData, width_mm: float | None = None) -> str
     return "".join(html)
 
 
-def print_ticket(operation_id: int) -> None:
-    ticket = get_ticket_data(operation_id)
-    printer_name = get_ticket_printer_name()
+def print_ticket_data(
+    ticket: TicketData,
+    *,
+    printer_name: str | None = None,
+    width: str | None = None,
+    copies: int | None = None,
+) -> None:
+    printer_name = printer_name or get_ticket_printer_name()
     if not printer_name:
         raise ValueError("No hay una impresora configurada para tickets.")
 
+    width_key = width or get_ticket_width()
+    if width_key not in TICKET_WIDTHS_MM:
+        raise ValueError("El formato del ticket debe ser 58 mm u 80 mm.")
+
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setPrinterName(printer_name)
-    width = TICKET_WIDTHS_MM[get_ticket_width()]
-    printer.setPageSize(QPageSize(QSizeF(width, 200.0), QPageSize.Unit.Millimeter))
+    width_mm = TICKET_WIDTHS_MM[width_key]
+    printer.setPageSize(QPageSize(QSizeF(width_mm, 200.0), QPageSize.Unit.Millimeter))
     printer.setPageMargins(2, 2, 2, 2, QPageSize.Unit.Millimeter)
 
     document = QTextDocument()
     document.setDocumentMargin(0)
-    document.setHtml(render_ticket_html(ticket, width))
+    document.setHtml(render_ticket_html(ticket, width_mm))
 
-    for _ in range(get_ticket_copies()):
+    for _ in range(copies if copies is not None else get_ticket_copies()):
         document.print(printer)
+
+
+def print_ticket(operation_id: int) -> None:
+    print_ticket_data(get_ticket_data(operation_id))
