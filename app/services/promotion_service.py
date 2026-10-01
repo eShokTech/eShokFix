@@ -128,17 +128,29 @@ def list_promotions(*, active_only=False) -> list[Promotion]:
         connection.close()
 
 
-def update_promotion(promotion: Promotion) -> bool:
+def update_promotion(promotion: Promotion, *, connection=None) -> bool:
     if promotion.id is None:
         raise ValueError("La promoción requiere ID.")
     if not promotion.name.strip():
         raise ValueError("El nombre de la promoción es obligatorio.")
     if promotion.benefit_type not in {BENEFIT_PERCENTAGE, BENEFIT_FIXED}:
         raise ValueError("El tipo de beneficio no es válido.")
+    if promotion.benefit_value < 0:
+        raise ValueError("El beneficio no puede ser negativo.")
     if promotion.benefit_type == BENEFIT_PERCENTAGE and promotion.benefit_value > 100:
         raise ValueError("El porcentaje no puede superar 100.")
+    if promotion.min_purchase_amount < 0:
+        raise ValueError("El mínimo de compra no puede ser negativo.")
+    if promotion.min_completed_operations < 0:
+        raise ValueError("El mínimo de operaciones no puede ser negativo.")
+    if promotion.min_total_spend < 0:
+        raise ValueError("El gasto mínimo no puede ser negativo.")
+    if promotion.max_uses_per_client is not None and promotion.max_uses_per_client <= 0:
+        raise ValueError("El límite de usos debe ser mayor que cero.")
 
-    connection = get_connection()
+    owns = connection is None
+    if owns:
+        connection = get_connection()
     try:
         cursor = connection.execute(
             """
@@ -168,10 +180,12 @@ def update_promotion(promotion: Promotion) -> bool:
                 promotion.id,
             ),
         )
-        connection.commit()
+        if owns:
+            connection.commit()
         return cursor.rowcount > 0
     finally:
-        connection.close()
+        if owns:
+            connection.close()
 
 
 def get_client_behavior(client_id: int, *, connection=None) -> ClientBehavior:
