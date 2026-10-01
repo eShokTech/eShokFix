@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def connection():
     conn = sqlite3.connect(":memory:")
     conn.execute("PRAGMA foreign_keys = ON")
-    # C4 inventory/technical migrations depend on service_orders and users.
+    # C4 inventory/technical migrations depend on the repair-order header.
     conn.executescript("""
     CREATE TABLE users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -22,13 +22,15 @@ def connection():
     );
     CREATE TABLE service_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        folio TEXT NOT NULL
+        folio TEXT NOT NULL,
+        failure_description TEXT NOT NULL DEFAULT '',
+        warranty_days INTEGER NOT NULL DEFAULT 0,
+        repair_type_id INTEGER,
+        repair_variant_id INTEGER
     );
     """)
     for name in (
-        "009_add_warranty_to_service_orders.sql",
         "021_repair_catalog.sql",
-        "022_service_order_repair_type.sql",
         "026_inventory_repair_parts.sql",
         "027_repair_technical_operation.sql",
         "028_repair_external_piece_name.sql",
@@ -50,7 +52,6 @@ def test_inventory_consumption_is_deferred_until_close(monkeypatch):
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
         item = inventory_service.create_inventory_item("Pantalla OLED", stock=2, connection=conn)
-        # create_inventory_item commits on the supplied mocked connection.
         before = inventory_service.get_inventory_item(item.id, conn)
         assert before.stock == pytest.approx(2)
 
