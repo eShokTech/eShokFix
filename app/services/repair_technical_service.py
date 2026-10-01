@@ -228,6 +228,7 @@ def save_technical_operation(
         PRICING_DIRECT_COST,
         PRICING_FIXED_PROFIT,
         PRICING_PERCENTAGE_PROFIT,
+        PRICING_PERCENTAGE_SALE,
     }:
         raise ValueError("El método de cálculo técnico no es válido.")
 
