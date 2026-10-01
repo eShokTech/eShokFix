@@ -217,12 +217,18 @@ class WarrantyDetailDialog(GlassDialog):
             )
 
         # La barra representa visualmente el avance dentro del periodo.
-        width = max(1, int(100 * progress))
+        if progress >= 1.0:
+            background = "#8E6CCF"
+        elif progress <= 0.0:
+            background = "#D9D1E2"
+        else:
+            background = (
+                "qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+                f"stop:0 #8E6CCF, stop:{progress:.3f} #8E6CCF, "
+                f"stop:{min(progress + 0.001, 1.0):.3f} #D9D1E2, stop:1 #D9D1E2)"
+            )
         self.timeline_progress.setStyleSheet(
-            "background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
-            f"stop:0 #8E6CCF, stop:{progress:.3f} #8E6CCF, "
-            f"stop:{min(progress + 0.001, 1.0):.3f} #D9D1E2, stop:1 #D9D1E2);"
-            "border:none;border-radius:4px;"
+            f"background:{background};border:none;border-radius:4px;"
         )
 
     def _field(self, label, value):
