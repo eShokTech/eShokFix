@@ -63,6 +63,39 @@ class WarrantyDetailDialog(GlassDialog):
         section = QLabel("INFORMACIÓN DEL SERVICIO"); section.setObjectName("warrantySection"); info_layout.addWidget(section)
         self.info_grid = QGridLayout(); self.info_grid.setHorizontalSpacing(30); self.info_grid.setVerticalSpacing(12); info_layout.addLayout(self.info_grid); root.addWidget(info_card)
 
+        timeline_card = GlassCard(radius=20, shadow=False, tint="soft")
+        timeline_layout = QVBoxLayout(timeline_card)
+        timeline_layout.setContentsMargins(20, 16, 20, 16)
+        timeline_layout.setSpacing(8)
+        timeline_title = QLabel("LÍNEA DE TIEMPO")
+        timeline_title.setObjectName("warrantySection")
+        timeline_layout.addWidget(timeline_title)
+
+        self.timeline_summary = QLabel()
+        self.timeline_summary.setObjectName("warrantyTimelineSummary")
+        self.timeline_summary.setWordWrap(True)
+        timeline_layout.addWidget(self.timeline_summary)
+
+        timeline = QFrame()
+        timeline.setObjectName("warrantyTimeline")
+        timeline_layout_inner = QHBoxLayout(timeline)
+        timeline_layout_inner.setContentsMargins(12, 10, 12, 10)
+        timeline_layout_inner.setSpacing(8)
+
+        self.timeline_start = QLabel("INICIO")
+        self.timeline_start.setObjectName("warrantyTimelinePoint")
+        self.timeline_progress = QFrame()
+        self.timeline_progress.setObjectName("warrantyTimelineProgress")
+        self.timeline_progress.setMinimumHeight(8)
+        self.timeline_progress.setMaximumHeight(8)
+        self.timeline_end = QLabel("VENCIMIENTO")
+        self.timeline_end.setObjectName("warrantyTimelinePoint")
+        timeline_layout_inner.addWidget(self.timeline_start)
+        timeline_layout_inner.addWidget(self.timeline_progress, 1)
+        timeline_layout_inner.addWidget(self.timeline_end)
+        timeline_layout.addWidget(timeline)
+        root.addWidget(timeline_card)
+
         conditions_card = GlassCard(radius=20, shadow=False, tint="clear")
         conditions_layout = QVBoxLayout(conditions_card); conditions_layout.setContentsMargins(20, 18, 20, 18); conditions_layout.setSpacing(8)
         conditions_title = QLabel("CONDICIONES HISTÓRICAS"); conditions_title.setObjectName("warrantySection"); conditions_layout.addWidget(conditions_title)
@@ -87,7 +120,11 @@ class WarrantyDetailDialog(GlassDialog):
             QLabel#warrantySection { color:#6F6678; font-size:9px; font-weight:800; letter-spacing:1.2px; background:transparent; }
             QLabel#warrantyFieldLabel { color:#968D9D; font-size:9px; font-weight:700; background:transparent; }
             QLabel#warrantyFieldValue { color:#403849; font-size:12px; font-weight:600; background:transparent; }
-            QLabel#warrantyConditions { color:#68606F; font-size:12px; background:transparent; }
+            QLabel#warrantyConditions { color:#68606F; font-size:12px; background:transparent; }            QLabel#warrantyTimelineSummary { color:#5F5768; font-size:11px; font-weight:600; background:transparent; }
+            QFrame#warrantyTimeline { background:rgba(255,255,255,120); border:1px solid rgba(147,103,207,55); border-radius:14px; }
+            QLabel#warrantyTimelinePoint { color:#6C4AB6; font-size:9px; font-weight:800; background:transparent; }
+            QFrame#warrantyTimelineProgress { background:#8E6CCF; border:none; border-radius:4px; }
+
         """)
 
     def _load_data(self):
@@ -138,7 +175,55 @@ class WarrantyDetailDialog(GlassDialog):
         service = repair_name + (f" · {variant_name}" if variant_name else "")
         fields = [("Expediente", folio), ("Cliente", client_name), ("Equipo", device_name), ("Servicio", service), ("Técnico", technician or "—"), ("Duración", f"{warranty.warranty_days} días"), ("Inicio", self._format_date(warranty.starts_at)), ("Vencimiento", self._format_date(warranty.expires_at))]
         for index, (label, value) in enumerate(fields): self.info_grid.addWidget(self._field(label, value), index // 2, index % 2)
-        self.conditions.setText(warranty.notes.strip() or "Sin condiciones adicionales registradas.")
+        self.conditions.setText(warranty.notes.strip() or "Sin condiciones adicionales registradas.")\n        self._update_timeline(warranty, today, expiration)
+
+
+    def _update_timeline(self, warranty, today, expiration):
+        if expiration is None:
+            self.timeline_summary.setText(
+                "La garantía no tiene una fecha de vencimiento calculable."
+            )
+            self.timeline_progress.setStyleSheet(
+                "background:#B7AFBE;border:none;border-radius:4px;"
+            )
+            return
+
+        start = self._parse_date(warranty.starts_at)
+        if start is None:
+            self.timeline_summary.setText(
+                f"Vencimiento: {self._format_date(warranty.expires_at)}"
+            )
+            self.timeline_progress.setStyleSheet(
+                "background:#B7AFBE;border:none;border-radius:4px;"
+            )
+            return
+
+        total_days = max((expiration - start).days, 1)
+        elapsed_days = max((today - start).days, 0)
+        remaining_days = max((expiration - today).days, 0)
+
+        if today >= expiration:
+            progress = 1.0
+            self.timeline_summary.setText(
+                f"Periodo completado · {total_days} días otorgados · "
+                f"venció el {self._format_date(warranty.expires_at)}"
+            )
+        else:
+            progress = min(elapsed_days / total_days, 1.0)
+            self.timeline_summary.setText(
+                f"{elapsed_days} días transcurridos · "
+                f"{remaining_days} días restantes · "
+                f"vence el {self._format_date(warranty.expires_at)}"
+            )
+
+        # La barra representa visualmente el avance dentro del periodo.
+        width = max(1, int(100 * progress))
+        self.timeline_progress.setStyleSheet(
+            "background:qlineargradient(x1:0,y1:0,x2:1,y2:0,"
+            f"stop:0 #8E6CCF, stop:{progress:.3f} #8E6CCF, "
+            f"stop:{min(progress + 0.001, 1.0):.3f} #D9D1E2, stop:1 #D9D1E2);"
+            "border:none;border-radius:4px;"
+        )
 
     def _field(self, label, value):
         widget = QWidget(); layout = QVBoxLayout(widget); layout.setContentsMargins(0, 0, 0, 0); layout.setSpacing(2)
