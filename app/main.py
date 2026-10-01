@@ -36,6 +36,7 @@ from app.ui.components.glass_header import GlassHeader
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_startup import GlassStartup
 from app.views.clients_view import ClientsView
+from app.views.cash_cut_view import CashCutView
 from app.views.config_view import ConfigView
 from app.views.home_view import HomeView
 from app.views.login_view import LoginDialog
@@ -137,7 +138,7 @@ class MainWindow(QMainWindow):
         self.services_page = ServicesView()
         self.services_page.user = self.user
         self.inventory_page = PlaceholderView("Inventario")
-        self.cash_page = PlaceholderView("Caja")
+        self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = PlaceholderView("Reportes")
         self.settings_page = ConfigView()
         self.warranty_page = WarrantyCenterView()
@@ -363,6 +364,8 @@ class MainWindow(QMainWindow):
                 self.home_page.refresh_data()
             elif index == 2:
                 self.services_page.load_orders()
+            elif index == 4:
+                self.cash_page.refresh_data()
             elif index == 7:
                 self.warranty_page.refresh_data()
 
