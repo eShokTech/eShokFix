@@ -21,6 +21,7 @@ from app.services.warranty_service import (
 )
 from app.services.repair_technical_service import save_technical_operation
 from app.services import audit_service
+from app.services import promotion_service
 from app.services.service_order_service import (
     STATUS_ENTREGADO,
     STATUS_LISTO,
@@ -150,6 +151,7 @@ def finalize_repair(
     service_order_id: int,
     payment_lines: list[RepairPaymentLine] | None = None,
     discount: float = 0.0,
+    promotion_id: int | None = None,
     changed_by: int | None = None,
     print_ticket: bool = True,
     warranty_days_override: int | None = None,
@@ -220,6 +222,38 @@ def finalize_repair(
 
         if draft.total_applied + 0.005 < balance_due:
             raise ValueError("El pago es insuficiente para liquidar la reparación.")
+
+        if draft.discount > 0 and promotion_id is None:
+            raise ValueError(
+                "El descuento debe provenir de una promoción elegible."
+            )
+
+        if promotion_id is not None:
+            eligible = (
+                promotion_service.get_eligible_promotions(
+                    order[2],
+                    purchase_amount=subtotal,
+                    connection=connection,
+                )
+                if order[2]
+                else []
+            )
+            promotion = next(
+                (item for item in eligible if item.id == promotion_id),
+                None,
+            )
+            if promotion is None:
+                raise ValueError(
+                    "La promoción seleccionada ya no es elegible para este cliente."
+                )
+            expected_discount = promotion_service.calculate_discount(
+                promotion,
+                subtotal,
+            )
+            if abs(expected_discount - draft.discount) > 0.005:
+                raise ValueError(
+                    "El beneficio de la promoción cambió mientras el POS estaba abierto."
+                )
 
         operation = financial_service.create_operation(
             FinancialOperation(
@@ -434,6 +468,15 @@ def finalize_repair(
             closed_by=changed_by,
             connection=connection,
         )
+
+        if promotion_id is not None:
+            promotion_service.record_promotion_application(
+                promotion_id,
+                order[2],
+                closed_operation.id,
+                draft.discount,
+                connection=connection,
+            )
 
         audit_table = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
