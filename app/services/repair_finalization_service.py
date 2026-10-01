@@ -20,6 +20,7 @@ from app.services.warranty_service import (
     apply_final_warranty,
 )
 from app.services.repair_technical_service import save_technical_operation
+from app.services import audit_service
 from app.services.service_order_service import (
     STATUS_ENTREGADO,
     STATUS_LISTO,
@@ -433,6 +434,44 @@ def finalize_repair(
             closed_by=changed_by,
             connection=connection,
         )
+
+        audit_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+        ).fetchone()
+        if audit_table:
+            audit_service.log_event(
+                user_id=changed_by,
+                module="REPARACION",
+                entity_type="SERVICE_ORDER",
+                entity_id=service_order_id,
+                action="REPAIR_CLOSE",
+                new_value={
+                    "status": STATUS_ENTREGADO,
+                    "operation_number": closed_operation.operation_number,
+                    "total": total,
+                    "warranty_days": warranty_days if warranty_applies else 0,
+                },
+                reference=closed_operation.operation_number,
+                connection=connection,
+            )
+            if warranty_days_override is not None:
+                audit_service.log_event(
+                    user_id=changed_by,
+                    module="GARANTIAS",
+                    entity_type="SERVICE_ORDER",
+                    entity_id=service_order_id,
+                    action="WARRANTY_OVERRIDE",
+                    old_value={
+                        "days": int(order[9] or 0),
+                    },
+                    new_value={
+                        "days": warranty_days,
+                        "applies": warranty_applies,
+                    },
+                    reference=closed_operation.operation_number,
+                    reason="Override de garantía aplicado durante el cierre.",
+                    connection=connection,
+                )
 
         connection.commit()
 
