@@ -40,6 +40,7 @@ from app.views.cash_cut_view import CashCutView
 from app.views.config_view import ConfigView
 from app.views.home_view import HomeView
 from app.views.login_view import LoginDialog
+from app.views.normal_pos_view import NormalPOSView
 from app.ui.components.notification_dock import NotificationDock
 from app.views.notification_popup import NotificationPopup
 from app.views.warranty_detail_view import WarrantyDetailDialog
@@ -138,6 +139,7 @@ class MainWindow(QMainWindow):
         self.services_page = ServicesView()
         self.services_page.user = self.user
         self.inventory_page = PlaceholderView("Inventario")
+        self.pos_page = NormalPOSView(self, user=self.user)
         self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = PlaceholderView("Reportes")
         self.settings_page = ConfigView(user=self.user)
@@ -147,10 +149,11 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.clients_page)
         self.stack.addWidget(self.services_page)
         self.stack.addWidget(self.inventory_page)
-        self.stack.addWidget(self.cash_page)
+        self.stack.addWidget(self.pos_page)
         self.stack.addWidget(self.reports_page)
         self.stack.addWidget(self.settings_page)
         self.stack.addWidget(self.warranty_page)
+        self.stack.addWidget(self.cash_page)
 
         for index, item in enumerate(self.glass_header.nav_items):
             item.clicked.connect(
@@ -365,9 +368,11 @@ class MainWindow(QMainWindow):
             elif index == 2:
                 self.services_page.load_orders()
             elif index == 4:
-                self.cash_page.refresh_data()
+                self.pos_page.refresh_products()
             elif index == 7:
                 self.warranty_page.refresh_data()
+            elif index == 8:
+                self.cash_page.refresh_data()
 
         apply_page()
 
