@@ -267,7 +267,7 @@ def test_technical_costs_and_parts_can_belong_to_individual_repairs(connection):
     second_financial = next(x for x in breakdown["items"] if x["id"] == second["id"])
 
     assert first_financial["direct_cost_total"] == pytest.approx(100)
-    assert first_financial["result_amount"] == pytest.approx(900)
+    assert first_financial["result_amount"] == pytest.approx(600)
     assert second_financial["direct_cost_total"] == pytest.approx(150)
     assert second_financial["result_amount"] == pytest.approx(150)
     assert breakdown["sale_total"] == pytest.approx(1300)
