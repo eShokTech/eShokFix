@@ -142,9 +142,6 @@ def test_external_piece_requires_provider_and_name(monkeypatch):
 def test_shrinkage_creates_inventory_merma_and_reduces_stock(monkeypatch):
     conn = connection()
     try:
-        conn.executescript(
-            (ROOT / "migrations" / "032_repair_part_usage_type.sql").read_text(encoding="utf-8")
-        )
         conn.execute("INSERT INTO service_orders (folio) VALUES ('ORD-MERMA')")
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
