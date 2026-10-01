@@ -28,6 +28,50 @@ def connection():
     conn.executescript((ROOT / "migrations" / "026_inventory_repair_parts.sql").read_text(encoding="utf-8"))
     conn.executescript((ROOT / "migrations" / "027_repair_technical_operation.sql").read_text(encoding="utf-8"))
     conn.executescript((ROOT / "migrations" / "028_repair_external_piece_name.sql").read_text(encoding="utf-8"))
+
+    # El servicio actual de C4 soporta piezas ligadas a una reparación,
+    # merma/daño y bajas históricas. Algunas fixtures históricas se quedaron
+    # con el esquema inicial de 026/027, así que completamos aquí el contrato
+    # que ya utiliza inventory_service.
+    conn.execute(
+        "ALTER TABLE repair_part_usage ADD COLUMN repair_item_id INTEGER"
+    )
+    conn.execute(
+        "ALTER TABLE repair_part_usage ADD COLUMN usage_type TEXT NOT NULL DEFAULT 'PART'"
+    )
+    conn.execute(
+        "ALTER TABLE repair_part_usage ADD COLUMN active INTEGER NOT NULL DEFAULT 1"
+    )
+
+    conn.execute("""
+        CREATE TABLE inventory_movements_current (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            inventory_item_id INTEGER NOT NULL,
+            movement_type TEXT NOT NULL,
+            quantity REAL NOT NULL,
+            stock_before REAL NOT NULL,
+            stock_after REAL NOT NULL,
+            reference TEXT,
+            service_order_id INTEGER,
+            created_by INTEGER,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (inventory_item_id) REFERENCES inventory_items(id),
+            FOREIGN KEY (service_order_id) REFERENCES service_orders(id),
+            CHECK (quantity > 0),
+            CHECK (movement_type IN ('ENTRADA', 'SALIDA', 'AJUSTE', 'MERMA'))
+        )
+    """)
+    conn.execute("""
+        INSERT INTO inventory_movements_current
+            (id, inventory_item_id, movement_type, quantity, stock_before,
+             stock_after, reference, service_order_id, created_by, created_at)
+        SELECT id, inventory_item_id, movement_type, quantity, stock_before,
+               stock_after, reference, service_order_id, created_by, created_at
+        FROM inventory_movements
+    """)
+    conn.execute("DROP TABLE inventory_movements")
+    conn.execute("ALTER TABLE inventory_movements_current RENAME TO inventory_movements")
+    conn.commit()
     return conn
 
 
@@ -59,7 +103,17 @@ def test_external_piece_never_touches_inventory(monkeypatch):
         conn.commit()
         monkeypatch.setattr(inventory_service, "get_connection", lambda: conn)
         item = inventory_service.create_inventory_item("Pantalla", stock=2, connection=conn)
-        inventory_service.consume_part_for_repair(1, inventory_service.PART_EXTERNAL, connection=conn)
+        inventory_service.consume_parts_for_repair(
+            1,
+            [{
+                "source_type": inventory_service.PART_EXTERNAL,
+                "quantity": 1,
+                "piece_name": "Pantalla externa",
+                "provider_name": "Cliente",
+                "unit_cost": 0,
+            }],
+            connection=conn,
+        )
         assert inventory_service.get_inventory_item(item.id, conn).stock == pytest.approx(2)
         usage = inventory_service.get_repair_part_usage(1, conn)
         assert usage["source_type"] == inventory_service.PART_EXTERNAL
