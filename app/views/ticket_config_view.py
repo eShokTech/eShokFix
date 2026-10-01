@@ -26,6 +26,7 @@ from app.services.ticket_service import (
     set_ticket_width,
     TicketData,
     render_ticket_html,
+    print_ticket_data,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -133,7 +134,10 @@ class TicketConfigView(QWidget):
         refresh.clicked.connect(self._refresh_printers)
         save = GlassButton("Guardar configuración", variant=GlassButton.PRIMARY)
         save.clicked.connect(self._save)
+        test_print = GlassButton("Probar impresión", variant=GlassButton.SECONDARY)
+        test_print.clicked.connect(self._test_print)
         buttons.addWidget(refresh)
+        buttons.addWidget(test_print)
         buttons.addWidget(save)
         printer_layout.addLayout(buttons)
 
@@ -252,5 +256,44 @@ class TicketConfigView(QWidget):
                 )
             ],
         )
-        html = render_ticket_html(ticket, width)
+        html = render_ticket_html(ticket, width, self.footer.toPlainText())
         self.preview.setHtml(html)
+
+    def _test_print(self):
+        try:
+            test_ticket = TicketData(
+                operation_id=0,
+                operation_number="PRUEBA-001",
+                operation_type="VENTA",
+                created_at="2026-10-01 15:42:00",
+                closed_at="2026-10-01 15:42:00",
+                client_name="Cliente de prueba",
+                client_phone="",
+                currency_code="MXN",
+                subtotal=100.0,
+                discount=0.0,
+                total=100.0,
+                payments=[{
+                    "method": "EFECTIVO",
+                    "currency": "MXN",
+                    "received": 100.0,
+                    "applied": 100.0,
+                    "reference": "",
+                }],
+                items=[TicketItem(
+                    name="Prueba de impresión",
+                    quantity=1,
+                    unit_price=100.0,
+                    line_total=100.0,
+                )],
+            )
+            print_ticket_data(
+                test_ticket,
+                printer_name=self.printer_combo.currentData() or "",
+                width=self.width_combo.currentData(),
+                copies=1,
+            )
+        except Exception as exc:
+            from app.ui.components.glass_message_box import GlassMessageBox
+            GlassMessageBox.warning(self, "Impresión", str(exc))
+
