@@ -69,6 +69,7 @@ def connection(monkeypatch):
         "027_repair_technical_operation.sql",
         "028_repair_external_piece_name.sql",
         "031_technical_correction_history.sql",
+        "032_repair_part_usage_type.sql",
     ):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
 
