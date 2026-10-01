@@ -54,8 +54,6 @@ def connection(monkeypatch):
         customer_phone TEXT DEFAULT '',
         public_token TEXT DEFAULT '',
         include_qr INTEGER DEFAULT 0,
-        repair_type_id INTEGER,
-        repair_variant_id INTEGER
     );
     """)
     for name in (
