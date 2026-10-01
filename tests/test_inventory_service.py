@@ -175,13 +175,13 @@ def test_external_piece_requires_provider_and_name(monkeypatch):
 
         with pytest.raises(ValueError, match="proveedor"):
             inventory_service.consume_parts_for_repair(
-                2,
+                1,
                 [{"source_type": inventory_service.PART_EXTERNAL, "quantity": 1, "piece_name": "Pantalla"}],
                 connection=conn,
             )
 
         inventory_service.consume_parts_for_repair(
-            2,
+            1,
             [{
                 "source_type": inventory_service.PART_EXTERNAL,
                 "quantity": 1,
@@ -192,7 +192,7 @@ def test_external_piece_requires_provider_and_name(monkeypatch):
             connection=conn,
         )
 
-        usage = inventory_service.get_repair_part_usages(2, conn)[0]
+        usage = inventory_service.get_repair_part_usages(1, conn)[0]
         assert usage["piece_name"] == "Pantalla OLED"
         assert usage["provider_name"] == "Proveedor local"
         assert usage["unit_cost"] == pytest.approx(850)
