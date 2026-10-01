@@ -175,7 +175,8 @@ class WarrantyDetailDialog(GlassDialog):
         service = repair_name + (f" · {variant_name}" if variant_name else "")
         fields = [("Expediente", folio), ("Cliente", client_name), ("Equipo", device_name), ("Servicio", service), ("Técnico", technician or "—"), ("Duración", f"{warranty.warranty_days} días"), ("Inicio", self._format_date(warranty.starts_at)), ("Vencimiento", self._format_date(warranty.expires_at))]
         for index, (label, value) in enumerate(fields): self.info_grid.addWidget(self._field(label, value), index // 2, index % 2)
-        self.conditions.setText(warranty.notes.strip() or "Sin condiciones adicionales registradas.")\n        self._update_timeline(warranty, today, expiration)
+        self.conditions.setText(warranty.notes.strip() or "Sin condiciones adicionales registradas.")
+        self._update_timeline(warranty, today, expiration)
 
 
     def _update_timeline(self, warranty, today, expiration):
