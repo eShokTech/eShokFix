@@ -27,6 +27,7 @@ class NormalSaleDraft:
     total_received_base: float
     total_change_base: float
     print_ticket: bool
+    notes: str = ""
 
     @property
     def is_fully_paid(self):
@@ -83,6 +84,7 @@ def prepare_normal_sale(
     client_id=None,
     payment_lines=None,
     print_ticket=True,
+    notes="",
     connection=None,
 ):
     base_currency = get_main_currency()
@@ -157,6 +159,7 @@ def prepare_normal_sale(
             total_received_base=received,
             total_change_base=change,
             print_ticket=bool(print_ticket),
+            notes=(notes or "").strip(),
         )
     finally:
         if owns:
@@ -170,6 +173,7 @@ def finalize_normal_sale(
     payment_lines=None,
     changed_by=None,
     print_ticket=True,
+    notes="",
     connection=None,
 ):
     owns = connection is None
@@ -182,6 +186,7 @@ def finalize_normal_sale(
             client_id=client_id,
             payment_lines=payment_lines,
             print_ticket=print_ticket,
+            notes=notes,
             connection=connection,
         )
         if not draft.is_fully_paid:
@@ -203,6 +208,16 @@ def finalize_normal_sale(
             ),
             connection,
         )
+
+        if draft.notes:
+            notes_columns = connection.execute(
+                "PRAGMA table_info(financial_operations)"
+            ).fetchall()
+            if any(row[1] == "notes" for row in notes_columns):
+                connection.execute(
+                    "UPDATE financial_operations SET notes = ? WHERE id = ?",
+                    (draft.notes, operation.id),
+                )
 
         for line in draft.payments:
             financial_service.add_payment(
