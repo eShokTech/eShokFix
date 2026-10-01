@@ -30,6 +30,7 @@ from app.services.ticket_service import (
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.views.ticket_history_view import TicketHistoryDialog
 
 
 class TicketConfigView(QWidget):
