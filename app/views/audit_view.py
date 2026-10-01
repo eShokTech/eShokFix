@@ -1,3 +1,4 @@
+import csv
 import json
 
 from PySide6.QtCore import Qt, Signal
@@ -5,6 +6,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDateEdit,
     QDialog,
+    QFileDialog,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -200,6 +202,8 @@ class AuditView(QWidget):
 
         self.refresh_button = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
         self.refresh_button.clicked.connect(self.refresh_data)
+        self.export_button = GlassButton("Exportar CSV", variant=GlassButton.SECONDARY)
+        self.export_button.clicked.connect(self.export_csv)
 
         for widget in (
             self.module_combo,
@@ -212,6 +216,7 @@ class AuditView(QWidget):
         ):
             fl.addWidget(widget, 1)
         fl.addWidget(self.refresh_button)
+        fl.addWidget(self.export_button)
         root.addWidget(filters)
 
         card = GlassCard(radius=24, shadow=True, tint="clear")
@@ -270,3 +275,58 @@ class AuditView(QWidget):
         if row < 0 or row >= len(self.events):
             return
         AuditDetailDialog(self.events[row], self).exec()
+
+
+    def export_csv(self):
+        if not self.events:
+            GlassMessageBox.information(
+                self,
+                "Auditoría",
+                "No hay eventos para exportar con los filtros actuales.",
+            )
+            return
+
+        path, _ = QFileDialog.getSaveFileName(
+            self,
+            "Exportar auditoría",
+            "eshokfix_auditoria.csv",
+            "CSV (*.csv)",
+        )
+        if not path:
+            return
+
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([
+                    "ID", "Fecha", "Usuario", "Módulo", "Entidad",
+                    "ID entidad", "Acción", "Referencia", "Motivo",
+                    "Valor anterior", "Valor nuevo",
+                ])
+                for event in self.events:
+                    writer.writerow([
+                        event["id"],
+                        event["created_at"],
+                        event["user_id"] or "Sistema",
+                        event["module"],
+                        event["entity_type"],
+                        event["entity_id"] or "",
+                        event["action"],
+                        event["reference"],
+                        event["reason"],
+                        event["old_value"] or "",
+                        event["new_value"] or "",
+                    ])
+        except OSError as exc:
+            GlassMessageBox.critical(
+                self,
+                "Auditoría",
+                "No se pudo exportar la bitácora.\\n\\n{}".format(exc),
+            )
+            return
+
+        GlassMessageBox.information(
+            self,
+            "Auditoría",
+            "La bitácora se exportó correctamente.",
+        )
