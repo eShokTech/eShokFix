@@ -14,6 +14,7 @@ from app.services.repair_technical_service import (
     PRICING_DIRECT_COST,
     PRICING_FIXED_PROFIT,
     PRICING_PERCENTAGE_PROFIT,
+    PRICING_PERCENTAGE_SALE,
     get_technical_pricing_config,
 )
 from app.ui.components.glass_button import GlassButton
@@ -648,6 +649,18 @@ class RepairTechnicalPOSDialog(GlassDialog):
             suggested = direct * (1 + value / 100)
             self.calculated_hint.setText(
                 "El sistema calcularía una venta de $ {:,.2f} con esa regla. "
+                "El precio ya cobrado permanece histórico.".format(suggested)
+            )
+        elif method == PRICING_PERCENTAGE_SALE:
+            self.pricing_rule_label.setText(
+                "Regla configurada: {}% de margen sobre la venta.".format(value)
+            )
+            if value >= 100:
+                suggested = 0
+            else:
+                suggested = direct / (1 - value / 100)
+            self.calculated_hint.setText(
+                "El sistema calcularía una venta de $ {:,.2f} con ese margen. "
                 "El precio ya cobrado permanece histórico.".format(suggested)
             )
         else:
