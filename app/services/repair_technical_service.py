@@ -149,7 +149,8 @@ def get_technical_operation(service_order_id, connection=None):
         parts = connection.execute(
             """
             SELECT id, source_type, inventory_item_id, quantity,
-                   provider_name, unit_cost, created_by, created_at
+                   provider_name, unit_cost, created_by, created_at,
+                   usage_type
             FROM repair_part_usage
             WHERE service_order_id = ?
               AND active = 1
@@ -195,6 +196,7 @@ def get_technical_operation(service_order_id, connection=None):
                     "unit_cost": float(x[5] or 0),
                     "created_by": x[6],
                     "created_at": x[7],
+                    "usage_type": x[8] or "PART",
                 }
                 for x in parts
             ],
