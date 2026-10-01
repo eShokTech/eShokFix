@@ -16,6 +16,7 @@ La arquitectura de reparaciones queda congelada de esta forma:
 Fecha de actualización: 25 de septiembre de 2026
 
 ## Estado actual
+- C4/D1 actual: bloques financieros, garantías, POS Reparación, cierre, POS Técnico, cortes, auditoría y POS Normal implementados; suite completa validada con 74/74 tests.
 - Checkpoint operativo: 74/74 tests pasando en `c4-operacion`.
 - Última validación local: `python -m pytest` → `74 passed in 1.60s`.
 - Base funcional: F0 → C3 Evidencia.
