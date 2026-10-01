@@ -1,0 +1,217 @@
+import csv
+
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QComboBox, QFileDialog, QHBoxLayout, QLabel, QTableWidget,
+    QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
+)
+
+from app.services.report_service import get_report_data
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_message_box import GlassMessageBox
+
+
+class ReportsView(QWidget):
+    back_requested = Signal()
+
+    def __init__(self, parent=None, user=None):
+        super().__init__(parent)
+        self.user = user or {}
+        self.data = {}
+        self._build_ui()
+        self.refresh_data()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(35, 30, 35, 24)
+        root.setSpacing(12)
+
+        header = QHBoxLayout()
+        title_box = QVBoxLayout()
+        title = QLabel("Reportes")
+        title.setStyleSheet("color:#292631;font-size:27px;font-weight:750;background:transparent;")
+        subtitle = QLabel("Consulta el comportamiento registrado por eShokFix sin alterar las operaciones históricas.")
+        subtitle.setStyleSheet("color:#898391;font-size:12px;background:transparent;")
+        subtitle.setWordWrap(True)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
+
+        self.type_combo = QComboBox()
+        self.type_combo.addItem("Todas las operaciones", "")
+        self.type_combo.addItem("Ventas de productos", "VENTA")
+        self.type_combo.addItem("Reparaciones", "REPARACION")
+        self.type_combo.setMinimumWidth(180)
+
+        self.from_combo = QComboBox()
+        self.to_combo = QComboBox()
+        self._fill_dates()
+
+        refresh = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
+        refresh.clicked.connect(self.refresh_data)
+        export = GlassButton("Exportar CSV", variant=GlassButton.SECONDARY)
+        export.clicked.connect(self.export_summary_csv)
+        header.addWidget(self.type_combo)
+        header.addWidget(self.from_combo)
+        header.addWidget(self.to_combo)
+        header.addWidget(refresh)
+        header.addWidget(export)
+        root.addLayout(header)
+
+        self.metrics_card = GlassCard(radius=20, shadow=True, tint="soft")
+        self.metrics_layout = QHBoxLayout(self.metrics_card)
+        self.metrics_layout.setContentsMargins(18, 14, 18, 14)
+        self.metrics_layout.setSpacing(22)
+        root.addWidget(self.metrics_card)
+
+        self.tabs = QTabWidget()
+        self.tables = {}
+        for key, title, headers in (
+            ("sales_by_type", "Ventas", ["Tipo", "Operaciones", "Total"]),
+            ("payments", "Pagos", ["Método", "Moneda", "Pagos", "Recibido", "Aplicado"]),
+            ("repairs", "Reparaciones", ["Folio", "Fecha", "Cliente", "Técnico", "Venta", "Costo", "Resultado"]),
+            ("technicians", "Técnicos", ["Técnico", "Reparaciones", "Costo directo", "Resultado"]),
+            ("clients", "Clientes", ["Cliente", "Operaciones", "Ventas", "Última operación"]),
+            ("products", "Productos", ["SKU", "Producto", "Cantidad", "Ventas"]),
+            ("cuts", "Cortes", ["ID", "Tipo", "Fecha", "Usuario", "Movimientos"]),
+        ):
+            table = QTableWidget(0, len(headers))
+            table.setHorizontalHeaderLabels(headers)
+            table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+            table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+            table.horizontalHeader().setStretchLastSection(True)
+            self.tables[key] = table
+            self.tabs.addTab(table, title)
+
+        root.addWidget(self.tabs, 1)
+
+    def _fill_dates(self):
+        self.from_combo.addItem("Desde: todo", "")
+        self.to_combo.addItem("Hasta: todo", "")
+        self.from_combo.setMinimumWidth(130)
+        self.to_combo.setMinimumWidth(130)
+        self.from_combo.setEditable(True)
+        self.to_combo.setEditable(True)
+        self.from_combo.setPlaceholderText("AAAA-MM-DD")
+        self.to_combo.setPlaceholderText("AAAA-MM-DD")
+
+    def _date_value(self, combo):
+        value = combo.currentText().strip()
+        if value.startswith("Desde: "):
+            return ""
+        if value.startswith("Hasta: "):
+            return ""
+        return value
+
+    def refresh_data(self):
+        try:
+            self.data = get_report_data(
+                self._date_value(self.from_combo),
+                self._date_value(self.to_combo),
+                self.type_combo.currentData() or None,
+            )
+        except Exception as exc:
+            GlassMessageBox.critical(self, "No se pudieron cargar los reportes", str(exc))
+            return
+
+        self._refresh_metrics()
+        self._fill_tables()
+
+    def _refresh_metrics(self):
+        while self.metrics_layout.count():
+            item = self.metrics_layout.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+
+        summary = self.data.get("summary", {})
+        metrics = (
+            ("OPERACIONES", summary.get("operations", 0)),
+            ("VENTAS", "$ {:,.2f}".format(summary.get("sales", 0))),
+            ("DESCUENTOS", "$ {:,.2f}".format(summary.get("discount", 0))),
+            ("CLIENTES", summary.get("clients", 0)),
+        )
+        for caption, value in metrics:
+            box = QVBoxLayout()
+            label = QLabel(caption)
+            label.setStyleSheet("color:#82778F;font-size:10px;font-weight:800;background:transparent;")
+            number = QLabel(str(value))
+            number.setStyleSheet("color:#5E437F;font-size:22px;font-weight:900;background:transparent;")
+            box.addWidget(label)
+            box.addWidget(number)
+            self.metrics_layout.addLayout(box, 1)
+
+    def _fill_tables(self):
+        rows = {
+            "sales_by_type": [
+                (x["operation_type"], x["operations"], "$ {:,.2f}".format(x["sales"]))
+                for x in self.data["sales_by_type"]
+            ],
+            "payments": [
+                (x["payment_method"], x["currency_code"], x["payments"],
+                 "$ {:,.2f}".format(x["received"]), "$ {:,.2f}".format(x["applied"]))
+                for x in self.data["payments"]
+            ],
+            "repairs": [
+                (x["operation_number"], x["closed_at"], x["client_name"], x["technician"],
+                 "$ {:,.2f}".format(x["sale"]), "$ {:,.2f}".format(x["direct_cost"]),
+                 "$ {:,.2f}".format(x["result"]))
+                for x in self.data["repairs"]
+            ],
+            "technicians": [
+                (x["technician"], x["repairs"], "$ {:,.2f}".format(x["direct_cost"]),
+                 "$ {:,.2f}".format(x["result"]))
+                for x in self.data["technicians"]
+            ],
+            "clients": [
+                (x["client_name"], x["operations"], "$ {:,.2f}".format(x["sales"]), x["last_operation"])
+                for x in self.data["clients"]
+            ],
+            "products": [
+                (x["sku"], x["product_name"], "{:g}".format(x["quantity"]),
+                 "$ {:,.2f}".format(x["sales"]))
+                for x in self.data["products"]
+            ],
+            "cuts": [
+                (x["id"], x["cut_type"], x["ended_at"], x["created_by"] or "Sistema", x["movements"])
+                for x in self.data["cuts"]
+            ],
+        }
+
+        for key, table in self.tables.items():
+            values = rows[key]
+            table.setRowCount(len(values))
+            for r, values_row in enumerate(values):
+                for c, value in enumerate(values_row):
+                    table.setItem(r, c, QTableWidgetItem(str(value)))
+
+    def export_summary_csv(self):
+        summary = self.data.get("summary")
+        if not summary:
+            GlassMessageBox.information(self, "Reportes", "No hay información para exportar.")
+            return
+
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar resumen", "eshokfix_reporte.csv", "CSV (*.csv)"
+        )
+        if not path:
+            return
+
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["Indicador", "Valor"])
+                writer.writerow(["Operaciones", summary["operations"]])
+                writer.writerow(["Subtotal", summary["subtotal"]])
+                writer.writerow(["Descuentos", summary["discount"]])
+                writer.writerow(["Ventas", summary["sales"]])
+                writer.writerow(["Clientes", summary["clients"]])
+                writer.writerow([])
+                writer.writerow(["Tipo", "Operaciones", "Ventas"])
+                for row in self.data["sales_by_type"]:
+                    writer.writerow([row["operation_type"], row["operations"], row["sales"]])
+        except OSError as exc:
+            GlassMessageBox.critical(self, "Reportes", str(exc))
+            return
+
+        GlassMessageBox.information(self, "Reportes", "El reporte se exportó correctamente.")
