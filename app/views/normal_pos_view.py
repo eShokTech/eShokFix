@@ -28,6 +28,7 @@ from app.services.normal_pos_service import (
 from app.services.repair_pos_service import (
     get_enabled_currencies,
     get_enabled_payment_methods,
+    get_exchange_rate,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -317,7 +318,7 @@ class NormalCheckoutDialog(GlassDialog):
                 payment_method=method.currentText(),
                 currency_code=currency.currentText(),
                 received_amount=amount.value(),
-                exchange_rate=1.0,
+                exchange_rate=get_exchange_rate(currency.currentText()),
                 reference=reference.text().strip(),
             )
             for _, method, currency, amount, reference in self.payment_rows
