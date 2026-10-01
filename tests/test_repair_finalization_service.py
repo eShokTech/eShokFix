@@ -22,7 +22,7 @@ def connection(monkeypatch):
         must_change_password INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP,
         updated_at TEXT DEFAULT CURRENT_TIMESTAMP
     );
-    CREATE TABLE clients (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);
+    CREATE TABLE clients (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, is_active INTEGER DEFAULT 1);
     CREATE TABLE service_orders (
         id INTEGER PRIMARY KEY AUTOINCREMENT, folio TEXT NOT NULL, client_id INTEGER,
         device_id INTEGER, failure_description TEXT NOT NULL, diagnosis TEXT DEFAULT '',
