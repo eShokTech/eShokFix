@@ -62,7 +62,10 @@ def connection(monkeypatch):
                  "023_final_evidence_warning.sql",
                  "026_inventory_repair_parts.sql",
                  "027_repair_technical_operation.sql",
-                 "028_repair_external_piece_name.sql"):
+                 "028_repair_external_piece_name.sql",
+                 "033_multiple_repair_items.sql",
+                 "034_technical_pricing_percentage_sale.sql",
+                 "038_technical_operation_active.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.execute("INSERT INTO users (username, password_hash, role) VALUES ('admin','x','ADMIN')")
     conn.execute("INSERT INTO clients (name) VALUES ('Cliente prueba')")
