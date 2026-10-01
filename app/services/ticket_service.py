@@ -95,7 +95,15 @@ def set_ticket_footer(text: str) -> None:
 
 
 def list_printers() -> list[str]:
-    return [info.name() for info in QPrinterInfo.availablePrinters()]
+    """Devuelve los nombres de impresoras disponibles de forma compatible con PySide6."""
+    printers = []
+    for info in QPrinterInfo.availablePrinters():
+        name = getattr(info, "printerName", None)
+        if callable(name):
+            name = name()
+        if name:
+            printers.append(str(name))
+    return printers
 
 
 def _money(value: float) -> float:
