@@ -236,6 +236,7 @@ def consume_parts_for_repair(
         piece_name = (usage.get("piece_name") or "").strip()
         unit_cost = _money(usage.get("unit_cost", 0))
         usage_type = (usage.get("usage_type") or USAGE_PART).strip().upper()
+        repair_item_id = usage.get("repair_item_id")
 
         if usage_type not in {USAGE_PART, USAGE_SHRINKAGE}:
             raise ValueError("El tipo de uso de pieza no es válido.")
@@ -261,13 +262,13 @@ def consume_parts_for_repair(
                 """
                 INSERT INTO repair_part_usage
                     (service_order_id, source_type, inventory_item_id, quantity,
-                     provider_name, unit_cost, piece_name, created_by, created_at,
-                     usage_type)
-                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?, ?)
+                     provider_name, unit_cost, piece_name, repair_item_id,
+                     created_by, created_at, usage_type)
+                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     service_order_id, quantity, provider_name, unit_cost,
-                    piece_name, created_by, now, usage_type,
+                    piece_name, repair_item_id, created_by, now, usage_type,
                 ),
             )
             consumed.append(None)
@@ -316,8 +317,8 @@ def consume_parts_for_repair(
             """
             INSERT INTO repair_part_usage
                 (service_order_id, source_type, inventory_item_id, quantity,
-                 provider_name, unit_cost, created_by, created_at, usage_type)
-            VALUES (?, 'INVENTORY', ?, ?, '', ?, ?, ?, ?)
+                 provider_name, unit_cost, repair_item_id, created_by, created_at, usage_type)
+            VALUES (?, 'INVENTORY', ?, ?, '', ?, ?, ?, ?, ?)
             """,
             (
                 service_order_id, item.id, quantity, unit_cost,
@@ -378,8 +379,8 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
         rows = connection.execute(
             """
             SELECT id, source_type, inventory_item_id, quantity,
-                   provider_name, unit_cost, piece_name, created_by, created_at,
-                   usage_type
+                   provider_name, unit_cost, piece_name, repair_item_id,
+                   created_by, created_at, usage_type
             FROM repair_part_usage
             WHERE service_order_id = ?
               AND active = 1
@@ -399,9 +400,10 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
                 "provider_name": row[4] or "",
                 "unit_cost": float(row[5] or 0),
                 "piece_name": row[6] or "",
-                "created_by": row[7],
-                "created_at": row[8] or "",
-                "usage_type": row[9] or "PART",
+                "repair_item_id": row[7],
+                "created_by": row[8],
+                "created_at": row[9] or "",
+                "usage_type": row[10] or "PART",
                 "item": item,
             })
         return result
