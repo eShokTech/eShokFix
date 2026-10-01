@@ -27,7 +27,8 @@ def _row_to_item(row) -> InventoryItem:
         id=row[0], sku=row[1] or "", name=row[2] or "",
         category=row[3] or "GENERAL", stock=float(row[4] or 0),
         minimum_stock=float(row[5] or 0), unit_cost=float(row[6] or 0),
-        active=bool(row[7]), created_at=row[8] or "", updated_at=row[9] or "",
+        sale_price=float(row[7] or 0), active=bool(row[8]),
+        created_at=row[9] or "", updated_at=row[10] or "",
     )
 
 
@@ -40,7 +41,7 @@ def get_inventory_items(active_only: bool = True, connection=None) -> list[Inven
         rows = connection.execute(
             f"""
             SELECT id, sku, name, category, stock, minimum_stock, unit_cost,
-                   active, created_at, updated_at
+                   sale_price, active, created_at, updated_at
             FROM inventory_items
             {where}
             ORDER BY name COLLATE NOCASE, id
