@@ -378,7 +378,8 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
         rows = connection.execute(
             """
             SELECT id, source_type, inventory_item_id, quantity,
-                   provider_name, unit_cost, piece_name, created_by, created_at
+                   provider_name, unit_cost, piece_name, created_by, created_at,
+                   usage_type
             FROM repair_part_usage
             WHERE service_order_id = ?
               AND active = 1
@@ -400,6 +401,7 @@ def get_repair_part_usages(service_order_id: int, connection=None) -> list[dict]
                 "piece_name": row[6] or "",
                 "created_by": row[7],
                 "created_at": row[8] or "",
+                "usage_type": row[9] or "PART",
                 "item": item,
             })
         return result
