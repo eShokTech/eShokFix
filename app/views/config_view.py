@@ -18,6 +18,7 @@ from app.views.repair_catalog_dialog import RepairCatalogView
 from app.views.warranty_config_view import WarrantyConfigView
 from app.views.audit_view import AuditView
 from app.views.promotion_config_view import PromotionConfigView
+from app.views.ticket_config_view import TicketConfigView
 
 
 class ConfigSectionPage(QWidget):
@@ -289,6 +290,14 @@ class ConfigView(QWidget):
         elif key == "seguridad":
             if key not in self._pages:
                 page = AuditView(user=self.user)
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+
+        elif key == "tickets e impresión":
+            if key not in self._pages:
+                page = TicketConfigView()
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
