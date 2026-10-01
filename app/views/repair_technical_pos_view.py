@@ -251,7 +251,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         title = QLabel("PIEZAS Y MATERIALES")
         title.setObjectName("SectionTitle")
         hint = QLabel(
-            "Inventario compartido con POS Normal. Se descuenta únicamente al finalizar."
+            "Inventario compartido con POS Normal. Consumo y merma se descuentan únicamente al finalizar."
         )
         hint.setObjectName("SectionHint")
         title_box.addWidget(title)
@@ -351,6 +351,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         source = GlassComboBox()
         source.addItem("Inventario", "INVENTORY")
+        source.addItem("Merma / daño", "SHRINKAGE")
         source.addItem("Pieza externa", "EXTERNAL")
         source.currentIndexChanged.connect(
             lambda _=0, r=row: self._refresh_part_row(r)
@@ -489,7 +490,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._refresh_totals()
 
     def _refresh_part_row(self, row):
-        external = row._source.currentData() == "EXTERNAL"
+        source_type = row._source.currentData()
+        external = source_type == "EXTERNAL"
         row._search.setVisible(not external)
         row._item.setVisible(not external)
         row._name.setVisible(external)
@@ -562,7 +564,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         for row in self.part_rows:
             source = row._source.currentData()
             qty = int(row._qty.value())
-            if source == "INVENTORY":
+            if source in {"INVENTORY", "SHRINKAGE"}:
                 item_id = row._item.currentData()
                 if item_id is None:
                     continue
@@ -576,6 +578,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                     "provider_name": "",
                     "piece_name": inv.name,
                     "unit_cost": float(inv.unit_cost),
+                    "usage_type": "SHRINKAGE" if source == "SHRINKAGE" else "PART",
                 })
             else:
                 name = row._name.text().strip()
