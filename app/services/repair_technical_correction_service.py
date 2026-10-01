@@ -67,7 +67,7 @@ def correct_closed_technical_operation(
 
         old_costs = connection.execute(
             """
-            SELECT concept_type, label, amount
+            SELECT repair_item_id, concept_type, label, amount
             FROM repair_technical_costs
             WHERE technical_operation_id = ? AND active = 1
             ORDER BY id
@@ -77,7 +77,7 @@ def correct_closed_technical_operation(
 
         old_parts = connection.execute(
             """
-            SELECT source_type, inventory_item_id, quantity,
+            SELECT repair_item_id, source_type, inventory_item_id, quantity,
                    provider_name, unit_cost, piece_name
             FROM repair_part_usage
             WHERE service_order_id = ? AND active = 1
@@ -95,20 +95,22 @@ def correct_closed_technical_operation(
             "notes": operation[7] or "",
             "costs": [
                 {
-                    "concept_type": row[0],
-                    "label": row[1],
-                    "amount": float(row[2] or 0),
+                    "repair_item_id": row[0],
+                    "concept_type": row[1],
+                    "label": row[2],
+                    "amount": float(row[3] or 0),
                 }
                 for row in old_costs
             ],
             "parts": [
                 {
-                    "source_type": row[0],
-                    "inventory_item_id": row[1],
-                    "quantity": float(row[2] or 0),
-                    "provider_name": row[3] or "",
-                    "unit_cost": float(row[4] or 0),
-                    "piece_name": row[5] or "",
+                    "repair_item_id": row[0],
+                    "source_type": row[1],
+                    "inventory_item_id": row[2],
+                    "quantity": float(row[3] or 0),
+                    "provider_name": row[4] or "",
+                    "unit_cost": float(row[5] or 0),
+                    "piece_name": row[6] or "",
                 }
                 for row in old_parts
             ],
@@ -117,7 +119,7 @@ def correct_closed_technical_operation(
         now = datetime.now().isoformat(timespec="seconds")
 
         # Revertir primero los consumos históricos. No se borra el movimiento.
-        for source, item_id, quantity, provider, unit_cost, piece_name in old_parts:
+        for repair_item_id, source, item_id, quantity, provider, unit_cost, piece_name in old_parts:
             if source != "INVENTORY" or item_id is None:
                 continue
 
@@ -183,6 +185,7 @@ def correct_closed_technical_operation(
             label = (cost.get("label") or "").strip()
             amount = _money(cost.get("amount", 0))
             concept_type = (cost.get("concept_type") or "OTHER").strip().upper()
+            repair_item_id = cost.get("repair_item_id")
 
             if not label:
                 raise ValueError("Cada costo técnico requiere un concepto.")
@@ -191,6 +194,7 @@ def correct_closed_technical_operation(
 
             total_costs = _money(total_costs + amount)
             clean_costs.append({
+                "repair_item_id": repair_item_id,
                 "concept_type": concept_type,
                 "label": label,
                 "amount": amount,
@@ -199,9 +203,9 @@ def correct_closed_technical_operation(
             connection.execute(
                 """
                 INSERT INTO repair_technical_costs
-                    (technical_operation_id, concept_type, label, amount,
+                    (technical_operation_id, repair_item_id, concept_type, label, amount,
                      created_by, created_at, active)
-                VALUES (?, ?, ?, ?, ?, ?, 1)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 1)
                 """,
                 (
                     operation[0],
