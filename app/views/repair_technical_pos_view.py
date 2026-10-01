@@ -10,6 +10,7 @@ from app.services.repair_type_service import get_repair_type
 from app.services.inventory_service import get_inventory_items
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.service_order_service import get_service_order
+from app.services.repair_item_service import get_repair_items
 from app.services.repair_technical_service import (
     PRICING_DIRECT_COST,
     PRICING_FIXED_PROFIT,
@@ -38,6 +39,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
             raise ValueError("POS Técnico solo puede abrirse con un expediente LISTO.")
 
         self.inventory = get_inventory_items()
+        self.repair_items = get_repair_items(order_id)
+        if not self.repair_items:
+            raise ValueError("El expediente no tiene reparaciones registradas.")
         self.part_rows = []
         self.cost_rows = []
 
@@ -132,6 +136,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         body_layout.setContentsMargins(0, 0, 8, 0)
         body_layout.setSpacing(10)
 
+        body_layout.addWidget(self._build_repairs_card())
         body_layout.addWidget(self._build_technician_card())
         body_layout.addWidget(self._build_parts_card())
         body_layout.addWidget(self._build_costs_card())
@@ -180,6 +185,81 @@ class RepairTechnicalPOSDialog(GlassDialog):
             if variant:
                 text += " · " + variant.name
         return text
+
+    def _build_repairs_card(self):
+        card = GlassCard(radius=20, shadow=True, tint="clear")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(7)
+
+        title = QLabel("REPARACIONES DEL EXPEDIENTE")
+        title.setObjectName("SectionTitle")
+        hint = QLabel(
+            "Cada reparación conserva su precio, piezas, costos y resultado. El total corresponde al expediente completo."
+        )
+        hint.setObjectName("SectionHint")
+        hint.setWordWrap(True)
+        layout.addWidget(title)
+        layout.addWidget(hint)
+
+        self.repair_summary_container = QVBoxLayout()
+        self.repair_summary_container.setSpacing(5)
+        layout.addLayout(self.repair_summary_container)
+        self._refresh_repair_summary()
+        return card
+
+    def _refresh_repair_summary(self):
+        if not hasattr(self, "repair_summary_container"):
+            return
+
+        while self.repair_summary_container.count():
+            item = self.repair_summary_container.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
+
+        for repair in self.repair_items:
+            row = QHBoxLayout()
+            position = QLabel("#{}".format(repair["position"]))
+            position.setObjectName("SectionHint")
+            description = QLabel(repair["description"] or "Reparación")
+            description.setObjectName("ContextValue")
+            sale = QLabel("$ {:,.2f}".format(repair["sale_amount"]))
+            sale.setObjectName("ContextValue")
+            row.addWidget(position)
+            row.addWidget(description, 1)
+            row.addWidget(sale)
+            wrapper = QWidget()
+            wrapper.setLayout(row)
+            self.repair_summary_container.addWidget(wrapper)
+
+        total = sum(item["sale_amount"] for item in self.repair_items)
+        total_label = QLabel(
+            "TOTAL EXPEDIENTE  ·  $ {:,.2f} {}".format(
+                total, self.order.currency_code
+            )
+        )
+        total_label.setStyleSheet(
+            "color:#6C4AB6;font-size:13px;font-weight:800;padding-top:3px;"
+        )
+        self.repair_summary_container.addWidget(total_label)
+
+    def _repair_options(self):
+        return [
+            (
+                "#{position} · {description}".format(
+                    position=item["position"],
+                    description=item["description"] or "Reparación",
+                ),
+                item["id"],
+            )
+            for item in self.repair_items
+        ]
+
+    def _fill_repair_combo(self, combo):
+        combo.clear()
+        for label, item_id in self._repair_options():
+            combo.addItem(label, item_id)
 
     def _build_technician_card(self):
         card = GlassCard(radius=20, shadow=True, tint="soft")
@@ -358,6 +438,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
         )
         layout.addWidget(source, 1)
 
+        repair_combo = GlassComboBox()
+        self._fill_repair_combo(repair_combo)
+        layout.addWidget(repair_combo, 2)
+
         search = QLineEdit()
         search.setPlaceholderText("Buscar pieza por nombre / SKU")
         search.textChanged.connect(
@@ -398,6 +482,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         layout.addWidget(remove)
 
         row._source = source
+        row._repair = repair_combo
         row._search = search
         row._item = item
         row._name = name
@@ -527,6 +612,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
 
+        repair_combo = GlassComboBox()
+        self._fill_repair_combo(repair_combo)
+        layout.addWidget(repair_combo, 2)
+
         label = QLineEdit()
         label.setPlaceholderText("Concepto, por ejemplo: Mano de obra")
         label.setText(default_label)
@@ -543,6 +632,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         layout.addWidget(amount, 1)
         layout.addWidget(remove)
 
+        row._repair = repair_combo
         row._label = label
         row._amount = amount
         self.cost_rows.append(row)
@@ -578,6 +668,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                     "provider_name": "",
                     "piece_name": inv.name,
                     "unit_cost": float(inv.unit_cost),
+                    "repair_item_id": row._repair.currentData(),
                     "usage_type": "SHRINKAGE" if source == "SHRINKAGE" else "PART",
                 })
             else:
@@ -595,6 +686,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                     "provider_name": provider,
                     "piece_name": name,
                     "unit_cost": cost,
+                    "repair_item_id": row._repair.currentData(),
                 })
         return usages
 
@@ -611,6 +703,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 "concept_type": "OTHER",
                 "label": label,
                 "amount": amount,
+                "repair_item_id": row._repair.currentData(),
             })
         return costs
 
