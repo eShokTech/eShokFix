@@ -105,10 +105,22 @@ def connection(monkeypatch):
         )
 
     monkeypatch.setattr(repair_technical_service, "get_service_order", current_order)
+    pricing = {"method": repair_technical_service.PRICING_DIRECT_COST, "value": 0.0}
     monkeypatch.setattr(
         repair_technical_service,
         "get_technical_pricing_config",
-        lambda: (repair_technical_service.PRICING_DIRECT_COST, 0),
+        lambda: (pricing["method"], pricing["value"]),
+    )
+    monkeypatch.setattr(
+        repair_technical_service,
+        "set_technical_pricing_config",
+        lambda method, value: (
+            pricing.update(
+                method=(method or repair_technical_service.PRICING_DIRECT_COST).strip().upper(),
+                value=float(value or 0),
+            )
+            or (pricing["method"], pricing["value"])
+        ),
     )
     yield conn
     conn.close()
