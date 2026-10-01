@@ -4,6 +4,7 @@ from app.database.database import get_connection
 from app.services.config_service import get_setting, set_setting
 from app.services.inventory_service import consume_parts_for_repair
 from app.services.service_order_service import get_service_order
+from app.services import audit_service
 
 
 PRICING_DIRECT_COST = "DIRECT_COST"
@@ -139,6 +140,7 @@ def get_technical_operation(service_order_id, connection=None):
             SELECT id, concept_type, label, amount, created_by, created_at
             FROM repair_technical_costs
             WHERE technical_operation_id = ?
+              AND active = 1
             ORDER BY id
             """,
             (row[0],),
@@ -150,6 +152,7 @@ def get_technical_operation(service_order_id, connection=None):
                    provider_name, unit_cost, created_by, created_at
             FROM repair_part_usage
             WHERE service_order_id = ?
+              AND active = 1
             ORDER BY id
             """,
             (service_order_id,),
@@ -290,7 +293,7 @@ def save_technical_operation(
         # actual. El histórico real queda protegido por la auditoría futura
         # del cierre/corrección administrativa.
         connection.execute(
-            "DELETE FROM repair_technical_costs WHERE technical_operation_id = ?",
+            "UPDATE repair_technical_costs SET active = 0 WHERE technical_operation_id = ?",
             (operation_id,),
         )
 
@@ -320,6 +323,7 @@ def save_technical_operation(
             SELECT quantity, unit_cost
             FROM repair_part_usage
             WHERE service_order_id = ?
+              AND active = 1
             """,
             (service_order_id,),
         ).fetchall()
