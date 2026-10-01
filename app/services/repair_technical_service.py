@@ -137,7 +137,7 @@ def get_technical_operation(service_order_id, connection=None):
 
         costs = connection.execute(
             """
-            SELECT id, concept_type, label, amount, created_by, created_at
+            SELECT id, repair_item_id, concept_type, label, amount, created_by, created_at
             FROM repair_technical_costs
             WHERE technical_operation_id = ?
               AND active = 1
@@ -148,7 +148,7 @@ def get_technical_operation(service_order_id, connection=None):
 
         parts = connection.execute(
             """
-            SELECT id, source_type, inventory_item_id, quantity,
+            SELECT id, repair_item_id, source_type, inventory_item_id, quantity,
                    provider_name, unit_cost, created_by, created_at,
                    usage_type
             FROM repair_part_usage
@@ -178,25 +178,27 @@ def get_technical_operation(service_order_id, connection=None):
             "costs": [
                 {
                     "id": x[0],
-                    "concept_type": x[1],
-                    "label": x[2],
-                    "amount": float(x[3] or 0),
-                    "created_by": x[4],
-                    "created_at": x[5],
+                    "repair_item_id": x[1],
+                    "concept_type": x[2],
+                    "label": x[3],
+                    "amount": float(x[4] or 0),
+                    "created_by": x[5],
+                    "created_at": x[6],
                 }
                 for x in costs
             ],
             "parts": [
                 {
                     "id": x[0],
-                    "source_type": x[1],
-                    "inventory_item_id": x[2],
-                    "quantity": float(x[3] or 0),
-                    "provider_name": x[4] or "",
-                    "unit_cost": float(x[5] or 0),
-                    "created_by": x[6],
-                    "created_at": x[7],
-                    "usage_type": x[8] or "PART",
+                    "repair_item_id": x[1],
+                    "source_type": x[2],
+                    "inventory_item_id": x[3],
+                    "quantity": float(x[4] or 0),
+                    "provider_name": x[5] or "",
+                    "unit_cost": float(x[6] or 0),
+                    "created_by": x[7],
+                    "created_at": x[8],
+                    "usage_type": x[9] or "PART",
                 }
                 for x in parts
             ],
@@ -304,6 +306,7 @@ def save_technical_operation(
             label = (cost.get("label") or "").strip()
             amount = _money(cost.get("amount", 0))
             concept_type = (cost.get("concept_type") or "OTHER").strip().upper()
+            repair_item_id = cost.get("repair_item_id")
             if not label:
                 raise ValueError("Cada costo técnico requiere un concepto.")
             if amount < 0:
@@ -313,11 +316,11 @@ def save_technical_operation(
             connection.execute(
                 """
                 INSERT INTO repair_technical_costs
-                    (technical_operation_id, concept_type, label, amount,
+                    (technical_operation_id, repair_item_id, concept_type, label, amount,
                      created_by, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
-                (operation_id, concept_type, label, amount, created_by, now),
+                (operation_id, repair_item_id, concept_type, label, amount, created_by, now),
             )
 
         part_rows = connection.execute(
