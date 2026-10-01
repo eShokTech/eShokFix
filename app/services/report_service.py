@@ -125,8 +125,8 @@ def get_repair_profitability(date_from=None, date_to=None, connection=None):
             f"""
             SELECT fo.operation_number, fo.closed_at, fo.currency_code,
                    COALESCE(c.name, 'Cliente ocasional') AS client_name,
-                   COALESCE(rto.direct_cost_total, 0),
-                   COALESCE(rto.result_amount, 0),
+                   rto.direct_cost_total,
+                   rto.result_amount,
                    COALESCE(u.username, 'Sin técnico') AS technician,
                    fo.total
             FROM financial_operations fo
@@ -166,8 +166,10 @@ def get_technician_summary(date_from=None, date_to=None, connection=None):
         connection = get_connection()
     try:
         where, params = _date_clause(date_from, date_to)
+        start = str(date_from)[:10] + "T00:00:00" if date_from else "0001-01-01T00:00:00"
+        end = str(date_to)[:10] + "T23:59:59" if date_to else "9999-12-31T23:59:59"
         rows = connection.execute(
-            f"""
+            """
             SELECT COALESCE(u.username, 'Sin técnico'),
                    COUNT(*),
                    COALESCE(SUM(rto.direct_cost_total), 0),
@@ -186,10 +188,7 @@ def get_technician_summary(date_from=None, date_to=None, connection=None):
             GROUP BY rto.technician_user_id, u.username
             ORDER BY SUM(rto.result_amount) DESC
             """,
-            params if len(params) == 2 else [
-                "0001-01-01T00:00:00" if not date_from else str(date_from)[:10] + "T00:00:00",
-                "9999-12-31T23:59:59" if not date_to else str(date_to)[:10] + "T23:59:59",
-            ],
+            (start, end),
         ).fetchall()
         return [
             {
