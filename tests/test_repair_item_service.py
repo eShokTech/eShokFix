@@ -53,7 +53,7 @@ def connection(monkeypatch):
         customer_name TEXT DEFAULT '',
         customer_phone TEXT DEFAULT '',
         public_token TEXT DEFAULT '',
-        include_qr INTEGER DEFAULT 0,
+        include_qr INTEGER DEFAULT 0
     );
     """)
     for name in (
