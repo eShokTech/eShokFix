@@ -85,10 +85,13 @@ class InventoryManagerDialog(GlassDialog):
         self.cost = QDoubleSpinBox()
         self.cost.setRange(0, 999999999)
         self.cost.setDecimals(2)
-        self.cost.setPrefix("$ ")
-        numbers.addWidget(self.stock)
+        self.cost.setPrefix("$ costo ")\n        self.sale_price = QDoubleSpinBox()
+        self.sale_price.setRange(0, 999999999)
+        self.sale_price.setDecimals(2)
+        self.sale_price.setPrefix("$ venta ")\n        numbers.addWidget(self.stock)
         numbers.addWidget(self.minimum)
         numbers.addWidget(self.cost)
+        numbers.addWidget(self.sale_price)
         fl.addLayout(numbers)
 
         add = GlassButton("Agregar pieza", variant=GlassButton.PRIMARY)
@@ -185,6 +188,7 @@ class InventoryManagerDialog(GlassDialog):
                 stock=self.stock.value(),
                 minimum_stock=self.minimum.value(),
                 unit_cost=self.cost.value(),
+                sale_price=self.sale_price.value(),
             )
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo agregar", str(exc))
@@ -196,4 +200,5 @@ class InventoryManagerDialog(GlassDialog):
         self.stock.setValue(1)
         self.minimum.setValue(0)
         self.cost.setValue(0)
+        self.sale_price.setValue(0)
         self._refresh_items()
