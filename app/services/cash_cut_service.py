@@ -1,0 +1,246 @@
+from datetime import datetime
+
+from app.database.database import get_connection
+
+
+CUT_MANUAL = "MANUAL"
+CUT_DAILY = "DAILY"
+CUT_WEEKLY = "WEEKLY"
+
+
+def _now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def get_pending_technical_repairs(connection=None):
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT so.id, so.folio, so.price, so.currency_code, so.client_id,
+                   so.failure_description, so.updated_at
+            FROM service_orders AS so
+            LEFT JOIN repair_technical_operations AS rto
+                ON rto.service_order_id = so.id
+               AND rto.status = 'CLOSED'
+            WHERE so.status = 'LISTO'
+              AND rto.id IS NULL
+            ORDER BY so.id ASC
+            """
+        ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "folio": row[1],
+                "price": float(row[2] or 0),
+                "currency_code": row[3] or "MXN",
+                "client_id": row[4],
+                "failure_description": row[5] or "",
+                "updated_at": row[6] or "",
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_last_cut(connection=None):
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT id, cut_type, started_at, ended_at, created_by, notes, created_at
+            FROM cash_cuts
+            ORDER BY id DESC
+            LIMIT 1
+            """
+        ).fetchone()
+        if row is None:
+            return None
+        return {
+            "id": row[0],
+            "cut_type": row[1],
+            "started_at": row[2],
+            "ended_at": row[3],
+            "created_by": row[4],
+            "notes": row[5] or "",
+            "created_at": row[6],
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_cut_summary(cut_id, connection=None):
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT cm.movement_type, cm.payment_method, cm.currency_code,
+                   SUM(cm.amount)
+            FROM cash_cut_movements AS ccm
+            JOIN cash_movements AS cm
+              ON cm.id = ccm.cash_movement_id
+            WHERE ccm.cut_id = ?
+            GROUP BY cm.movement_type, cm.payment_method, cm.currency_code
+            ORDER BY cm.currency_code, cm.movement_type, cm.payment_method
+            """,
+            (cut_id,),
+        ).fetchall()
+        return [
+            {
+                "movement_type": row[0],
+                "payment_method": row[1] or "",
+                "currency_code": row[2] or "MXN",
+                "amount": round(float(row[3] or 0), 2),
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
+def create_cash_cut(cut_type=CUT_MANUAL, created_by=None, notes="", connection=None):
+    cut_type = (cut_type or CUT_MANUAL).strip().upper()
+    if cut_type not in {CUT_MANUAL, CUT_DAILY, CUT_WEEKLY}:
+        raise ValueError("El tipo de corte no es válido.")
+
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+
+    try:
+        ended_at = _now()
+        previous = get_last_cut(connection)
+        started_at = previous["ended_at"] if previous else None
+
+        cursor = connection.execute(
+            """
+            INSERT INTO cash_cuts
+                (cut_type, started_at, ended_at, created_by, notes)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (cut_type, started_at, ended_at, created_by, (notes or "").strip()),
+        )
+        cut_id = cursor.lastrowid
+
+        if started_at:
+            movements = connection.execute(
+                """
+                SELECT id
+                FROM cash_movements
+                WHERE created_at > ?
+                  AND created_at <= ?
+                  AND id NOT IN (
+                      SELECT cash_movement_id
+                      FROM cash_cut_movements
+                  )
+                ORDER BY id
+                """,
+                (started_at, ended_at),
+            ).fetchall()
+        else:
+            movements = connection.execute(
+                """
+                SELECT id
+                FROM cash_movements
+                WHERE created_at <= ?
+                  AND id NOT IN (
+                      SELECT cash_movement_id
+                      FROM cash_cut_movements
+                  )
+                ORDER BY id
+                """,
+                (ended_at,),
+            ).fetchall()
+
+        connection.executemany(
+            """
+            INSERT INTO cash_cut_movements (cut_id, cash_movement_id)
+            VALUES (?, ?)
+            """,
+            [(cut_id, row[0]) for row in movements],
+        )
+
+        pending = get_pending_technical_repairs(connection)
+        connection.executemany(
+            """
+            INSERT INTO cash_cut_pending_technical (cut_id, service_order_id)
+            VALUES (?, ?)
+            """,
+            [(cut_id, item["id"]) for item in pending],
+        )
+
+        if owns:
+            connection.commit()
+
+        return get_cash_cut(cut_id, connection)
+    except Exception:
+        if owns:
+            connection.rollback()
+        raise
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_cash_cut(cut_id, connection=None):
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT id, cut_type, started_at, ended_at, created_by, notes, created_at
+            FROM cash_cuts
+            WHERE id = ?
+            """,
+            (cut_id,),
+        ).fetchone()
+        if row is None:
+            return None
+
+        pending = connection.execute(
+            """
+            SELECT so.id, so.folio, so.price, so.currency_code,
+                   so.client_id, so.failure_description
+            FROM cash_cut_pending_technical AS cp
+            JOIN service_orders AS so ON so.id = cp.service_order_id
+            WHERE cp.cut_id = ?
+            ORDER BY so.id
+            """,
+            (cut_id,),
+        ).fetchall()
+
+        return {
+            "id": row[0],
+            "cut_type": row[1],
+            "started_at": row[2],
+            "ended_at": row[3],
+            "created_by": row[4],
+            "notes": row[5] or "",
+            "created_at": row[6],
+            "summary": get_cut_summary(cut_id, connection),
+            "pending_technical": [
+                {
+                    "id": item[0],
+                    "folio": item[1],
+                    "price": float(item[2] or 0),
+                    "currency_code": item[3] or "MXN",
+                    "client_id": item[4],
+                    "failure_description": item[5] or "",
+                }
+                for item in pending
+            ],
+        }
+    finally:
+        if owns:
+            connection.close()
