@@ -316,13 +316,20 @@ def get_cut_summary(date_from=None, date_to=None, connection=None):
 
 
 def get_report_data(date_from=None, date_to=None, operation_type=None, connection=None):
-    return {
-        "summary": get_report_summary(date_from, date_to, operation_type, connection),
-        "sales_by_type": get_sales_by_type(date_from, date_to, connection),
-        "payments": get_payment_summary(date_from, date_to, connection),
-        "repairs": get_repair_profitability(date_from, date_to, connection),
-        "technicians": get_technician_summary(date_from, date_to, connection),
-        "clients": get_client_summary(date_from, date_to, connection),
-        "products": get_product_summary(date_from, date_to, connection),
-        "cuts": get_cut_summary(date_from, date_to, connection),
-    }
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        return {
+            "summary": get_report_summary(date_from, date_to, operation_type, connection),
+            "sales_by_type": get_sales_by_type(date_from, date_to, connection),
+            "payments": get_payment_summary(date_from, date_to, connection),
+            "repairs": get_repair_profitability(date_from, date_to, connection),
+            "technicians": get_technician_summary(date_from, date_to, connection),
+            "clients": get_client_summary(date_from, date_to, connection),
+            "products": get_product_summary(date_from, date_to, connection),
+            "cuts": get_cut_summary(date_from, date_to, connection),
+        }
+    finally:
+        if owns:
+            connection.close()
