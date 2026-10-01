@@ -231,3 +231,57 @@ def get_cash_cut(cut_id, connection=None):
     finally:
         if owns:
             connection.close()
+
+
+def get_pending_checkout_result(service_order_id, connection=None):
+    """Reconstruye el cobro cerrado para abrir POS Técnico de un pendiente."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        operation = connection.execute(
+            """
+            SELECT id, discount
+            FROM financial_operations
+            WHERE service_order_id = ?
+              AND status = 'CLOSED'
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            (service_order_id,),
+        ).fetchone()
+        if operation is None:
+            return None
+
+        payment_rows = connection.execute(
+            """
+            SELECT payment_method, received_amount, currency_code,
+                   exchange_rate, reference
+            FROM financial_payments
+            WHERE financial_operation_id = ?
+            ORDER BY id
+            """,
+            (operation[0],),
+        ).fetchall()
+
+        from app.models.repair_pos import RepairPaymentLine
+
+        return {
+            "payment_lines": [
+                RepairPaymentLine(
+                    payment_method=row[0],
+                    received_amount=float(row[1] or 0),
+                    currency_code=row[2] or "MXN",
+                    exchange_rate=float(row[3] or 1),
+                    reference=row[4] or "",
+                )
+                for row in payment_rows
+            ],
+            "discount": float(operation[1] or 0),
+            "print_ticket": False,
+            "warranty_days_override": None,
+            "warranty_applies_override": None,
+        }
+    finally:
+        if owns:
+            connection.close()
