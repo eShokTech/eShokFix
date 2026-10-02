@@ -10,6 +10,7 @@ from app.services import financial_service
 
 
 MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "011_financial_core.sql"
+REVERSAL_MIGRATION = Path(__file__).resolve().parents[1] / "migrations" / "041_financial_reversals.sql"
 
 
 @pytest.fixture
@@ -41,6 +42,7 @@ def connection():
         """
     )
     conn.executescript(MIGRATION.read_text(encoding="utf-8"))
+    conn.executescript(REVERSAL_MIGRATION.read_text(encoding="utf-8"))
     yield conn
     conn.close()
 
@@ -153,3 +155,142 @@ def test_invalid_payment_is_rejected_without_persisting(connection):
         )
 
     assert financial_service.get_operation_payments(operation.id, connection) == []
+
+
+
+def make_closed_operation(connection):
+    operation = financial_service.create_operation(make_operation(), connection)
+    financial_service.add_payment(
+        FinancialPayment(
+            financial_operation_id=operation.id,
+            payment_method="EFECTIVO",
+            currency_code="MXN",
+            received_amount=1500,
+            applied_amount=1500,
+            reference="EF-1",
+        ),
+        connection,
+    )
+    financial_service.add_payment(
+        FinancialPayment(
+            financial_operation_id=operation.id,
+            payment_method="TARJETA",
+            currency_code="MXN",
+            received_amount=500,
+            applied_amount=500,
+            reference="CARD-1",
+        ),
+        connection,
+    )
+    financial_service.create_cash_movement(
+        CashMovement(
+            financial_operation_id=operation.id,
+            movement_type="INGRESO",
+            payment_method="EFECTIVO",
+            currency_code="MXN",
+            amount=1500,
+            reference="COBRO",
+            created_by=1,
+        ),
+        connection,
+    )
+    return financial_service.close_operation(operation.id, closed_by=1, connection=connection)
+
+
+def test_reverse_closed_operation_creates_compensating_operation(connection):
+    original = make_closed_operation(connection)
+
+    reversal = financial_service.reverse_operation(
+        original.id,
+        reversed_by=1,
+        reason="Cancelación administrativa autorizada",
+        connection=connection,
+    )
+
+    assert reversal.id != original.id
+    assert reversal.operation_type == "REVERSAL"
+    assert reversal.status == "CLOSED"
+    assert reversal.total == pytest.approx(original.total)
+    assert reversal.client_id == original.client_id
+    assert reversal.service_order_id == original.service_order_id
+
+    payments = financial_service.get_operation_payments(reversal.id, connection)
+    assert len(payments) == 2
+    assert sum(payment.applied_amount for payment in payments) == pytest.approx(2000)
+    assert [payment.payment_method for payment in payments] == ["EFECTIVO", "TARJETA"]
+
+    movement = connection.execute(
+        """
+        SELECT movement_type, amount, payment_method
+        FROM cash_movements
+        WHERE financial_operation_id = ?
+        """,
+        (reversal.id,),
+    ).fetchone()
+    assert movement == ("SALIDA", 1500, "EFECTIVO")
+
+    relation = connection.execute(
+        """
+        SELECT original_operation_id, reversal_operation_id, reason
+        FROM financial_operation_reversals
+        WHERE original_operation_id = ?
+        """,
+        (original.id,),
+    ).fetchone()
+    assert relation == (original.id, reversal.id, "Cancelación administrativa autorizada")
+
+    untouched = financial_service.get_operation(original.id, connection)
+    assert untouched.status == "CLOSED"
+    assert untouched.total == pytest.approx(2000)
+
+
+def test_reverse_operation_requires_reason_and_closed_operation(connection):
+    operation = financial_service.create_operation(make_operation(), connection)
+
+    with pytest.raises(ValueError, match="motivo"):
+        financial_service.reverse_operation(operation.id, reversed_by=1, connection=connection)
+
+    with pytest.raises(ValueError, match="cerradas"):
+        financial_service.reverse_operation(
+            operation.id,
+            reversed_by=1,
+            reason="Prueba",
+            connection=connection,
+        )
+
+
+def test_reverse_operation_cannot_be_done_twice(connection):
+    original = make_closed_operation(connection)
+
+    financial_service.reverse_operation(
+        original.id,
+        reversed_by=1,
+        reason="Primera reversión",
+        connection=connection,
+    )
+
+    with pytest.raises(ValueError, match="ya tiene un reverso"):
+        financial_service.reverse_operation(
+            original.id,
+            reversed_by=1,
+            reason="Segunda reversión",
+            connection=connection,
+        )
+
+
+def test_reverse_operation_can_rollback_as_one_transaction(connection):
+    original = make_closed_operation(connection)
+
+    connection.execute("BEGIN")
+    with pytest.raises(ValueError):
+        financial_service.reverse_operation(
+            original.id,
+            reversed_by=1,
+            reason="",
+            connection=connection,
+        )
+    connection.rollback()
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_operation_reversals"
+    ).fetchone()[0] == 0
