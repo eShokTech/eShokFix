@@ -8,6 +8,8 @@ class Warranty:
     id: int | None = None
     service_order_id: int | None = None
     warranty_days: int = 0
+    labor_warranty_days: int = 0
+    piece_warranty_days: int = 0
     starts_at: str = ""
     expires_at: str = ""
     source: str = "CUSTOM"
