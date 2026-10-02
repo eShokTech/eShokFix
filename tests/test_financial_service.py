@@ -202,7 +202,9 @@ def make_closed_operation(connection):
         """,
         (2000, 2000, operation.id),
     )
-    return financial_service.close_operation(operation.id, closed_by=1, connection=connection)
+    closed = financial_service.close_operation(operation.id, closed_by=1, connection=connection)
+    connection.commit()
+    return closed
 
 
 def test_reverse_closed_operation_creates_compensating_operation(connection):
