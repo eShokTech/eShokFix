@@ -487,3 +487,13 @@ def test_commercial_close_leaves_technical_operation_pending(connection, order):
     from app.services.cash_cut_service import get_pending_technical_repairs
     pending = get_pending_technical_repairs(connection)
     assert [item["id"] for item in pending] == [order]
+
+    from app.services.repair_technical_service import save_technical_operation
+    save_technical_operation(
+        order,
+        created_by=1,
+        close=True,
+        part_usages=[],
+        connection=connection,
+    )
+    assert get_pending_technical_repairs(connection) == []
