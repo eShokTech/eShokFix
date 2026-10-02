@@ -139,7 +139,7 @@ def create_cash_cut(cut_type=CUT_MANUAL, created_by=None, notes="", connection=N
             """
             SELECT id
             FROM cash_movements
-            WHERE created_at <= ?
+            WHERE datetime(created_at) <= datetime(?)
               AND id NOT IN (
                   SELECT cash_movement_id
                   FROM cash_cut_movements
