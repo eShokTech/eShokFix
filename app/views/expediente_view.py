@@ -1710,9 +1710,15 @@ class ExpedienteView(QWidget):
             cobro = RepairPOSDialog(self.order_id, self)
             cobro_result = cobro.exec()
 
-            # Cobro de reparación es una ventana independiente. Cuando el
-            # cobro queda completo, cerramos esa ventana y abrimos POS Técnico.
+            # POS Reparación ya cerró la venta y entregó el equipo.
+            # Solo "Continuar" abre inmediatamente el cierre técnico.
             if not cobro_result or not cobro.checkout_result:
+                self.load_data()
+                return
+
+            if not cobro.checkout_result.get("continue_to_technical", False):
+                self.edit_mode = False
+                self.load_data()
                 return
 
             from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
