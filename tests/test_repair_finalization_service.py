@@ -66,7 +66,8 @@ def connection(monkeypatch):
                  "032_repair_part_usage_type.sql",
                  "033_multiple_repair_items.sql",
                  "034_technical_pricing_percentage_sale.sql",
-                 "038_technical_operation_active.sql"):
+                 "038_technical_operation_active.sql",
+                 "039_warranty_piece_labor.sql"):
         conn.executescript((ROOT / "migrations" / name).read_text(encoding="utf-8"))
     conn.executescript("""
     CREATE TABLE promotions (
@@ -327,7 +328,7 @@ def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch)
     ).fetchone()[0] == 0
 
 
-def test_finalize_consumes_inventory_piece_only_at_final_close(connection, order):
+def test_finalize_leaves_inventory_for_pos_tecnico(connection, order):
     connection.execute("INSERT INTO inventory_items (name, stock, minimum_stock) VALUES ('Pantalla OLED', 2, 0)")
     item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Pantalla OLED'").fetchone()[0]
     connection.commit()
@@ -342,57 +343,58 @@ def test_finalize_consumes_inventory_piece_only_at_final_close(connection, order
     )
 
     assert result.status == "ENTREGADO"
-    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(1)
+    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(2)
     assert connection.execute(
-        "SELECT source_type, inventory_item_id FROM repair_part_usage WHERE service_order_id=?", (order,)
-    ).fetchone() == ("INVENTORY", item_id)
+        "SELECT COUNT(*) FROM repair_part_usage WHERE service_order_id=?", (order,)
+    ).fetchone()[0] == 0
 
-
-def test_external_piece_does_not_consume_inventory(connection, order):
-    connection.execute("INSERT INTO inventory_items (name, stock) VALUES ('Pantalla externa disponible', 2)")
-    item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Pantalla externa disponible'").fetchone()[0]
-    connection.commit()
-
-    repair_finalization_service.finalize_repair(
+def test_external_piece_is_recorded_only_in_pos_tecnico(connection, order):
+    result = repair_finalization_service.finalize_repair(
         order,
         [RepairPaymentLine("EFECTIVO", 1500)],
         changed_by=1,
-        part_usages=[{
-            "source_type": "EXTERNAL",
-            "quantity": 1,
-            "piece_name": "Pantalla externa",
-            "provider_name": "Proveedor externo",
-            "unit_cost": 700,
-        }],
+        piece_source="EXTERNAL",
         connection=connection,
     )
 
-    assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(2)
+    assert result.status == "ENTREGADO"
     assert connection.execute(
-        "SELECT source_type, inventory_item_id, piece_name, provider_name, unit_cost "
-        "FROM repair_part_usage WHERE service_order_id=?", (order,)
-    ).fetchone() == ("EXTERNAL", None, "Pantalla externa", "Proveedor externo", 700)
+        "SELECT COUNT(*) FROM repair_part_usage WHERE service_order_id=?", (order,)
+    ).fetchone()[0] == 0
 
-
-def test_inventory_failure_rolls_back_entire_close(connection, order):
+def test_inventory_failure_belongs_to_technical_close(connection, order):
     connection.execute("INSERT INTO inventory_items (name, stock) VALUES ('Sin existencia', 0)")
     item_id = connection.execute("SELECT id FROM inventory_items WHERE name='Sin existencia'").fetchone()[0]
     connection.commit()
 
+    result = repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        changed_by=1,
+        connection=connection,
+    )
+    assert result.status == "ENTREGADO"
+
+    from app.services import repair_technical_service
+
     with pytest.raises(ValueError, match="existencia"):
-        repair_finalization_service.finalize_repair(
+        repair_technical_service.save_technical_operation(
             order,
-            [RepairPaymentLine("EFECTIVO", 1500)],
-            changed_by=1,
-            piece_source="INVENTORY",
-            inventory_item_id=item_id,
+            created_by=1,
+            close=True,
+            part_usages=[{
+                "source_type": "INVENTORY",
+                "inventory_item_id": item_id,
+                "quantity": 1,
+                "piece_name": "Sin existencia",
+                "unit_cost": 100,
+            }],
             connection=connection,
         )
 
-    assert connection.execute("SELECT status, balance FROM service_orders WHERE id=?", (order,)).fetchone() == ("LISTO", 1500)
-    assert connection.execute("SELECT COUNT(*) FROM financial_operations").fetchone()[0] == 0
+    assert connection.execute("SELECT status, balance FROM service_orders WHERE id=?", (order,)).fetchone() == ("ENTREGADO", 0)
+    assert connection.execute("SELECT COUNT(*) FROM financial_operations").fetchone()[0] == 1
     assert connection.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0] == pytest.approx(0)
-
 
 def test_finalize_applies_and_records_eligible_promotion(connection, order):
     from app.models.promotion import Promotion
@@ -465,3 +467,20 @@ def test_finalize_rejects_manual_discount_without_promotion(connection, order):
             changed_by=1,
             connection=connection,
         )
+
+
+def test_commercial_close_leaves_technical_operation_pending(connection, order):
+    result = repair_finalization_service.finalize_repair(
+        order,
+        [RepairPaymentLine("EFECTIVO", 1500)],
+        changed_by=1,
+        connection=connection,
+    )
+    assert result.technical_pending is True
+    assert connection.execute(
+        "SELECT status FROM repair_technical_operations WHERE service_order_id=?", (order,)
+    ).fetchone() is None
+
+    from app.services.cash_cut_service import get_pending_technical_repairs
+    pending = get_pending_technical_repairs(connection)
+    assert [item["id"] for item in pending] == [order]
