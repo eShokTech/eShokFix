@@ -22,10 +22,13 @@ def get_pending_technical_repairs(connection=None):
             SELECT so.id, so.folio, so.price, so.currency_code, so.client_id,
                    so.failure_description, so.updated_at
             FROM service_orders AS so
+            JOIN financial_operations AS fo
+              ON fo.service_order_id = so.id
+             AND fo.status = 'CLOSED'
             LEFT JOIN repair_technical_operations AS rto
                 ON rto.service_order_id = so.id
                AND rto.status = 'CLOSED'
-            WHERE so.status = 'LISTO'
+            WHERE so.status = 'ENTREGADO'
               AND rto.id IS NULL
             ORDER BY so.id ASC
             """
