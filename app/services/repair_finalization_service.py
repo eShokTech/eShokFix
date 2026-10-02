@@ -185,6 +185,8 @@ def finalize_repair(
         payment_lines=payment_lines,
         discount=discount,
         print_ticket=print_ticket,
+        piece_source=piece_source,
+        inventory_item_id=inventory_item_id,
         connection=connection,
     )
 
