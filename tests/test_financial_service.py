@@ -194,6 +194,14 @@ def make_closed_operation(connection):
         ),
         connection,
     )
+    connection.execute(
+        """
+        UPDATE financial_operations
+        SET total_paid = ?, final_payment = ?
+        WHERE id = ?
+        """,
+        (2000, 2000, operation.id),
+    )
     return financial_service.close_operation(operation.id, closed_by=1, connection=connection)
 
 
