@@ -431,6 +431,7 @@ class RepairPOSDialog(GlassDialog):
         self.rows_host = QVBoxLayout()
         self.rows_host.setSpacing(7)
         pl.addLayout(self.rows_host)
+        pl.addStretch()
 
         body.addWidget(payments, 4)
 
