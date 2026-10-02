@@ -67,9 +67,6 @@ class RepairPOSDialog(GlassDialog):
             Qt.WidgetAttribute.WA_InputMethodEnabled,
             True,
         )
-        app = QApplication.instance()
-        if app is not None:
-            app.installEventFilter(self)
         self._fit_to_available_screen()
 
         self._apply_style()
