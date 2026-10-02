@@ -35,8 +35,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.checkout_result = checkout_result or {}
         self.order = get_service_order(order_id)
 
-        if self.order is None or self.order.status != "LISTO":
-            raise ValueError("POS Técnico solo puede abrirse con un expediente LISTO.")
+        if self.order is None or self.order.status != "ENTREGADO":
+            raise ValueError("POS Técnico solo puede abrirse después del cierre comercial de la reparación.")
 
         self.inventory = get_inventory_items()
         self.repair_items = get_repair_items(order_id)
