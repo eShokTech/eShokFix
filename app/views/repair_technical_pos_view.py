@@ -5,13 +5,13 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 
 from app.database.database import get_connection
-from app.services.repair_finalization_service import finalize_repair
 from app.services.repair_type_service import get_repair_type
 from app.services.inventory_service import get_inventory_items
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.service_order_service import get_service_order
 from app.services.repair_item_service import get_repair_items
 from app.services.repair_technical_service import (
+    save_technical_operation,
     PRICING_DIRECT_COST,
     PRICING_FIXED_PROFIT,
     PRICING_PERCENTAGE_PROFIT,
@@ -434,6 +434,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         source.addItem("Inventario", "INVENTORY")
         source.addItem("Merma / daño", "SHRINKAGE")
         source.addItem("Pieza externa", "EXTERNAL")
+        source.addItem("Pieza de proveedor", "SUPPLIER")
         source.currentIndexChanged.connect(
             lambda _=0, r=row: self._refresh_part_row(r)
         )
@@ -588,7 +589,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
     def _refresh_part_row(self, row):
         source_type = row._source.currentData()
-        external = source_type == "EXTERNAL"
+        external = source_type in {"EXTERNAL", "SUPPLIER"}
         row._search.setVisible(not external)
         row._item.setVisible(not external)
         row._name.setVisible(external)
@@ -692,7 +693,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 if not provider:
                     raise ValueError("La pieza externa requiere proveedor.")
                 usages.append({
-                    "source_type": "EXTERNAL",
+                    "source_type": source,
                     "inventory_item_id": None,
                     "quantity": qty,
                     "provider_name": provider,
@@ -803,19 +804,16 @@ class RepairTechnicalPOSDialog(GlassDialog):
             parts = self._collect_parts()
             costs = self._collect_costs()
             technician_id = self.technician_combo.currentData()
-            result = finalize_repair(
+            result = save_technical_operation(
                 self.order_id,
-                payment_lines=self.checkout_result.get("payment_lines", []),
-                discount=self.checkout_result.get("discount", 0.0),
-                promotion_id=self.checkout_result.get("promotion_id"),
-                changed_by=(self.user or {}).get("id"),
-                print_ticket=self.checkout_result.get("print_ticket", True),
-                warranty_days_override=self.checkout_result.get("warranty_days_override"),
-                warranty_applies_override=self.checkout_result.get("warranty_applies_override"),
+                technician_user_id=technician_id,
+                pricing_method=self.pricing_method,
+                profit_value=self.pricing_value,
+                costs=costs,
+                notes="",
+                created_by=(self.user or {}).get("id"),
+                close=True,
                 part_usages=parts,
-                technical_costs=costs,
-                technical_technician_user_id=technician_id,
-                technical_notes="",
             )
         except Exception as exc:
             GlassMessageBox.critical(
@@ -825,46 +823,16 @@ class RepairTechnicalPOSDialog(GlassDialog):
             )
             return
 
-        warranty = (
-            "Garantía: {} días.".format(result.warranty_days)
-            if result.warranty_applies
-            else "Garantía: NO APLICA."
-        )
         message = (
-            "{} fue cerrada correctamente.\n"
-            "Operación: {}\n"
-            "Total: $ {:,.2f} {}\n"
-            "{}".format(
-                self.order.folio,
-                result.operation_number,
-                result.total,
-                self.order.currency_code,
-                warranty,
-            )
+            "{} fue completada en POS Técnico.\n"
+            "Costo directo: $ {:,.2f}\n"
+            "Resultado real: $ {:,.2f}\n\n"
+            "La venta y la garantía ya estaban cerradas en POS Reparación."
+        ).format(
+            self.order.folio,
+            result["direct_cost_total"],
+            result["result_amount"],
         )
-
-        if result.print_ticket:
-            try:
-                from app.services.ticket_service import print_ticket
-                print_ticket(result.financial_operation_id)
-            except Exception as exc:
-                GlassMessageBox.warning(
-                    self,
-                    "Reparación cerrada, impresión pendiente",
-                    "La reparación quedó cerrada correctamente, pero no se pudo imprimir el ticket.\n\n{}".format(exc),
-                )
-
-            show_closed_ticket_message(
-                self,
-                result.financial_operation_id,
-                "Reparación cerrada",
-                message,
-            )
-        else:
-            GlassMessageBox.information(
-                self,
-                "Reparación entregada",
-                message,
-            )
+        GlassMessageBox.information(self, "POS Técnico completado", message)
 
         self.done(1)
