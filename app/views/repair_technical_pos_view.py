@@ -23,7 +23,6 @@ from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
-from app.views.closed_ticket_view import show_closed_ticket_message
 
 
 class RepairTechnicalPOSDialog(GlassDialog):
@@ -596,6 +595,11 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._provider.setVisible(external)
 
         if external:
+            row._name.setPlaceholderText(
+                "Nombre de pieza externa" if source_type == "EXTERNAL"
+                else "Nombre de pieza de proveedor"
+            )
+            row._provider.setPlaceholderText("Proveedor")
             row._cost.setEnabled(True)
         else:
             selected = row._item.currentData()
