@@ -178,11 +178,14 @@ def test_finalize_closes_everything(connection, order):
         "SELECT warranty_days FROM service_orders WHERE id=?", (order,)
     ).fetchone()[0] == 90
     warranty_row = connection.execute(
-        "SELECT starts_at, expires_at FROM service_order_warranties WHERE service_order_id=?",
+        "SELECT starts_at, expires_at, labor_warranty_days, piece_warranty_days "
+        "FROM service_order_warranties WHERE service_order_id=?",
         (order,),
     ).fetchone()
     assert warranty_row[0]
     assert warranty_row[1]
+    assert warranty_row[2] == 90
+    assert warranty_row[3] == 90
     assert connection.execute(
         "SELECT final_evidence_missing FROM service_orders WHERE id=?", (order,)
     ).fetchone()[0] == 1
