@@ -1179,7 +1179,7 @@ class RepairPOSDialog(GlassDialog):
     # Payment rows
     # =============================================================
 
-def add_payment_row(self):
+    def add_payment_row(self):
         row = PaymentRowFrame()
         row.setObjectName("PaymentRow")
 
