@@ -277,15 +277,15 @@ def validate_part_selection(
     connection=None,
 ) -> InventoryItem | None:
     source = (source_type or PART_NONE).strip().upper()
-    if source not in {PART_NONE, PART_INVENTORY, PART_EXTERNAL}:
+    if source not in {PART_NONE, PART_INVENTORY, PART_EXTERNAL, PART_SUPPLIER}:
         raise ValueError("La fuente de la pieza no es válida.")
     if source == PART_NONE:
         if inventory_item_id is not None:
             raise ValueError("Una reparación sin pieza no puede tener inventario seleccionado.")
         return None
-    if source == PART_EXTERNAL:
+    if source in {PART_EXTERNAL, PART_SUPPLIER}:
         if inventory_item_id is not None:
-            raise ValueError("Una pieza externa no puede descontar una pieza de inventario.")
+            raise ValueError("Una pieza externa o de proveedor no puede descontar una pieza de inventario.")
         return None
     if inventory_item_id is None:
         raise ValueError("Selecciona la pieza de inventario que se instalará.")
