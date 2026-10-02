@@ -1179,141 +1179,177 @@ class RepairPOSDialog(GlassDialog):
     # Payment rows
     # =============================================================
 
-    def add_payment_row(self):
-        """Agrega una forma de pago al checkout y la deja lista para captura."""
-        methods = get_enabled_payment_methods()
-        currencies = get_enabled_currencies()
-        if not methods:
-            methods = ["EFECTIVO"]
-        if not currencies:
-            currencies = [self.order.currency_code]
-
+def add_payment_row(self):
         row = PaymentRowFrame()
         row.setObjectName("PaymentRow")
-        row.setProperty("selected", not self.payment_rows)
-        row.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
         layout = QHBoxLayout(row)
-        layout.setContentsMargins(8, 6, 8, 6)
+        layout.setContentsMargins(9, 6, 8, 6)
         layout.setSpacing(8)
 
         method = GlassComboBox()
         method.setObjectName("PaymentSelector")
-        method.addItems(methods)
+        enabled_methods = get_enabled_payment_methods()
+        method.addItems(enabled_methods)
+        if enabled_methods:
+            method.setCurrentIndex(0)
 
         currency = GlassComboBox()
         currency.setObjectName("PaymentSelector")
-        currency.addItems(currencies)
-        if self.order.currency_code in currencies:
-            currency.setCurrentText(self.order.currency_code)
+        currency.addItems(["MXN", "USD"])
+        currency.setCurrentText("MXN")
+        currency.setMinimumWidth(88)
+        currency.hide()
+
+        amount = QDoubleSpinBox()
+        amount.setDecimals(2)
+        amount.setMaximum(999999999)
+        amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
+        amount.setValue(0.0)
+        amount.hide()
 
         reference = QLineEdit()
+        reference.setReadOnly(False)
+        reference.setEnabled(True)
+        reference.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        reference.setAttribute(Qt.WidgetAttribute.WA_InputMethodEnabled, True)
         reference.setPlaceholderText("Referencia")
-        reference.setClearButtonEnabled(False)
+        reference.hide()
 
         info = QLabel("")
         info.setObjectName("PaymentInfo")
         info.setWordWrap(True)
-        info.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
 
-        amount = QDoubleSpinBox()
-        amount.setRange(0.0, 999999999.0)
-        amount.setDecimals(2)
-        amount.setSingleStep(10.0)
-        amount.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-        amount.setAlignment(Qt.AlignmentFlag.AlignRight)
-        amount.setMinimumWidth(118)
-        amount.setMaximumWidth(150)
-        amount.setPrefix("$ ")
-
-        remove = GlassButton("Quitar", variant=GlassButton.SECONDARY)
+        remove = GlassButton("Eliminar", variant=GlassButton.GHOST)
         remove.setObjectName("RemovePayment")
-        remove.setMinimumWidth(62)
-        remove.setMinimumHeight(32)
-        remove.setAutoDefault(False)
-        remove.setDefault(False)
+        remove.setMinimumHeight(38)
+        remove.setSizePolicy(QSizePolicy.Policy.Minimum, QSizePolicy.Policy.Fixed)
 
         layout.addWidget(method, 2)
         layout.addWidget(currency, 1)
         layout.addWidget(reference, 2)
         layout.addWidget(info, 2)
-        layout.addWidget(amount, 2)
         layout.addWidget(remove, 0)
+
+        self.rows_host.addWidget(row)
 
         item = (row, method, currency, reference, amount, info)
         self.payment_rows.append(item)
-        self.rows_host.addWidget(row)
-        self.active_payment_index = len(self.payment_rows) - 1
 
-        def refresh_row_state(_value=None):
-            selected_currency = currency.currentText().strip().upper()
-            selected_method = method.currentText().strip().upper()
-            foreign = selected_currency != self.order.currency_code
-            reference_required = selected_method in {"TRANSFERENCIA", "TARJETA"}
-
-            reference.setEnabled(True)
-            reference.setPlaceholderText(
-                "Referencia obligatoria" if reference_required else "Referencia"
+        method.currentTextChanged.connect(lambda _text: self._payment_method_changed(item))
+        currency.currentTextChanged.connect(lambda _text: self._payment_currency_changed(item))
+        reference.textChanged.connect(lambda _text: self.refresh_payment_totals())
+        remove.clicked.connect(lambda: self.remove_payment_row(row))
+        row.clicked.connect(
+            lambda: self._set_active_payment_index(
+                self.payment_rows.index(item)
             )
-            if foreign and selected_method != "EFECTIVO":
-                info.setText("Solo efectivo permite esta moneda.")
-            elif foreign:
-                try:
-                    rate = get_exchange_rate(selected_currency, self.order.currency_code)
-                    info.setText("TC: 1 {} = {:,.4f} {}".format(
-                        selected_currency, rate, self.order.currency_code
-                    ))
-                except Exception:
-                    info.setText("Tipo de cambio no disponible")
-            elif reference_required:
-                info.setText("Referencia requerida")
-            else:
-                info.setText("")
+        )
 
-            self._update_cobro_conversion()
-            self.refresh_summary()
-            self.refresh_payment_totals()
-
-        def on_amount_changed(_value):
-            if self.payment_rows and self.payment_rows[self.active_payment_index][0] is row:
-                self.cobro_input.blockSignals(True)
-                self.cobro_input.setText("" if amount.value() <= 0 else "{:.2f}".format(amount.value()))
-                self.cobro_input.blockSignals(False)
-            self.refresh_payment_totals()
-            self.refresh_summary()
-
-        row.clicked.connect(lambda: self._set_active_payment_index(self.payment_rows.index(item)))
-        method.currentTextChanged.connect(refresh_row_state)
-        currency.currentTextChanged.connect(refresh_row_state)
-        amount.valueChanged.connect(on_amount_changed)
-        remove.clicked.connect(lambda: self._remove_payment_row(row))
-
-        if len(self.payment_rows) == 1 and self.balance_due > 0:
-            amount.setValue(self.balance_due)
+        # La fila completa funciona como selector, incluso al hacer clic
+        # sobre etiquetas y zonas ocupadas por widgets. Los controles
+        # siguen recibiendo normalmente su propio clic.
+        self._install_payment_row_click_filter(row)
 
         self._set_active_payment_index(len(self.payment_rows) - 1, refresh=False)
-        refresh_row_state()
+        self._payment_method_changed(item)
+        self.refresh_payment_totals()
 
-    def _remove_payment_row(self, row):
-        index = next((i for i, item in enumerate(self.payment_rows) if item[0] is row), None)
-        if index is None:
-            return
+        if self.isVisible():
+            self._sync_cobro_from_active()
+            QTimer.singleShot(0, self._focus_cobro)
 
+    def _install_payment_row_click_filter(self, row):
+        for child in row.findChildren(QWidget):
+            child.installEventFilter(self)
+
+    def _payment_method_changed(self, item):
+        row, method, currency, reference, amount, info = item
+        selected = method.currentText().strip().upper()
+        is_transfer = selected == "TRANSFERENCIA"
+        is_card = selected == "TARJETA"
+        is_cash = selected == "EFECTIVO"
+
+        reference_visible = is_transfer or is_card
+        reference.setVisible(reference_visible)
+        if reference_visible:
+            reference.setPlaceholderText("Referencia de transferencia" if is_transfer else "Referencia de tarjeta")
+        else:
+            reference.clear()
+
+        currency.setVisible(is_cash)
+        if not is_cash:
+            currency.setCurrentText("MXN")
+
+        if is_cash:
+            info.setText("")
+        elif is_transfer:
+            info.setText("MXN · Requiere referencia")
+        elif is_card:
+            info.setText("MXN · Requiere referencia")
+        else:
+            info.setText("MXN")
+
+        self._set_active_payment_index(
+            self.payment_rows.index(item),
+            refresh=False,
+        )
+        self._sync_cobro_from_active()
+        self._update_cobro_conversion()
+        self.refresh_payment_totals()
+
+    def _payment_currency_changed(self, item):
+        row, method, currency, reference, amount, info = item
+        if method.currentText().strip().upper() == "EFECTIVO" and currency.currentText() == "USD":
+            info.setText("Tipo de cambio configurado: 1 USD = $" + "{:,.2f}".format(get_usd_exchange_rate()) + " MXN")
+        elif method.currentText().strip().upper() == "EFECTIVO":
+            info.setText("")
+        self._set_active_payment_index(
+            self.payment_rows.index(item),
+            refresh=False,
+        )
+        self._sync_cobro_from_active()
+        self._update_cobro_conversion()
+        self.refresh_summary()
+        self.refresh_payment_totals()
+
+        # El popup del combo es una ventana Qt independiente. Al elegir
+        # MXN/USD debemos devolver explícitamente la activación al POS y el
+        # foco al campo COBRO. El pequeño retardo evita que el cierre del
+        # popup vuelva a robar el foco después de esta llamada.
+        def restore_cobro_focus():
+            if not self.isVisible():
+                return
+            self.raise_()
+            self.activateWindow()
+            self._focus_cobro()
+
+        QTimer.singleShot(40, restore_cobro_focus)
+
+    def remove_payment_row(self, row):
+        # Siempre debe existir una forma de pago disponible para cobrar.
         if len(self.payment_rows) <= 1:
-            self.cobro_input.clear()
-            self._set_active_payment_index(0, refresh=False)
-            self.refresh_summary()
+            self.payment_rows[0][4].setValue(0.0)
+            self._sync_cobro_from_active()
             self.refresh_payment_totals()
             return
 
-        item = self.payment_rows.pop(index)
-        item[0].setParent(None)
-        item[0].deleteLater()
-        self.active_payment_index = min(index, len(self.payment_rows) - 1)
-        self._set_active_payment_index(self.active_payment_index, refresh=False)
-        self._sync_cobro_from_active()
-        self.refresh_summary()
-        self.refresh_payment_totals()
+        for item in list(self.payment_rows):
+            if item[0] is row:
+                removed_index = self.payment_rows.index(item)
+                self.payment_rows.remove(item)
+                item[0].deleteLater()
+
+                self._set_active_payment_index(
+                    min(removed_index, len(self.payment_rows) - 1),
+                    refresh=False,
+                )
+
+                self._sync_cobro_from_active()
+                self.refresh_summary()
+                self.refresh_payment_totals()
+                return
+
 
     # =============================================================
     # Financial logic
