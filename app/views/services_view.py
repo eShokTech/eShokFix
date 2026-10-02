@@ -1271,6 +1271,27 @@ class ServicesView(QWidget):
             if result:
                 self.load_orders()
                 self.select_order_by_id(self.selected_order_id)
+
+                checkout_result = getattr(dialog, "checkout_result", None) or {}
+                if checkout_result.get("continue_to_technical"):
+                    from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
+                    try:
+                        technical_dialog = RepairTechnicalPOSDialog(
+                            self.selected_order_id,
+                            checkout_result,
+                            self,
+                            user=getattr(self, "user", None),
+                        )
+                        technical_dialog.exec()
+                    except Exception as technical_exc:
+                        GlassMessageBox.critical(
+                            self,
+                            "POS Técnico",
+                            f"No se pudo abrir el POS Técnico.\\n\\n{technical_exc}",
+                        )
+                    finally:
+                        self.load_orders()
+                        self.select_order_by_id(self.selected_order_id)
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
