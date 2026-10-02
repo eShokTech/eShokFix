@@ -85,6 +85,8 @@ def connection(monkeypatch):
     conn.commit()
     conn.executescript((ROOT / "migrations" / "044_fix_supplier_piece_constraint.sql").read_text(encoding="utf-8"))
     conn.commit()
+    conn.executescript((ROOT / "migrations" / "045_restore_repair_part_usage_active.sql").read_text(encoding="utf-8"))
+    conn.commit()
 
     def current_order(order_id, connection=None):
         row = conn.execute("""
