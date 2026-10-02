@@ -1602,10 +1602,10 @@ class ExpedienteView(QWidget):
         self.status_actions_layout.addStretch()
 
     def get_status_options(self, status):
-        # ENTREGADO es un estado terminal. Una reparación posterior debe
-        # convertirse en un expediente nuevo, no reabrir esta orden.
+        # Durante las pruebas se permite regresar manualmente un expediente
+        # ENTREGADO a LISTO desde el control de estado.
         if status == STATUS_ENTREGADO:
-            return []
+            return [STATUS_LISTO]
 
         return [
             action
@@ -1767,12 +1767,6 @@ class ExpedienteView(QWidget):
             return
 
         try:
-            if order.status == STATUS_ENTREGADO:
-                raise ValueError(
-                    "Este expediente ya está cerrado. "
-                    "Para una nueva reparación debes crear un expediente nuevo."
-                )
-
             apply_service_order_action(
                 self.order_id,
                 action,
