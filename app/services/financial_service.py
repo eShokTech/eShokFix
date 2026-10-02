@@ -304,3 +304,238 @@ def close_operation(
     finally:
         if owns_connection:
             connection.close()
+
+
+
+def get_reversal(operation_id: int, connection=None) -> FinancialOperation | None:
+    """Devuelve el reverso asociado a una operación, si existe."""
+    if operation_id is None:
+        return None
+
+    owns_connection = connection is None
+    if owns_connection:
+        connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT f.id, f.operation_number, f.operation_type, f.service_order_id,
+                   f.client_id, f.currency_code, f.subtotal, f.discount, f.total,
+                   f.advance_recognized, f.final_payment, f.total_paid, f.status,
+                   f.created_by, f.closed_by, f.created_at, f.closed_at
+            FROM financial_operation_reversals r
+            JOIN financial_operations f
+              ON f.id = r.reversal_operation_id
+            WHERE r.original_operation_id = ?
+            """,
+            (operation_id,),
+        ).fetchone()
+        return None if row is None else _row_to_operation(row)
+    finally:
+        if owns_connection:
+            connection.close()
+
+
+def reverse_operation(
+    operation_id: int,
+    *,
+    reversed_by: int | None = None,
+    reason: str = "",
+    connection=None,
+) -> FinancialOperation:
+    """
+    Crea una operación compensatoria para una operación financiera cerrada.
+
+    La operación original nunca se modifica. El reverso conserva el importe,
+    cliente, moneda, pagos y movimientos de caja, invirtiendo únicamente el
+    sentido de los movimientos monetarios.
+    """
+    if operation_id is None:
+        raise ValueError("La operación financiera es obligatoria.")
+
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValueError("El motivo del reverso es obligatorio.")
+
+    owns_connection = connection is None
+    if owns_connection:
+        connection = get_connection()
+
+    try:
+        row = connection.execute(
+            """
+            SELECT id, operation_number, operation_type, service_order_id,
+                   client_id, currency_code, subtotal, discount, total,
+                   advance_recognized, final_payment, total_paid, status,
+                   created_by, closed_by, created_at, closed_at
+            FROM financial_operations
+            WHERE id = ?
+            """,
+            (operation_id,),
+        ).fetchone()
+
+        if row is None:
+            raise ValueError("La operación financiera no existe.")
+
+        original = _row_to_operation(row)
+
+        if original.status != OPERATION_CLOSED:
+            raise ValueError("Solo se pueden reversar operaciones cerradas.")
+
+        if original.operation_type in {"REVERSAL", "DEVOLUCION"}:
+            raise ValueError("Una operación compensatoria no puede volver a reversarse.")
+
+        existing = get_reversal(operation_id, connection)
+        if existing is not None:
+            raise ValueError(
+                f"La operación ya tiene un reverso registrado: {existing.operation_number}."
+            )
+
+        # El reverso conserva el importe como valor positivo. Su naturaleza
+        # compensatoria queda determinada por su tipo y por los movimientos
+        # de caja invertidos.
+        reversal = create_operation(
+            FinancialOperation(
+                operation_type="REVERSAL",
+                service_order_id=original.service_order_id,
+                client_id=original.client_id,
+                currency_code=original.currency_code,
+                subtotal=original.subtotal,
+                discount=original.discount,
+                total=original.total,
+                advance_recognized=original.advance_recognized,
+                final_payment=original.final_payment,
+                total_paid=original.total_paid,
+                created_by=reversed_by,
+            ),
+            connection,
+        )
+
+        payments = connection.execute(
+            """
+            SELECT payment_method, currency_code, received_amount,
+                   applied_amount, exchange_rate, reference
+            FROM financial_payments
+            WHERE financial_operation_id = ?
+            ORDER BY id
+            """,
+            (operation_id,),
+        ).fetchall()
+
+        for payment in payments:
+            add_payment(
+                FinancialPayment(
+                    financial_operation_id=reversal.id,
+                    payment_method=payment[0],
+                    currency_code=payment[1],
+                    received_amount=float(payment[2] or 0),
+                    applied_amount=float(payment[3] or 0),
+                    exchange_rate=float(payment[4] or 1),
+                    reference=(
+                        f"REVERSO {original.operation_number}"
+                        if not payment[5]
+                        else f"REVERSO {original.operation_number}: {payment[5]}"
+                    ),
+                ),
+                connection,
+            )
+
+        movements = connection.execute(
+            """
+            SELECT movement_type, payment_method, currency_code,
+                   amount, reference
+            FROM cash_movements
+            WHERE financial_operation_id = ?
+            ORDER BY id
+            """,
+            (operation_id,),
+        ).fetchall()
+
+        inverse = {
+            "INGRESO": "SALIDA",
+            "SALIDA": "INGRESO",
+        }
+
+        for movement in movements:
+            movement_type = inverse.get((movement[0] or "").upper())
+            if movement_type is None:
+                raise ValueError(
+                    f"No se puede reversar el movimiento de caja '{movement[0]}'."
+                )
+
+            create_cash_movement(
+                CashMovement(
+                    financial_operation_id=reversal.id,
+                    movement_type=movement_type,
+                    payment_method=movement[1] or "",
+                    currency_code=movement[2] or original.currency_code,
+                    amount=float(movement[3] or 0),
+                    reference=f"REVERSO {original.operation_number}",
+                    created_by=reversed_by,
+                ),
+                connection,
+            )
+
+        closed = close_operation(
+            reversal.id,
+            closed_by=reversed_by,
+            connection=connection,
+        )
+
+        now = datetime.now().isoformat(timespec="seconds")
+        connection.execute(
+            """
+            INSERT INTO financial_operation_reversals
+                (original_operation_id, reversal_operation_id,
+                 reason, created_by, created_at)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (original.id, closed.id, reason, reversed_by, now),
+        )
+
+        # La bitácora se integra aquí para que el reverso financiero nunca
+        # quede registrado sin su trazabilidad administrativa.
+        try:
+            from app.services import audit_service
+            audit_service.log_event(
+                user_id=reversed_by,
+                module="CAJA",
+                entity_type="FINANCIAL_OPERATION",
+                entity_id=original.id,
+                action="REVERSAL",
+                old_value={
+                    "operation_number": original.operation_number,
+                    "status": original.status,
+                    "total": original.total,
+                },
+                new_value={
+                    "reversal_operation_id": closed.id,
+                    "reversal_operation_number": closed.operation_number,
+                    "total": closed.total,
+                },
+                reference=original.operation_number,
+                reason=reason,
+                connection=connection,
+            )
+        except Exception:
+            # Si la tabla de auditoría aún no existe en una instalación vieja,
+            # no se rompe el motor financiero por ello.
+            audit_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+            ).fetchone()
+            if audit_table:
+                raise
+
+        if owns_connection:
+            connection.commit()
+
+        return closed
+
+    except Exception:
+        if owns_connection:
+            connection.rollback()
+        raise
+
+    finally:
+        if owns_connection:
+            connection.close()
