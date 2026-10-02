@@ -198,6 +198,30 @@ def test_external_piece_keeps_provider_and_cost_inside_repair(connection):
     ).fetchone() == ("Pantalla OLED externa", "Proveedor local", 450)
 
 
+def test_supplier_piece_keeps_provider_and_cost_without_inventory(connection):
+    result = repair_technical_service.save_technical_operation(
+        1,
+        technician_user_id=1,
+        costs=[],
+        created_by=1,
+        close=True,
+        part_usages=[{
+            "source_type": "SUPPLIER",
+            "quantity": 1,
+            "piece_name": "Pantalla de proveedor",
+            "provider_name": "Proveedor local",
+            "unit_cost": 650,
+        }],
+        connection=connection,
+    )
+
+    assert result["status"] == "CLOSED"
+    assert result["direct_cost_total"] == pytest.approx(650)
+    assert connection.execute(
+        "SELECT source_type, inventory_item_id, piece_name, provider_name, unit_cost "
+        "FROM repair_part_usage WHERE service_order_id=1"
+    ).fetchone() == ("SUPPLIER", None, "Pantalla de proveedor", "Proveedor local", 650)
+
 def test_percentage_sale_rule_calculates_target_without_changing_historical_sale(connection):
     repair_technical_service.set_technical_pricing_config(
         repair_technical_service.PRICING_PERCENTAGE_SALE,
