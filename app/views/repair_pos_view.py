@@ -614,6 +614,7 @@ class RepairPOSDialog(GlassDialog):
         right.addWidget(warranty, 0)
 
         body.addLayout(right, 6)
+        root.addLayout(body, 1)
 
         footer = QHBoxLayout()
         footer.setSpacing(8)
