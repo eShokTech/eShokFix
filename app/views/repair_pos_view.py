@@ -1622,27 +1622,84 @@ class RepairPOSDialog(GlassDialog):
                 discount=self.discount_value,
                 print_ticket=print_ticket,
             )
-
             if not draft.is_fully_paid:
-                raise ValueError(
-                    "La reparación no está completamente pagada."
+                raise ValueError("La reparación no está completamente pagada.")
+
+            result = finalize_repair(
+                self.order_id,
+                payment_lines=lines,
+                discount=self.discount_value,
+                promotion_id=self.promotion_id,
+                changed_by=(self.user or {}).get("id"),
+                print_ticket=print_ticket,
+                warranty_days_override=self.warranty_days_override,
+                warranty_applies_override=self.warranty_applies_override,
+                piece_source=(
+                    PART_EXTERNAL
+                    if self.external_piece_checkbox.isChecked()
+                    else "NONE"
+                ),
+            )
+
+            printed = False
+            if print_ticket:
+                try:
+                    from app.services.ticket_service import print_ticket as print_closed_ticket
+                    print_closed_ticket(result.financial_operation_id)
+                    printed = True
+                except Exception as exc:
+                    GlassMessageBox.warning(
+                        self,
+                        "Venta cerrada, impresión pendiente",
+                        "La operación quedó cerrada correctamente, pero no se pudo imprimir el ticket.\n\n{}".format(exc),
+                    )
+
+            warranty_text = (
+                "Garantía: {} días de mano de obra.".format(result.warranty_days)
+                if result.warranty_applies
+                else "Garantía de mano de obra: NO APLICA."
+            )
+            if self.external_piece_checkbox.isChecked():
+                piece_days = get_external_piece_warranty_days()
+                warranty_text += (
+                    "\nGarantía de pieza: {} días.".format(piece_days)
+                    if piece_days > 0
+                    else "\nGarantía de pieza: N/A."
                 )
 
-            # Este diálogo termina el cobro financiero. El cierre técnico,
-            # inventario, garantía y ENTREGADO ocurren en POS Técnico.
+            action = show_repair_close_success(
+                self,
+                result.financial_operation_id,
+                "{} quedó entregada y la venta fue cerrada.\n"
+                "Operación: {}\n"
+                "Total: $ {:,.2f} {}\n"
+                "{}\n\n"
+                "POS Técnico queda pendiente y puede completarse ahora o después desde Corte.".format(
+                    self.order.folio,
+                    result.operation_number,
+                    result.total,
+                    self.order.currency_code,
+                    warranty_text,
+                ),
+                printed=printed,
+            )
+
             self.checkout_result = {
+                "financial_operation_id": result.financial_operation_id,
+                "operation_number": result.operation_number,
+                "print_ticket": bool(print_ticket),
+                "continue_to_technical": action == "Continuar",
+                "warranty_days": result.warranty_days,
+                "warranty_applies": result.warranty_applies,
                 "payment_lines": lines,
                 "discount": self.discount_value,
                 "promotion_id": self.promotion_id,
-                "print_ticket": print_ticket,
-                "warranty_days_override": self.warranty_days_override,
-                "warranty_applies_override": self.warranty_applies_override,
             }
             self.accept()
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
-                "No se pudo cerrar el cobro",
+                "No se pudo cerrar la venta",
                 str(exc),
             )
 
