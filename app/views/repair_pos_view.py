@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
-    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox,
+    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox, QInputDialog,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent, Signal
 from PySide6.QtGui import QGuiApplication
@@ -16,6 +16,9 @@ from app.services.repair_pos_service import (
     get_exchange_rate,
     prepare_repair_pos,
 )
+from app.services.repair_finalization_service import finalize_repair
+from app.services.inventory_service import PART_EXTERNAL
+from app.services.warranty_service import get_external_piece_warranty_days, set_external_piece_warranty_days
 from app.services.service_order_service import get_service_order
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
@@ -26,6 +29,7 @@ from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_dialog import GlassDialog
+from app.views.closed_ticket_view import show_repair_close_success
 
 
 class PaymentRowFrame(QFrame):
@@ -611,6 +615,10 @@ class RepairPOSDialog(GlassDialog):
 
         wl.addWidget(self.warranty_status)
         wl.addWidget(self.warranty_detail)
+
+        self.external_piece_checkbox = QCheckBox("Pieza proporcionada por el cliente")
+        self.external_piece_checkbox.toggled.connect(self._external_piece_toggled)
+        wl.addWidget(self.external_piece_checkbox)
 
         right.addWidget(warranty, 0)
 
@@ -1413,6 +1421,23 @@ class RepairPOSDialog(GlassDialog):
         )
 
         self._refresh_discount_state()
+
+    def _external_piece_toggled(self, checked):
+        if not checked:
+            self._refresh_warranty_preview()
+            return
+        if get_external_piece_warranty_days() <= 0:
+            result = GlassMessageBox._show(
+                self,
+                "Garantía de pieza externa",
+                "Aún no tienes configurada la garantía de piezas externas.\n\nPuedes configurarla ahora o dejar esta reparación con garantía de pieza N/A. La garantía de mano de obra se conserva.",
+                ["Configurar", "Garantía N/A"],
+            )
+            if result == "Configurar":
+                days, accepted = QInputDialog.getInt(self, "Garantía de pieza externa", "Días de garantía:", 0, 0, 3650)
+                if accepted:
+                    set_external_piece_warranty_days(days)
+        self._refresh_warranty_preview()
 
     def _refresh_warranty_preview(self):
         try:
