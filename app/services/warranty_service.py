@@ -7,6 +7,7 @@ from app.services.service_order_service import STATUS_ENTREGADO
 
 
 DEFAULT_WARRANTY_DAYS_SETTING = "warranty_default_days"
+EXTERNAL_PIECE_WARRANTY_DAYS_SETTING = "warranty_external_piece_days"
 WARRANTY_SOURCE_DEFAULT = "DEFAULT"
 WARRANTY_SOURCE_CUSTOM = "CUSTOM"
 
@@ -22,6 +23,21 @@ def get_default_warranty_days() -> int:
         return 0
 
     return max(days, 0)
+
+
+def get_external_piece_warranty_days() -> int:
+    value = get_setting(EXTERNAL_PIECE_WARRANTY_DAYS_SETTING, "0")
+    try:
+        return max(int(value or 0), 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_external_piece_warranty_days(days: int) -> None:
+    days = int(days)
+    if days < 0:
+        raise ValueError("La garantía de pieza externa no puede ser negativa.")
+    set_setting(EXTERNAL_PIECE_WARRANTY_DAYS_SETTING, str(days))
 
 
 def set_default_warranty_days(days: int) -> None:
@@ -40,7 +56,9 @@ def _row_to_warranty(row) -> Warranty:
         id=row[0],
         service_order_id=row[1],
         warranty_days=int(row[2] or 0),
-        starts_at=row[3] or "",
+        labor_warranty_days=int(row[3] or row[2] or 0),
+        piece_warranty_days=int(row[4] or 0),
+        starts_at=row[5] or "",
         expires_at=row[4] or "",
         source=row[5] or WARRANTY_SOURCE_CUSTOM,
         notes=row[6] or "",
@@ -60,6 +78,8 @@ def get_current_warranty(service_order_id: int) -> Warranty | None:
                 id,
                 service_order_id,
                 warranty_days,
+                labor_warranty_days,
+                piece_warranty_days,
                 starts_at,
                 expires_at,
                 source,
@@ -132,6 +152,8 @@ def apply_final_warranty(
     source: str = WARRANTY_SOURCE_CUSTOM,
     notes: str = "",
     connection=None,
+    labor_warranty_days: int | None = None,
+    piece_warranty_days: int | None = None,
 ) -> Warranty:
     """Crea el registro oficial de garantía durante el cierre definitivo.
 
@@ -147,6 +169,9 @@ def apply_final_warranty(
 
     if warranty_days == 0:
         raise ValueError("No se puede crear una garantía oficial de 0 días.")
+
+    labor_warranty_days = warranty_days if labor_warranty_days is None else max(int(labor_warranty_days), 0)
+    piece_warranty_days = warranty_days if piece_warranty_days is None else max(int(piece_warranty_days), 0)
 
     source = (source or WARRANTY_SOURCE_CUSTOM).strip().upper()
 
@@ -192,6 +217,8 @@ def apply_final_warranty(
             INSERT INTO service_order_warranties (
                 service_order_id,
                 warranty_days,
+                labor_warranty_days,
+                piece_warranty_days,
                 starts_at,
                 expires_at,
                 source,
@@ -202,6 +229,8 @@ def apply_final_warranty(
             (
                 service_order_id,
                 warranty_days,
+                labor_warranty_days,
+                piece_warranty_days,
                 starts_at,
                 expires_at,
                 source,
