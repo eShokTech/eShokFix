@@ -10,6 +10,7 @@ MOVEMENT_ADJUSTMENT = "AJUSTE"
 PART_NONE = "NONE"
 PART_INVENTORY = "INVENTORY"
 PART_EXTERNAL = "EXTERNAL"
+PART_SUPPLIER = "SUPPLIER"
 USAGE_PART = "PART"
 USAGE_SHRINKAGE = "SHRINKAGE"
 
@@ -330,18 +331,18 @@ def consume_parts_for_repair(
 
         if quantity <= 0:
             raise ValueError("La cantidad de una pieza debe ser mayor que cero.")
-        if source not in {PART_INVENTORY, PART_EXTERNAL}:
+        if source not in {PART_INVENTORY, PART_EXTERNAL, PART_SUPPLIER}:
             raise ValueError("La fuente de la pieza no es válida.")
 
-        if source == PART_EXTERNAL:
+        if source in {PART_EXTERNAL, PART_SUPPLIER}:
             if inventory_item_id is not None:
-                raise ValueError("Una pieza externa no puede usar inventario.")
+                raise ValueError("Una pieza externa o de proveedor no puede usar inventario.")
             if not piece_name:
-                raise ValueError("La pieza externa requiere nombre.")
+                raise ValueError("La pieza requiere nombre.")
             if not provider_name:
-                raise ValueError("La pieza externa requiere proveedor.")
+                raise ValueError("La pieza requiere proveedor.")
             if unit_cost < 0:
-                raise ValueError("El costo de la pieza externa no puede ser negativo.")
+                raise ValueError("El costo de la pieza no puede ser negativo.")
 
             connection.execute(
                 """
@@ -349,10 +350,10 @@ def consume_parts_for_repair(
                     (service_order_id, source_type, inventory_item_id, quantity,
                      provider_name, unit_cost, piece_name, repair_item_id,
                      created_by, created_at, usage_type)
-                VALUES (?, 'EXTERNAL', NULL, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
-                    service_order_id, quantity, provider_name, unit_cost,
+                    service_order_id, source, quantity, provider_name, unit_cost,
                     piece_name, repair_item_id, created_by, now, usage_type,
                 ),
             )
