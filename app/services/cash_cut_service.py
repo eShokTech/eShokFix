@@ -132,21 +132,21 @@ def create_cash_cut(cut_type=CUT_MANUAL, created_by=None, notes="", connection=N
         )
         cut_id = cursor.lastrowid
 
-        # La relación con el corte es la fuente de verdad. No usamos
-        # únicamente el timestamp anterior porque SQLite puede registrar
-        # varias operaciones dentro del mismo segundo.
+        # La relación con el corte es la fuente de verdad. Todo movimiento
+        # que aún no pertenezca a un corte debe capturarse aquí. No usamos
+        # timestamps para delimitar el rango porque SQLite puede registrar
+        # varias operaciones dentro del mismo segundo y porque un movimiento
+        # sin corte debe permanecer pendiente hasta ser asignado.
         movements = connection.execute(
             """
             SELECT id
             FROM cash_movements
-            WHERE datetime(created_at) <= datetime(?)
-              AND id NOT IN (
-                  SELECT cash_movement_id
-                  FROM cash_cut_movements
-              )
+            WHERE id NOT IN (
+                SELECT cash_movement_id
+                FROM cash_cut_movements
+            )
             ORDER BY id
-            """,
-            (ended_at,),
+            """
         ).fetchall()
 
         connection.executemany(
