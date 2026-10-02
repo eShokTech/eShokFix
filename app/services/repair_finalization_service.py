@@ -19,7 +19,6 @@ from app.services.warranty_service import (
     WARRANTY_SOURCE_DEFAULT,
     apply_final_warranty,
 )
-from app.services.repair_technical_service import save_technical_operation
 from app.services import audit_service
 from app.services import promotion_service
 from app.services.service_order_service import (
@@ -35,7 +34,7 @@ CASH_OUT = "SALIDA"
 
 @dataclass
 class RepairFinalizationResult:
-    """Resultado del cierre definitivo de una reparación."""
+    """Resultado del cierre comercial de una reparación."""
 
     service_order_id: int
     financial_operation_id: int
@@ -50,6 +49,7 @@ class RepairFinalizationResult:
     total_received: float
     total_change: float
     print_ticket: bool
+    technical_pending: bool = True
 
 
 def _money(value: float) -> float:
@@ -166,7 +166,7 @@ def finalize_repair(
     technical_notes: str = "",
     connection=None,
 ) -> RepairFinalizationResult:
-    """Cierra una reparación de forma atómica.
+    """Cierra comercialmente una reparación de forma atómica.
 
     En una sola transacción:
     1. valida LISTO y el cobro;
@@ -390,31 +390,6 @@ def finalize_repair(
                 connection=connection,
             )
 
-        # C4: la operación técnica se registra dentro del mismo cierre.
-        # Puede contener múltiples piezas, cantidades y costos directos.
-        effective_part_usages = part_usages
-        if effective_part_usages is None and piece_source != PART_NONE:
-            effective_part_usages = [{
-                "source_type": piece_source,
-                "inventory_item_id": inventory_item_id,
-                "quantity": 1,
-                "provider_name": "",
-                "unit_cost": 0,
-            }]
-
-        save_technical_operation(
-            service_order_id,
-            technician_user_id=technical_technician_user_id,
-            pricing_method=technical_pricing_method,
-            profit_value=technical_profit_value,
-            costs=technical_costs or [],
-            notes=technical_notes,
-            created_by=changed_by,
-            close=True,
-            part_usages=effective_part_usages,
-            connection=connection,
-        )
-
         if warranty_applies and warranty_days > 0:
             warranty_notes = (
                 (
@@ -439,12 +414,25 @@ def finalize_repair(
                     )
                 )
             )
-            if piece_source == "EXTERNAL":
-                warranty_notes += "\\n\\nPieza proporcionada por el cliente: la pieza no está cubierta por garantía de pieza del taller."
+            labor_warranty_days = warranty_days
+            piece_warranty_days = warranty_days
+            if piece_source == PART_EXTERNAL:
+                from app.services.warranty_service import get_external_piece_warranty_days
+                piece_warranty_days = get_external_piece_warranty_days()
+                warranty_notes += (
+                    "\n\nPieza proporcionada por el cliente: "
+                    + (
+                        f"garantía de pieza {piece_warranty_days} días."
+                        if piece_warranty_days > 0
+                        else "garantía de pieza N/A."
+                    )
+                )
 
             warranty = apply_final_warranty(
                 service_order_id=service_order_id,
                 warranty_days=warranty_days,
+                labor_warranty_days=labor_warranty_days,
+                piece_warranty_days=piece_warranty_days,
                 source=_source_for_rule(rule),
                 notes=warranty_notes,
                 connection=connection,
@@ -532,6 +520,7 @@ def finalize_repair(
             total_received=_money(draft.total_received_base),
             total_change=_money(draft.total_change_base),
             print_ticket=bool(print_ticket),
+            technical_pending=True,
         )
 
     except Exception:
