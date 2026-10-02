@@ -1621,6 +1621,11 @@ class RepairPOSDialog(GlassDialog):
                 lines,
                 discount=self.discount_value,
                 print_ticket=print_ticket,
+                piece_source=(
+                    PART_EXTERNAL
+                    if self.external_piece_checkbox.isChecked()
+                    else "NONE"
+                ),
             )
             if not draft.is_fully_paid:
                 raise ValueError("La reparación no está completamente pagada.")
