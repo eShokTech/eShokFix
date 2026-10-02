@@ -496,6 +496,13 @@ class GlassComboBox(QWidget):
             return self._data[index]
         return None
 
+    def findData(self, data):
+        """Devuelve el índice de la primera opción cuyo userData coincida."""
+        for index, item_data in enumerate(self._data):
+            if item_data == data:
+                return index
+        return -1
+
     def _rebuild_list(self):
         self._list.clear()
 
