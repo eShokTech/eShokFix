@@ -57,8 +57,18 @@ def test_cut_captures_unassigned_movements_and_pending_technical():
             """
             INSERT INTO service_orders
                 (folio, failure_description, status, price, currency_code)
-            VALUES ('ORD-1', 'Pantalla', 'LISTO', 700, 'MXN')
+            VALUES ('ORD-1', 'Pantalla', 'ENTREGADO', 700, 'MXN')
             """
+        )
+        order_id = conn.execute("SELECT id FROM service_orders WHERE folio='ORD-1'").fetchone()[0]
+        conn.execute(
+            """
+            INSERT INTO financial_operations
+                (operation_number, operation_type, service_order_id, currency_code,
+                 subtotal, total, total_paid, status, created_by, closed_by)
+            VALUES ('OP-00001', 'REPARACION', ?, 'MXN', 700, 700, 700, 'CLOSED', 1, 1)
+            """,
+            (order_id,),
         )
         conn.execute(
             """
