@@ -1253,10 +1253,15 @@ class ServicesView(QWidget):
     def open_repair_pos(self):
         if self.selected_order_id is None:
             return
+
+        # Guardamos el ID antes de refrescar la tabla. load_orders() llama
+        # a populate_table(), que cierra el detalle y limpia selected_order_id.
+        order_id = self.selected_order_id
+
         try:
             from app.views.repair_pos_view import RepairPOSDialog
             dialog = RepairPOSDialog(
-                self.selected_order_id,
+                order_id,
                 self,
                 user=getattr(self, "user", None),
             )
@@ -1270,14 +1275,14 @@ class ServicesView(QWidget):
 
             if result:
                 self.load_orders()
-                self.select_order_by_id(self.selected_order_id)
+                self.select_order_by_id(order_id)
 
                 checkout_result = getattr(dialog, "checkout_result", None) or {}
                 if checkout_result.get("continue_to_technical"):
                     from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
                     try:
                         technical_dialog = RepairTechnicalPOSDialog(
-                            self.selected_order_id,
+                            order_id,
                             checkout_result,
                             self,
                             user=getattr(self, "user", None),
@@ -1287,11 +1292,11 @@ class ServicesView(QWidget):
                         GlassMessageBox.critical(
                             self,
                             "POS Técnico",
-                            f"No se pudo abrir el POS Técnico.\\n\\n{technical_exc}",
+                            f"No se pudo abrir el POS Técnico.\n\n{technical_exc}",
                         )
                     finally:
                         self.load_orders()
-                        self.select_order_by_id(self.selected_order_id)
+                        self.select_order_by_id(order_id)
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
