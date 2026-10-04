@@ -408,6 +408,55 @@ def get_cut_movements(cut_id, connection=None):
             connection.close()
 
 
+def get_cut_normal_pos_totals(cut_id, connection=None):
+    """Ventas y costo histórico de productos del POS Normal."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(
+                    CASE
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
+                        THEN nsi.line_total
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) IN
+                             ('REVERSAL', 'DEVOLUCION')
+                        THEN -nsi.line_total
+                        ELSE 0
+                    END
+                ), 0),
+                COALESCE(SUM(
+                    CASE
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
+                        THEN nsi.quantity * nsi.unit_cost
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) IN
+                             ('REVERSAL', 'DEVOLUCION')
+                        THEN -(nsi.quantity * nsi.unit_cost)
+                        ELSE 0
+                    END
+                ), 0)
+            FROM normal_sale_items AS nsi
+            JOIN financial_operations AS fo
+              ON fo.id = nsi.financial_operation_id
+            WHERE fo.status = 'CLOSED'
+              AND fo.id IN ({_operation_cut_subquery()})
+            """,
+            (cut_id,),
+        ).fetchone()
+        sales = _money(row[0])
+        cost = _money(row[1])
+        return {
+            "sales": sales,
+            "cost": cost,
+            "result": _money(sales - cost),
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
 def get_cut_repair_totals(cut_id, connection=None):
     """Totales de mano de obra, piezas, otros costos y resultado."""
     items = get_cut_technical_summary(cut_id, connection)
@@ -728,6 +777,7 @@ def get_cash_cut(cut_id, connection=None):
             "cash": get_cut_cash_breakdown(cut_id, connection),
             "movements": get_cut_movements(cut_id, connection),
             "repair_totals": get_cut_repair_totals(cut_id, connection),
+            "normal_pos_totals": get_cut_normal_pos_totals(cut_id, connection),
         }
     finally:
         if owns:
