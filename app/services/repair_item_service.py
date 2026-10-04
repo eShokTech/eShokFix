@@ -366,11 +366,29 @@ def get_repair_item_financials(item_id, connection=None):
             """
             SELECT COALESCE(SUM(amount), 0)
             FROM repair_technical_costs
-            WHERE repair_item_id = ? AND active = 1
+            WHERE repair_item_id = ?
+              AND active = 1
+              AND concept_type <> 'LABOR'
+              AND LOWER(TRIM(label)) <> 'mano de obra'
             """,
             (item_id,),
         ).fetchone()
-        labor_and_other = _money(cost_rows[0] or 0)
+        other_costs = _money(cost_rows[0] or 0)
+
+        labor_rows = connection.execute(
+            """
+            SELECT COALESCE(SUM(amount), 0)
+            FROM repair_technical_costs
+            WHERE repair_item_id = ?
+              AND active = 1
+              AND (
+                  concept_type = 'LABOR'
+                  OR LOWER(TRIM(label)) = 'mano de obra'
+              )
+            """,
+            (item_id,),
+        ).fetchone()
+        labor = _money(labor_rows[0] or 0)
 
         part_rows = connection.execute(
             """
@@ -382,12 +400,13 @@ def get_repair_item_financials(item_id, connection=None):
         ).fetchone()
         parts = _money(part_rows[0] or 0)
 
-        direct_cost = _money(labor_and_other + parts)
+        direct_cost = _money(other_costs + parts)
         result = _money(item["sale_amount"] - direct_cost)
 
         return {
             **item,
-            "costs_total": labor_and_other,
+            "costs_total": other_costs,
+            "labor_total": labor,
             "parts_total": parts,
             "direct_cost_total": direct_cost,
             "result_amount": result,
