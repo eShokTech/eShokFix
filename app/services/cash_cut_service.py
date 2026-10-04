@@ -456,6 +456,231 @@ def register_cash_movement(
             connection.close()
 
 
+
+def _operation_cut_subquery():
+    return """
+        SELECT DISTINCT cm.financial_operation_id
+        FROM cash_cut_movements AS ccm
+        JOIN cash_movements AS cm
+          ON cm.id = ccm.cash_movement_id
+        WHERE ccm.cut_id = ?
+          AND cm.financial_operation_id IS NOT NULL
+    """
+
+
+def get_cut_sales_by_payment(cut_id, connection=None):
+    """Ventas netas del corte, desglosadas por forma de pago."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        rows = connection.execute(
+            f"""
+            SELECT fp.payment_method, fp.currency_code,
+                   ROUND(SUM(
+                       CASE
+                           WHEN UPPER(COALESCE(fo.operation_type, '')) IN
+                                ('REVERSAL', 'DEVOLUCION')
+                           THEN -fp.applied_amount
+                           ELSE fp.applied_amount
+                       END
+                   ), 2)
+            FROM financial_payments AS fp
+            JOIN financial_operations AS fo
+              ON fo.id = fp.financial_operation_id
+            WHERE fo.status = 'CLOSED'
+              AND fp.financial_operation_id IN ({_operation_cut_subquery()})
+            GROUP BY fp.payment_method, fp.currency_code
+            ORDER BY fp.currency_code, fp.payment_method
+            """,
+            (cut_id,),
+        ).fetchall()
+        return [
+            {
+                "payment_method": row[0] or "OTRO",
+                "currency_code": row[1] or "MXN",
+                "amount": _money(row[2]),
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_cut_sales_totals(cut_id, connection=None):
+    """Resumen comercial neto del corte, separado de la caja física."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            f"""
+            SELECT
+                COALESCE(SUM(
+                    CASE
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) IN
+                             ('VENTA', 'REPARACION')
+                        THEN fo.total
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) IN
+                             ('REVERSAL', 'DEVOLUCION')
+                        THEN -fo.total
+                        ELSE 0
+                    END
+                ), 0),
+                COALESCE(SUM(
+                    CASE
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'REPARACION'
+                        THEN fo.total
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'REVERSAL'
+                             AND UPPER(COALESCE(original.operation_type, '')) = 'REPARACION'
+                        THEN -fo.total
+                        ELSE 0
+                    END
+                ), 0),
+                COALESCE(SUM(
+                    CASE
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
+                        THEN fo.total
+                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'REVERSAL'
+                             AND UPPER(COALESCE(original.operation_type, '')) = 'VENTA'
+                        THEN -fo.total
+                        ELSE 0
+                    END
+                ), 0)
+            FROM financial_operations AS fo
+            LEFT JOIN financial_operation_reversals AS fr
+              ON fr.reversal_operation_id = fo.id
+            LEFT JOIN financial_operations AS original
+              ON original.id = fr.original_operation_id
+            WHERE fo.status = 'CLOSED'
+              AND fo.id IN ({_operation_cut_subquery()})
+            """,
+            (cut_id,),
+        ).fetchone()
+        return {
+            "sales_total": _money(row[0]),
+            "repair_sales": _money(row[1]),
+            "normal_sales": _money(row[2]),
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_cut_cash_breakdown(cut_id, connection=None):
+    """Efectivo físico: fondo, ingresos, salidas, esperado y diferencia."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        cut = connection.execute(
+            """
+            SELECT opening_cash, expected_cash, counted_cash,
+                   cash_difference, cash_currency_code
+            FROM cash_cuts
+            WHERE id = ?
+            """,
+            (cut_id,),
+        ).fetchone()
+        if cut is None:
+            return None
+
+        row = connection.execute(
+            """
+            SELECT
+                COALESCE(SUM(
+                    CASE WHEN UPPER(COALESCE(cm.movement_type, '')) = 'INGRESO'
+                         AND UPPER(COALESCE(cm.payment_method, '')) = 'EFECTIVO'
+                         AND UPPER(COALESCE(cm.currency_code, 'MXN')) = 'MXN'
+                         THEN cm.amount ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN UPPER(COALESCE(cm.movement_type, '')) = 'SALIDA'
+                         AND UPPER(COALESCE(cm.payment_method, '')) = 'EFECTIVO'
+                         AND UPPER(COALESCE(cm.currency_code, 'MXN')) = 'MXN'
+                         THEN cm.amount ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN UPPER(COALESCE(cm.movement_type, '')) = 'INGRESO'
+                         AND UPPER(COALESCE(cm.payment_method, '')) = 'EFECTIVO'
+                         AND UPPER(COALESCE(cm.currency_code, 'MXN')) = 'MXN'
+                         AND cm.financial_operation_id IS NOT NULL
+                         THEN cm.amount ELSE 0 END
+                ), 0),
+                COALESCE(SUM(
+                    CASE WHEN UPPER(COALESCE(cm.movement_type, '')) = 'SALIDA'
+                         AND UPPER(COALESCE(cm.payment_method, '')) = 'EFECTIVO'
+                         AND UPPER(COALESCE(cm.currency_code, 'MXN')) = 'MXN'
+                         AND cm.financial_operation_id IS NOT NULL
+                         THEN cm.amount ELSE 0 END
+                ), 0)
+            FROM cash_cut_movements AS ccm
+            JOIN cash_movements AS cm
+              ON cm.id = ccm.cash_movement_id
+            WHERE ccm.cut_id = ?
+            """,
+            (cut_id,),
+        ).fetchone()
+
+        return {
+            "currency_code": cut[4] or "MXN",
+            "opening_cash": _money(cut[0]),
+            "cash_in": _money(row[0]),
+            "cash_out": _money(row[1]),
+            "sales_cash_in": _money(row[2]),
+            "sales_cash_out": _money(row[3]),
+            "expected_cash": _money(cut[1]),
+            "counted_cash": None if cut[2] is None else _money(cut[2]),
+            "difference": None if cut[3] is None else _money(cut[3]),
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_cut_movements(cut_id, connection=None):
+    """Detalle cronológico de cada movimiento monetario incluido."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT cm.id, cm.created_at, cm.movement_type, cm.payment_method,
+                   cm.currency_code, cm.amount, cm.reference,
+                   cm.financial_operation_id,
+                   fo.operation_number, fo.operation_type
+            FROM cash_cut_movements AS ccm
+            JOIN cash_movements AS cm
+              ON cm.id = ccm.cash_movement_id
+            LEFT JOIN financial_operations AS fo
+              ON fo.id = cm.financial_operation_id
+            WHERE ccm.cut_id = ?
+            ORDER BY cm.id ASC
+            """,
+            (cut_id,),
+        ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "created_at": row[1] or "",
+                "movement_type": row[2] or "",
+                "payment_method": row[3] or "",
+                "currency_code": row[4] or "MXN",
+                "amount": _money(row[5]),
+                "reference": row[6] or "",
+                "financial_operation_id": row[7],
+                "operation_number": row[8] or "",
+                "operation_type": row[9] or "",
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
 def create_cash_cut(
     cut_type=CUT_MANUAL,
     created_by=None,
