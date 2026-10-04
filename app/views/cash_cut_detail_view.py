@@ -241,6 +241,22 @@ class CashCutDetailDialog(QDialog):
         else:
             lines.append("<p>No hubo movimientos monetarios.</p>")
 
+        lines.append("<h2>Resultado de reparaciones</h2>")
+        if self.technical_summary:
+            lines.append("<table width='100%' cellspacing='0' cellpadding='5'>")
+            for item in self.technical_summary:
+                lines.append(
+                    f"<tr><td><b>{item['folio']}</b></td>"
+                    f"<td>Venta {item['sale']:,.2f} {item['currency_code']}</td>"
+                    f"<td>Mano de obra {item['labor']:,.2f}</td>"
+                    f"<td>Piezas {item['parts_cost']:,.2f}</td>"
+                    f"<td>Otros {item['other_costs']:,.2f}</td>"
+                    f"<td><b>Resultado {item['result']:,.2f}</b></td></tr>"
+                )
+            lines.append("</table>")
+        else:
+            lines.append("<p>No hay cierres técnicos incluidos.</p>")
+
         lines.append("<h2>POS Técnico pendiente</h2>")
         pending = self.cut.get("pending_technical") or []
         if pending:
