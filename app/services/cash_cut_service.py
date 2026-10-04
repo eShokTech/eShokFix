@@ -458,6 +458,54 @@ def get_cut_history(limit=20, connection=None):
             connection.close()
 
 
+def get_open_cash_preview(connection=None):
+    """Calcula el efectivo esperado del próximo corte sin cerrar nada."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        previous = get_last_cut(connection)
+        opening_cash = (
+            previous["counted_cash"]
+            if previous and previous["counted_cash"] is not None
+            else 0.0
+        )
+        rows = connection.execute(
+            """
+            SELECT movement_type, payment_method, currency_code, amount
+            FROM cash_movements
+            WHERE id NOT IN (
+                SELECT cash_movement_id
+                FROM cash_cut_movements
+            )
+            """
+        ).fetchall()
+        cash_in = sum(
+            float(row[3] or 0)
+            for row in rows
+            if (row[0] or "").upper() == "INGRESO"
+            and (row[1] or "").upper() == "EFECTIVO"
+            and (row[2] or "MXN").upper() == "MXN"
+        )
+        cash_out = sum(
+            float(row[3] or 0)
+            for row in rows
+            if (row[0] or "").upper() == "SALIDA"
+            and (row[1] or "").upper() == "EFECTIVO"
+            and (row[2] or "MXN").upper() == "MXN"
+        )
+        return {
+            "currency_code": "MXN",
+            "opening_cash": _money(opening_cash),
+            "cash_in": _money(cash_in),
+            "cash_out": _money(cash_out),
+            "expected_cash": _money(opening_cash + cash_in - cash_out),
+        }
+    finally:
+        if owns:
+            connection.close()
+
+
 def register_cash_movement(
     movement_type,
     amount,
