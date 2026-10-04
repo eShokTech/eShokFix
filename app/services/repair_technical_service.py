@@ -313,7 +313,9 @@ def save_technical_operation(
             if amount < 0:
                 raise ValueError("Los costos técnicos no pueden ser negativos.")
 
-            total_costs = _money(total_costs + amount)
+            # La mano de obra se registra como ingreso del negocio, no como costo directo.
+            if concept_type != "LABOR":
+                total_costs = _money(total_costs + amount)
             connection.execute(
                 """
                 INSERT INTO repair_technical_costs
