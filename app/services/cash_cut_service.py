@@ -111,6 +111,80 @@ def get_cut_summary(cut_id, connection=None):
             connection.close()
 
 
+def get_cut_technical_summary(cut_id, connection=None):
+    """Resumen técnico de las reparaciones incluidas en un corte."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        rows = connection.execute(
+            """
+            SELECT DISTINCT
+                so.id,
+                so.folio,
+                so.price,
+                so.currency_code,
+                rto.direct_cost_total,
+                rto.result_amount,
+                COALESCE((
+                    SELECT SUM(rtc.amount)
+                    FROM repair_technical_costs AS rtc
+                    WHERE rtc.technical_operation_id = rto.id
+                      AND rtc.active = 1
+                      AND (
+                          rtc.concept_type = 'LABOR'
+                          OR LOWER(TRIM(rtc.label)) = 'mano de obra'
+                      )
+                ), 0) AS labor_total,
+                COALESCE((
+                    SELECT SUM(rtc.amount)
+                    FROM repair_technical_costs AS rtc
+                    WHERE rtc.technical_operation_id = rto.id
+                      AND rtc.active = 1
+                      AND rtc.concept_type <> 'LABOR'
+                      AND LOWER(TRIM(rtc.label)) <> 'mano de obra'
+                ), 0) AS other_costs,
+                COALESCE((
+                    SELECT SUM(rpu.quantity * rpu.unit_cost)
+                    FROM repair_part_usage AS rpu
+                    WHERE rpu.service_order_id = so.id
+                      AND rpu.active = 1
+                ), 0) AS parts_cost
+            FROM cash_cut_movements AS ccm
+            JOIN cash_movements AS cm
+              ON cm.id = ccm.cash_movement_id
+            JOIN financial_operations AS fo
+              ON fo.id = cm.financial_operation_id
+            JOIN service_orders AS so
+              ON so.id = fo.service_order_id
+            JOIN repair_technical_operations AS rto
+              ON rto.service_order_id = so.id
+             AND rto.status = 'CLOSED'
+            WHERE ccm.cut_id = ?
+              AND fo.status = 'CLOSED'
+            ORDER BY so.id
+            """,
+            (cut_id,),
+        ).fetchall()
+        return [
+            {
+                "service_order_id": row[0],
+                "folio": row[1],
+                "sale": _money(row[2]),
+                "currency_code": row[3] or "MXN",
+                "direct_cost": _money(row[4]),
+                "result": _money(row[5]),
+                "labor": _money(row[6]),
+                "other_costs": _money(row[7]),
+                "parts_cost": _money(row[8]),
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
 def create_cash_cut(cut_type=CUT_MANUAL, created_by=None, notes="", connection=None):
     cut_type = (cut_type or CUT_MANUAL).strip().upper()
     if cut_type not in {CUT_MANUAL, CUT_DAILY, CUT_WEEKLY}:
