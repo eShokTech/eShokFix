@@ -1,14 +1,27 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
 
 from app.services.cash_cut_service import (
     create_cash_cut,
+    get_cut_history,
     get_last_cut,
+    get_open_cash_preview,
     get_pending_checkout_result,
     get_pending_technical_repairs,
+    register_cash_movement,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.cash_cut_detail_view import CashCutDetailDialog
 from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
@@ -31,20 +44,38 @@ class CashCutView(QWidget):
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(3)
+
         title = QLabel("Cortes y caja")
-        title.setStyleSheet("color:#292631;font-size:27px;font-weight:750;background:transparent;")
-        subtitle = QLabel(
-            "El negocio decide cuándo cortar. Cada movimiento queda ligado a un solo corte."
+        title.setStyleSheet(
+            "color:#292631;font-size:27px;font-weight:750;background:transparent;"
         )
-        subtitle.setStyleSheet("color:#898391;font-size:12px;background:transparent;")
+        subtitle = QLabel(
+            "Controla ventas, efectivo, movimientos y resultado. "
+            "El corte queda guardado como fotografía histórica."
+        )
+        subtitle.setStyleSheet(
+            "color:#898391;font-size:12px;background:transparent;"
+        )
         subtitle.setWordWrap(True)
+
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
 
+        cash_in = GlassButton("Entrada", variant=GlassButton.OUTLINE)
+        cash_in.setFixedWidth(105)
+        cash_in.clicked.connect(lambda: self._register_manual_cash("INGRESO"))
+
+        cash_out = GlassButton("Salida", variant=GlassButton.OUTLINE)
+        cash_out.setFixedWidth(105)
+        cash_out.clicked.connect(lambda: self._register_manual_cash("SALIDA"))
+
         cut = GlassButton("Realizar corte", variant=GlassButton.PRIMARY)
         cut.setMinimumWidth(145)
         cut.clicked.connect(self._create_cut)
+
+        header.addWidget(cash_in)
+        header.addWidget(cash_out)
         header.addWidget(cut)
         root.addLayout(header)
 
@@ -59,11 +90,15 @@ class CashCutView(QWidget):
         pending_layout.setSpacing(8)
 
         pending_title = QLabel("POS TÉCNICO PENDIENTE")
-        pending_title.setStyleSheet("color:#2A2233;font-size:15px;font-weight:700;background:transparent;")
+        pending_title.setStyleSheet(
+            "color:#2A2233;font-size:15px;font-weight:700;background:transparent;"
+        )
         pending_hint = QLabel(
             "Estas reparaciones ya tienen cobro cerrado pero todavía no tienen cierre técnico."
         )
-        pending_hint.setStyleSheet("color:#82778F;font-size:11px;background:transparent;")
+        pending_hint.setStyleSheet(
+            "color:#82778F;font-size:11px;background:transparent;"
+        )
         pending_layout.addWidget(pending_title)
         pending_layout.addWidget(pending_hint)
 
@@ -75,9 +110,30 @@ class CashCutView(QWidget):
         pending_layout.addWidget(self.pending_list)
         root.addWidget(pending_card, 1)
 
+        history_card = GlassCard(radius=18, shadow=True, tint="soft")
+        history_layout = QVBoxLayout(history_card)
+        history_layout.setContentsMargins(18, 14, 18, 14)
+        history_layout.setSpacing(8)
+
+        history_title = QLabel("HISTORIAL DE CORTES")
+        history_title.setStyleSheet(
+            "color:#82778F;font-size:10px;font-weight:800;background:transparent;"
+        )
+        history_layout.addWidget(history_title)
+
+        self.history_list = QListWidget()
+        self.history_list.setMaximumHeight(150)
+        self.history_list.setStyleSheet(
+            "QListWidget { background:transparent; border:none; }"
+            "QListWidget::item { background:transparent; border:none; padding:5px; }"
+        )
+        history_layout.addWidget(self.history_list)
+        root.addWidget(history_card)
+
     def refresh_data(self):
         self._refresh_summary()
         self._refresh_pending()
+        self._refresh_history()
 
     def _refresh_summary(self):
         while self.summary_layout.count():
@@ -88,21 +144,40 @@ class CashCutView(QWidget):
 
         last = get_last_cut()
         title = QLabel("ÚLTIMO CORTE")
-        title.setStyleSheet("color:#82778F;font-size:10px;font-weight:800;background:transparent;")
+        title.setStyleSheet(
+            "color:#82778F;font-size:10px;font-weight:800;background:transparent;"
+        )
         self.summary_layout.addWidget(title)
 
         if last is None:
-            text = QLabel("Aún no se ha realizado ningún corte.")
-            text.setStyleSheet("color:#403849;font-size:13px;font-weight:700;background:transparent;")
+            text = QLabel(
+                "Aún no se ha realizado ningún corte. "
+                "Las entradas y ventas comenzarán a formar el primer periodo."
+            )
+            text.setStyleSheet(
+                "color:#403849;font-size:13px;font-weight:700;background:transparent;"
+            )
+            text.setWordWrap(True)
             self.summary_layout.addWidget(text)
         else:
             row = QHBoxLayout()
             text = QLabel(
-                "Corte #{} · {} · {}"
-                .format(last["id"], last["cut_type"], last["ended_at"])
+                "Corte #{} · {} · {} · Esperado {:,.2f} {} · Contado {:,.2f} {}"
+                .format(
+                    last["id"],
+                    last["cut_type"],
+                    last["ended_at"],
+                    last["expected_cash"],
+                    last["cash_currency_code"],
+                    last["counted_cash"] or 0,
+                    last["cash_currency_code"],
+                )
             )
-            text.setStyleSheet("color:#403849;font-size:13px;font-weight:700;background:transparent;")
+            text.setStyleSheet(
+                "color:#403849;font-size:13px;font-weight:700;background:transparent;"
+            )
             row.addWidget(text, 1)
+
             view = GlassButton("Ver corte", variant=GlassButton.OUTLINE)
             view.setFixedWidth(105)
             view.clicked.connect(
@@ -114,6 +189,7 @@ class CashCutView(QWidget):
     def _refresh_pending(self):
         self.pending_list.clear()
         pending = get_pending_technical_repairs()
+
         if not pending:
             item = QListWidgetItem("No hay POS Técnico pendientes.")
             item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
@@ -124,9 +200,12 @@ class CashCutView(QWidget):
             row = QWidget()
             layout = QHBoxLayout(row)
             layout.setContentsMargins(6, 4, 6, 4)
+
             info = QVBoxLayout()
             folio = QLabel(repair["folio"])
-            folio.setStyleSheet("color:#332B3B;font-size:13px;font-weight:750;background:transparent;")
+            folio.setStyleSheet(
+                "color:#332B3B;font-size:13px;font-weight:750;background:transparent;"
+            )
             desc = QLabel(
                 "{} · $ {:,.2f} {}".format(
                     repair["failure_description"] or "Reparación",
@@ -134,7 +213,9 @@ class CashCutView(QWidget):
                     repair["currency_code"],
                 )
             )
-            desc.setStyleSheet("color:#77707E;font-size:11px;background:transparent;")
+            desc.setStyleSheet(
+                "color:#77707E;font-size:11px;background:transparent;"
+            )
             info.addWidget(folio)
             info.addWidget(desc)
             layout.addLayout(info, 1)
@@ -151,6 +232,55 @@ class CashCutView(QWidget):
             self.pending_list.addItem(item)
             self.pending_list.setItemWidget(item, row)
 
+    def _refresh_history(self):
+        self.history_list.clear()
+        history = get_cut_history(limit=12)
+
+        if not history:
+            item = QListWidgetItem("Todavía no hay cortes guardados.")
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+            self.history_list.addItem(item)
+            return
+
+        for cut in history:
+            row = QWidget()
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(6, 2, 6, 2)
+
+            info = QVBoxLayout()
+            title = QLabel(
+                "Corte #{} · {}".format(cut["id"], cut["ended_at"] or "Sin fecha")
+            )
+            title.setStyleSheet(
+                "color:#332B3B;font-size:12px;font-weight:750;background:transparent;"
+            )
+            detail = QLabel(
+                "Esperado {:,.2f} {} · Contado {:,.2f} · Diferencia {:+,.2f}".format(
+                    cut["expected_cash"],
+                    cut["currency_code"],
+                    cut["counted_cash"] or 0,
+                    cut["difference"] or 0,
+                )
+            )
+            detail.setStyleSheet(
+                "color:#77707E;font-size:10px;background:transparent;"
+            )
+            info.addWidget(title)
+            info.addWidget(detail)
+            layout.addLayout(info, 1)
+
+            view = GlassButton("Abrir", variant=GlassButton.GHOST)
+            view.setFixedWidth(78)
+            view.clicked.connect(
+                lambda checked=False, cut_id=cut["id"]: self._open_cut_detail(cut_id)
+            )
+            layout.addWidget(view)
+
+            item = QListWidgetItem()
+            item.setSizeHint(row.sizeHint())
+            self.history_list.addItem(item)
+            self.history_list.setItemWidget(item, row)
+
     def _open_cut_detail(self, cut_id):
         try:
             detail = CashCutDetailDialog(cut_id, self)
@@ -164,24 +294,161 @@ class CashCutView(QWidget):
 
     def _create_cut(self):
         try:
+            preview = get_open_cash_preview()
+            dialog = GlassDialog(parent=self, title="Cerrar corte")
+            dialog.setMinimumSize(500, 340)
+            dialog.resize(560, 390)
+
+            layout = QVBoxLayout(dialog)
+            layout.setContentsMargins(30, 26, 30, 26)
+            layout.setSpacing(12)
+
+            title = QLabel("CUADRE DE EFECTIVO")
+            title.setStyleSheet(
+                "color:#292631;font-size:18px;font-weight:800;background:transparent;"
+            )
+            title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            info = QLabel(
+                "Antes de cerrar, cuenta físicamente el efectivo de la caja.\n\n"
+                "Fondo inicial:  {:,.2f} {}\n"
+                "Entradas:       {:,.2f} {}\n"
+                "Salidas:        -{:,.2f} {}\n"
+                "────────────────────────\n"
+                "EFECTIVO ESPERADO: {:,.2f} {}"
+                .format(
+                    preview["opening_cash"], preview["currency_code"],
+                    preview["cash_in"], preview["currency_code"],
+                    preview["cash_out"], preview["currency_code"],
+                    preview["expected_cash"], preview["currency_code"],
+                )
+            )
+            info.setStyleSheet(
+                "color:#5E5668;font-size:12px;background:transparent;"
+            )
+            info.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(title)
+            layout.addWidget(info)
+
+            counted = QDoubleSpinBox()
+            counted.setDecimals(2)
+            counted.setRange(0, 999999999)
+            counted.setValue(preview["expected_cash"])
+            counted.setPrefix("$ ")
+            counted.setSuffix(" MXN")
+            counted.setMinimumHeight(44)
+            counted.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(counted)
+
+            hint = QLabel(
+                "La diferencia se conservará en el corte como sobrante o faltante. "
+                "No modifica las ventas."
+            )
+            hint.setWordWrap(True)
+            hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            hint.setStyleSheet(
+                "color:#82778F;font-size:10px;background:transparent;"
+            )
+            layout.addWidget(hint)
+
+            buttons = QHBoxLayout()
+            cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+            accept = GlassButton("Cerrar corte", variant=GlassButton.PRIMARY)
+            cancel.clicked.connect(dialog.reject)
+            accept.clicked.connect(dialog.accept)
+            buttons.addWidget(cancel)
+            buttons.addStretch(1)
+            buttons.addWidget(accept)
+            layout.addLayout(buttons)
+
+            if dialog.exec() != dialog.DialogCode.Accepted:
+                return
+
             cut = create_cash_cut(
                 created_by=(self.user or {}).get("id"),
+                counted_cash=counted.value(),
             )
-        except Exception as exc:
-            GlassMessageBox.critical(self, "No se pudo realizar el corte", str(exc))
-            return
-
-        self.refresh_data()
-
-        try:
-            detail = CashCutDetailDialog(cut["id"], self)
-            detail.exec()
         except Exception as exc:
             GlassMessageBox.critical(
                 self,
-                "Corte realizado",
-                "El corte fue guardado correctamente, pero no se pudo abrir "
-                f"su detalle.\n\n{exc}",
+                "No se pudo realizar el corte",
+                str(exc),
+            )
+            return
+
+        self.refresh_data()
+        self._open_cut_detail(cut["id"])
+        self.refresh_requested.emit()
+
+    def _register_manual_cash(self, movement_type):
+        title = "Entrada de efectivo" if movement_type == "INGRESO" else "Salida de efectivo"
+        dialog = GlassDialog(parent=self, title=title)
+        dialog.setMinimumSize(470, 300)
+        dialog.resize(520, 340)
+
+        layout = QVBoxLayout(dialog)
+        layout.setContentsMargins(30, 26, 30, 26)
+        layout.setSpacing(12)
+
+        heading = QLabel(title.upper())
+        heading.setStyleSheet(
+            "color:#292631;font-size:18px;font-weight:800;background:transparent;"
+        )
+        heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        amount = QDoubleSpinBox()
+        amount.setDecimals(2)
+        amount.setRange(0.01, 999999999)
+        amount.setPrefix("$ ")
+        amount.setSuffix(" MXN")
+        amount.setMinimumHeight(42)
+
+        reference = QLineEdit()
+        reference.setPlaceholderText(
+            "Motivo o descripción, por ejemplo: Fondo adicional"
+        )
+
+        hint = QLabel(
+            "El movimiento se registrará como efectivo y quedará incluido "
+            "en el próximo corte."
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet(
+            "color:#82778F;font-size:10px;background:transparent;"
+        )
+        hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        buttons = QHBoxLayout()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        save = GlassButton("Registrar", variant=GlassButton.PRIMARY)
+        cancel.clicked.connect(dialog.reject)
+        save.clicked.connect(dialog.accept)
+
+        layout.addWidget(heading)
+        layout.addWidget(amount)
+        layout.addWidget(reference)
+        layout.addWidget(hint)
+        buttons.addWidget(cancel)
+        buttons.addStretch(1)
+        buttons.addWidget(save)
+        layout.addLayout(buttons)
+
+        if dialog.exec() != dialog.DialogCode.Accepted:
+            return
+
+        try:
+            register_cash_movement(
+                movement_type,
+                amount.value(),
+                reference.text(),
+                created_by=(self.user or {}).get("id"),
+            )
+            self.refresh_data()
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudo registrar el movimiento",
+                str(exc),
             )
 
     def _open_pending(self, order_id):
