@@ -3,7 +3,7 @@ from PySide6.QtGui import QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
-from app.services.cash_cut_service import get_cash_cut
+from app.services.cash_cut_service import get_cash_cut, get_cut_technical_summary
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -21,6 +21,7 @@ class CashCutDetailDialog(QDialog):
         self.setModal(True)
         self.resize(900, 720)
         self.setMinimumSize(760, 620)
+        self.technical_summary = get_cut_technical_summary(cut_id)
         self._build_ui()
 
     def _build_ui(self):
@@ -101,6 +102,29 @@ class CashCutDetailDialog(QDialog):
                     bold_value=True,
                 )
         content_layout.addWidget(summary_card)
+
+        technical_card = GlassCard(radius=18, shadow=True, tint="soft")
+        technical = QVBoxLayout(technical_card)
+        technical.setContentsMargins(18, 14, 18, 14)
+        self._add_section_title(technical, "RESULTADO DE REPARACIONES")
+
+        if not self.technical_summary:
+            empty = QLabel("No hay cierres técnicos incluidos en este corte.")
+            empty.setStyleSheet("color:#77707E;font-size:12px;background:transparent;")
+            technical.addWidget(empty)
+        else:
+            for item in self.technical_summary:
+                self._add_line(
+                    technical,
+                    item["folio"],
+                    f"Venta {item['sale']:,.2f} {item['currency_code']} · "
+                    f"Mano de obra {item['labor']:,.2f} · "
+                    f"Piezas {item['parts_cost']:,.2f} · "
+                    f"Otros costos {item['other_costs']:,.2f} · "
+                    f"Resultado {item['result']:,.2f}",
+                    bold_value=True,
+                )
+        content_layout.addWidget(technical_card)
 
         pending_card = GlassCard(radius=18, shadow=True, tint="soft")
         pending = QVBoxLayout(pending_card)
