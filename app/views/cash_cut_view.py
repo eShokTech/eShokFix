@@ -1,5 +1,5 @@
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
 
 from app.services.cash_cut_service import (
     create_cash_cut,
@@ -10,6 +10,7 @@ from app.services.cash_cut_service import (
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.views.cash_cut_detail_view import CashCutDetailDialog
 from app.views.repair_technical_pos_view import RepairTechnicalPOSDialog
 
 
@@ -149,18 +150,18 @@ class CashCutView(QWidget):
             GlassMessageBox.critical(self, "No se pudo realizar el corte", str(exc))
             return
 
-        movement_count = len(cut["summary"])
-        pending_count = len(cut["pending_technical"])
-        GlassMessageBox.information(
-            self,
-            "Corte realizado",
-            "Corte #{} registrado correctamente.\n"
-            "{} grupo(s) de movimientos incluidos.\n"
-            "{} POS Técnico pendiente(s) detectado(s).".format(
-                cut["id"], movement_count, pending_count
-            ),
-        )
         self.refresh_data()
+
+        try:
+            detail = CashCutDetailDialog(cut["id"], self)
+            detail.exec()
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "Corte realizado",
+                "El corte fue guardado correctamente, pero no se pudo abrir "
+                f"su detalle.\n\n{exc}",
+            )
 
     def _open_pending(self, order_id):
         try:
