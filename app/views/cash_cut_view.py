@@ -93,13 +93,23 @@ class CashCutView(QWidget):
 
         if last is None:
             text = QLabel("Aún no se ha realizado ningún corte.")
+            text.setStyleSheet("color:#403849;font-size:13px;font-weight:700;background:transparent;")
+            self.summary_layout.addWidget(text)
         else:
+            row = QHBoxLayout()
             text = QLabel(
                 "Corte #{} · {} · {}"
                 .format(last["id"], last["cut_type"], last["ended_at"])
             )
-        text.setStyleSheet("color:#403849;font-size:13px;font-weight:700;background:transparent;")
-        self.summary_layout.addWidget(text)
+            text.setStyleSheet("color:#403849;font-size:13px;font-weight:700;background:transparent;")
+            row.addWidget(text, 1)
+            view = GlassButton("Ver corte", variant=GlassButton.OUTLINE)
+            view.setFixedWidth(105)
+            view.clicked.connect(
+                lambda _=False, cut_id=last["id"]: self._open_cut_detail(cut_id)
+            )
+            row.addWidget(view)
+            self.summary_layout.addLayout(row)
 
     def _refresh_pending(self):
         self.pending_list.clear()
@@ -140,6 +150,17 @@ class CashCutView(QWidget):
             item.setSizeHint(row.sizeHint())
             self.pending_list.addItem(item)
             self.pending_list.setItemWidget(item, row)
+
+    def _open_cut_detail(self, cut_id):
+        try:
+            detail = CashCutDetailDialog(cut_id, self)
+            detail.exec()
+        except Exception as exc:
+            GlassMessageBox.critical(
+                self,
+                "No se pudo abrir el corte",
+                str(exc),
+            )
 
     def _create_cut(self):
         try:
