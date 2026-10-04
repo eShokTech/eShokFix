@@ -123,18 +123,18 @@ def get_cut_summary(cut_id, connection=None):
 
 
 def get_cut_technical_summary(cut_id, connection=None):
-    """Resumen técnico de las reparaciones incluidas en un corte."""
+    """Resumen técnico neto de las reparaciones incluidas en un corte."""
     owns = connection is None
     if owns:
         connection = get_connection()
     try:
         rows = connection.execute(
-            """
+            f"""
             SELECT
                 so.id,
                 so.folio,
-                so.price,
-                so.currency_code,
+                fo.total,
+                fo.currency_code,
                 rto.direct_cost_total,
                 rto.result_amount,
                 COALESCE((
@@ -162,39 +162,52 @@ def get_cut_technical_summary(cut_id, connection=None):
                       AND rpu.active = 1
                 ), 0) AS parts_cost,
                 CASE
-                    WHEN EXISTS (
-                        SELECT 1
+                    WHEN rev.id IN (
+                        SELECT DISTINCT cm2.financial_operation_id
                         FROM cash_cut_movements AS ccm2
                         JOIN cash_movements AS cm2
                           ON cm2.id = ccm2.cash_movement_id
-                        JOIN financial_operations AS rev
-                          ON rev.id = cm2.financial_operation_id
-                        JOIN financial_operation_reversals AS fr
-                          ON fr.reversal_operation_id = rev.id
                         WHERE ccm2.cut_id = ?
-                          AND rev.service_order_id = so.id
+                          AND cm2.financial_operation_id IS NOT NULL
                     )
                     THEN -1
                     ELSE 1
                 END AS result_sign
-            FROM cash_cut_movements AS ccm
-            JOIN cash_movements AS cm
-              ON cm.id = ccm.cash_movement_id
-            JOIN financial_operations AS fo
-              ON fo.id = cm.financial_operation_id
+            FROM financial_operations AS fo
+            LEFT JOIN financial_operation_reversals AS fr
+              ON fr.original_operation_id = fo.id
+            LEFT JOIN financial_operations AS rev
+              ON rev.id = fr.reversal_operation_id
             JOIN service_orders AS so
               ON so.id = fo.service_order_id
             JOIN repair_technical_operations AS rto
               ON rto.service_order_id = so.id
              AND rto.status = 'CLOSED'
-            WHERE ccm.cut_id = ?
-              AND fo.status = 'CLOSED'
+            WHERE fo.status = 'CLOSED'
               AND UPPER(COALESCE(fo.operation_type, '')) = 'REPARACION'
-            GROUP BY so.id, so.folio, so.price, so.currency_code,
-                     rto.id, rto.direct_cost_total, rto.result_amount
+              AND (
+                  fo.id IN (
+                      SELECT DISTINCT cm.financial_operation_id
+                      FROM cash_cut_movements AS ccm
+                      JOIN cash_movements AS cm
+                        ON cm.id = ccm.cash_movement_id
+                      WHERE ccm.cut_id = ?
+                        AND cm.financial_operation_id IS NOT NULL
+                  )
+                  OR rev.id IN (
+                      SELECT DISTINCT cm3.financial_operation_id
+                      FROM cash_cut_movements AS ccm3
+                      JOIN cash_movements AS cm3
+                        ON cm3.id = ccm3.cash_movement_id
+                      WHERE ccm3.cut_id = ?
+                        AND cm3.financial_operation_id IS NOT NULL
+                  )
+              )
+            GROUP BY so.id, so.folio, fo.id, fo.total, fo.currency_code,
+                     rto.id, rto.direct_cost_total, rto.result_amount, rev.id
             ORDER BY so.id
             """,
-            (cut_id, cut_id),
+            (cut_id, cut_id, cut_id),
         ).fetchall()
         return [
             {
