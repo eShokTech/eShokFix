@@ -231,7 +231,7 @@ def get_cut_technical_summary(cut_id, connection=None):
 
 
 def get_cut_normal_pos_totals(cut_id, connection=None):
-    """Ventas y costo histórico de productos del POS Normal."""
+    """Ventas y costo histórico de productos del POS Normal, netos de reversos."""
     owns = connection is None
     if owns:
         connection = get_connection()
@@ -241,29 +241,61 @@ def get_cut_normal_pos_totals(cut_id, connection=None):
             SELECT
                 COALESCE(SUM(
                     CASE
-                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
-                        THEN nsi.line_total
-                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'REVERSAL'
+                        WHEN rev.id IN (
+                            SELECT DISTINCT cm2.financial_operation_id
+                            FROM cash_cut_movements AS ccm2
+                            JOIN cash_movements AS cm2
+                              ON cm2.id = ccm2.cash_movement_id
+                            WHERE ccm2.cut_id = ?
+                              AND cm2.financial_operation_id IS NOT NULL
+                        )
                         THEN -nsi.line_total
-                        ELSE 0
+                        ELSE nsi.line_total
                     END
                 ), 0),
                 COALESCE(SUM(
                     CASE
-                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
-                        THEN nsi.quantity * nsi.unit_cost
-                        WHEN UPPER(COALESCE(fo.operation_type, '')) = 'REVERSAL'
+                        WHEN rev.id IN (
+                            SELECT DISTINCT cm3.financial_operation_id
+                            FROM cash_cut_movements AS ccm3
+                            JOIN cash_movements AS cm3
+                              ON cm3.id = ccm3.cash_movement_id
+                            WHERE ccm3.cut_id = ?
+                              AND cm3.financial_operation_id IS NOT NULL
+                        )
                         THEN -(nsi.quantity * nsi.unit_cost)
-                        ELSE 0
+                        ELSE nsi.quantity * nsi.unit_cost
                     END
                 ), 0)
             FROM normal_sale_items AS nsi
             JOIN financial_operations AS fo
               ON fo.id = nsi.financial_operation_id
+            LEFT JOIN financial_operation_reversals AS fr
+              ON fr.original_operation_id = fo.id
+            LEFT JOIN financial_operations AS rev
+              ON rev.id = fr.reversal_operation_id
             WHERE fo.status = 'CLOSED'
-              AND fo.id IN ({_operation_cut_subquery()})
+              AND UPPER(COALESCE(fo.operation_type, '')) = 'VENTA'
+              AND (
+                  fo.id IN (
+                      SELECT DISTINCT cm.financial_operation_id
+                      FROM cash_cut_movements AS ccm
+                      JOIN cash_movements AS cm
+                        ON cm.id = ccm.cash_movement_id
+                      WHERE ccm.cut_id = ?
+                        AND cm.financial_operation_id IS NOT NULL
+                  )
+                  OR rev.id IN (
+                      SELECT DISTINCT cm4.financial_operation_id
+                      FROM cash_cut_movements AS ccm4
+                      JOIN cash_movements AS cm4
+                        ON cm4.id = ccm4.cash_movement_id
+                      WHERE ccm4.cut_id = ?
+                        AND cm4.financial_operation_id IS NOT NULL
+                  )
+              )
             """,
-            (cut_id,),
+            (cut_id, cut_id, cut_id, cut_id),
         ).fetchone()
         sales = _money(row[0])
         cost = _money(row[1])
