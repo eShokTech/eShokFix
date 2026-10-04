@@ -362,10 +362,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         head = QHBoxLayout()
         title_box = QVBoxLayout()
-        title = QLabel("COSTOS DIRECTOS")
+        title = QLabel("MANO DE OBRA Y OTROS COSTOS")
         title.setObjectName("SectionTitle")
         hint = QLabel(
-            "Solo costos propios de esta reparación. No incluye renta, luz, préstamos, administración ni impuestos."
+            "La mano de obra es ingreso del negocio. Aquí solo se registran además los costos directos reales de esta reparación."
         )
         hint.setObjectName("SectionHint")
         hint.setWordWrap(True)
@@ -657,6 +657,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._repair = repair_combo
         row._label = label
         row._amount = amount
+        row._concept_type = "LABOR" if default_label else "OTHER"
         self.cost_rows.append(row)
         self.costs_container.addWidget(row)
         self._refresh_totals()
@@ -722,7 +723,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             if not label:
                 raise ValueError("Cada costo directo requiere un concepto.")
             costs.append({
-                "concept_type": "LABOR" if label.casefold() == "mano de obra" else "OTHER",
+                "concept_type": row._concept_type,
                 "label": label,
                 "amount": amount,
                 "repair_item_id": row._repair.currentData(),
