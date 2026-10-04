@@ -70,6 +70,7 @@ class CashCutDetailDialog(QDialog):
         self._add_cash_section(content_layout)
         self._add_sales_section(content_layout)
         self._add_repair_section(content_layout)
+        self._add_returns_section(content_layout)
         self._add_movements_section(content_layout)
         self._add_pending_section(content_layout)
 
@@ -295,6 +296,51 @@ class CashCutDetailDialog(QDialog):
 
         parent_layout.addWidget(card)
 
+    def _add_returns_section(self, parent_layout):
+        rows = [
+            item
+            for item in (self.cut.get("movements") or [])
+            if item["operation_type"].upper() in {"REVERSAL", "DEVOLUCION"}
+        ]
+
+        card = GlassCard(radius=18, shadow=True, tint="soft")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(18, 14, 18, 14)
+        self._add_section_title(layout, "DEVOLUCIONES Y REVERSOS")
+
+        if not rows:
+            label = QLabel("No hubo devoluciones ni reversos en este corte.")
+            label.setStyleSheet(
+                "color:#77707E;font-size:11px;background:transparent;"
+            )
+            layout.addWidget(label)
+        else:
+            for item in rows:
+                signed = (
+                    item["amount"]
+                    if item["movement_type"].upper() == "INGRESO"
+                    else -item["amount"]
+                )
+                reference = (
+                    item["reference"]
+                    or item["operation_number"]
+                    or item["operation_type"]
+                    or "Movimiento"
+                )
+                self._add_line(
+                    layout,
+                    "{} · {}".format(item["created_at"], reference),
+                    self._money_text(
+                        signed,
+                        item["currency_code"],
+                        signed=True,
+                    ),
+                    bold_value=True,
+                )
+
+        parent_layout.addWidget(card)
+
+
     def _add_movements_section(self, parent_layout):
         card = GlassCard(radius=18, shadow=True, tint="soft")
         layout = QVBoxLayout(card)
@@ -481,7 +527,26 @@ class CashCutDetailDialog(QDialog):
             f"<p>Ventas: {normal.get('sales', 0):,.2f} MXN</p>",
             f"<p>Costo de productos: {normal.get('cost', 0):,.2f} MXN</p>",
             f"<p>Resultado POS Normal: {normal.get('result', 0):,.2f} MXN</p>",
-            "<h2>Movimientos</h2>",
+            "<h2>Devoluciones y reversos</h2>",
+        ])
+        
+        returns = [
+            item
+            for item in (self.cut.get("movements") or [])
+            if item["operation_type"].upper() in {"REVERSAL", "DEVOLUCION"}
+        ]
+        if returns:
+            for item in returns:
+                signed = item["amount"] if item["movement_type"].upper() == "INGRESO" else -item["amount"]
+                reference = item["reference"] or item["operation_number"] or item["operation_type"] or "Movimiento"
+                lines.append(
+                    f"<p>{item['created_at']} · {reference} · "
+                    f"{signed:+,.2f} {item['currency_code']}</p>"
+                )
+        else:
+            lines.append("<p>No hubo devoluciones ni reversos.</p>")
+
+        lines.append("<h2>Movimientos</h2>")
         ])
 
         for item in self.cut.get("movements") or []:
