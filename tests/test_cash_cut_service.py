@@ -45,6 +45,9 @@ def connection():
     conn.executescript(
         (ROOT / "migrations" / "029_cash_cuts.sql").read_text(encoding="utf-8")
     )
+    conn.executescript(
+        (ROOT / "migrations" / "046_cash_cut_closure_totals.sql").read_text(encoding="utf-8")
+    )
     conn.execute("INSERT INTO users (username, password_hash) VALUES ('admin', 'x')")
     conn.commit()
     return conn
@@ -117,5 +120,72 @@ def test_second_cut_does_not_recount_previous_movements():
 
         assert first["summary"][0]["amount"] == 500
         assert second["summary"][0]["amount"] == 300
+    finally:
+        conn.close()
+
+
+def test_cut_persists_expected_counted_and_difference():
+    conn = connection()
+    try:
+        conn.execute(
+            """
+            INSERT INTO cash_movements
+                (movement_type, payment_method, currency_code, amount, reference, created_by)
+            VALUES ('INGRESO', 'EFECTIVO', 'MXN', 1000, 'Fondo inicial', 1)
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO cash_movements
+                (movement_type, payment_method, currency_code, amount, reference, created_by)
+            VALUES ('SALIDA', 'EFECTIVO', 'MXN', 100, 'Compra', 1)
+            """
+        )
+        conn.commit()
+
+        cut = cash_cut_service.create_cash_cut(
+            created_by=1,
+            counted_cash=850,
+            connection=conn,
+        )
+
+        assert cut["opening_cash"] == 0
+        assert cut["expected_cash"] == 900
+        assert cut["counted_cash"] == 850
+        assert cut["cash_difference"] == -50
+        assert cut["cash"]["difference"] == -50
+    finally:
+        conn.close()
+
+
+def test_manual_cash_movement_is_captured_only_in_next_cut():
+    conn = connection()
+    try:
+        first = cash_cut_service.create_cash_cut(
+            created_by=1,
+            counted_cash=500,
+            connection=conn,
+        )
+        assert first["summary"] == []
+
+        cash_cut_service.register_cash_movement(
+            "INGRESO",
+            200,
+            "Fondo adicional",
+            created_by=1,
+            connection=conn,
+        )
+        conn.commit()
+
+        second = cash_cut_service.create_cash_cut(
+            created_by=1,
+            counted_cash=700,
+            connection=conn,
+        )
+
+        assert len(second["movements"]) == 1
+        assert second["movements"][0]["reference"] == "Fondo adicional"
+        assert second["cash"]["opening_cash"] == 500
+        assert second["cash"]["expected_cash"] == 700
     finally:
         conn.close()
