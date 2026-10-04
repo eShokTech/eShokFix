@@ -547,7 +547,6 @@ class CashCutDetailDialog(QDialog):
             lines.append("<p>No hubo devoluciones ni reversos.</p>")
 
         lines.append("<h2>Movimientos</h2>")
-        ])
 
         for item in self.cut.get("movements") or []:
             signed = item["amount"] if item["movement_type"].upper() == "INGRESO" else -item["amount"]
