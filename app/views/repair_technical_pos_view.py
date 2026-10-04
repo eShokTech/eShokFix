@@ -722,7 +722,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             if not label:
                 raise ValueError("Cada costo directo requiere un concepto.")
             costs.append({
-                "concept_type": "OTHER",
+                "concept_type": "LABOR" if label.casefold() == "mano de obra" else "OTHER",
                 "label": label,
                 "amount": amount,
                 "repair_item_id": row._repair.currentData(),
@@ -734,7 +734,11 @@ class RepairTechnicalPOSDialog(GlassDialog):
         for row in self.part_rows:
             qty = row._qty.value()
             part_cost += qty * row._cost.value()
-        cost_total = sum(row._amount.value() for row in self.cost_rows)
+        cost_total = sum(
+            row._amount.value()
+            for row in self.cost_rows
+            if row._label.text().strip().casefold() != "mano de obra"
+        )
         return round(part_cost + cost_total, 2)
 
     def _refresh_totals(self):
