@@ -168,10 +168,10 @@ def test_technical_operation_calculates_real_result_and_consumes_multiple_parts(
         connection=connection,
     )
 
-    # 200 + (2 * 20) + 100 + 50 = 390; venta 700; resultado 310.
-    assert result["direct_cost_total"] == pytest.approx(390)
-    assert result["profit_amount"] == pytest.approx(310)
-    assert result["result_amount"] == pytest.approx(310)
+    # La mano de obra es ingreso del negocio: 200 + (2 * 20) + 50 = 290.
+    assert result["direct_cost_total"] == pytest.approx(290)
+    assert result["profit_amount"] == pytest.approx(410)
+    assert result["result_amount"] == pytest.approx(410)
     assert result["status"] == "CLOSED"
     assert inventory_service.get_inventory_item(first.id, connection).stock == pytest.approx(1)
     assert inventory_service.get_inventory_item(second.id, connection).stock == pytest.approx(3)
@@ -307,13 +307,15 @@ def test_technical_costs_and_parts_can_belong_to_individual_repairs(connection):
     first_financial = next(x for x in breakdown["items"] if x["id"] == first["id"])
     second_financial = next(x for x in breakdown["items"] if x["id"] == second["id"])
 
-    assert first_financial["direct_cost_total"] == pytest.approx(100)
-    assert first_financial["result_amount"] == pytest.approx(600)
-    assert second_financial["direct_cost_total"] == pytest.approx(150)
-    assert second_financial["result_amount"] == pytest.approx(150)
+    assert first_financial["labor_total"] == pytest.approx(100)
+    assert first_financial["direct_cost_total"] == pytest.approx(0)
+    assert first_financial["result_amount"] == pytest.approx(700)
+    assert second_financial["labor_total"] == pytest.approx(50)
+    assert second_financial["direct_cost_total"] == pytest.approx(100)
+    assert second_financial["result_amount"] == pytest.approx(200)
     assert breakdown["sale_total"] == pytest.approx(1000)
-    assert breakdown["direct_cost_total"] == pytest.approx(250)
-    assert breakdown["result_total"] == pytest.approx(750)
+    assert breakdown["direct_cost_total"] == pytest.approx(100)
+    assert breakdown["result_total"] == pytest.approx(900)
 
 
 def test_percentage_sale_method_can_be_saved_on_technical_operation(connection):
