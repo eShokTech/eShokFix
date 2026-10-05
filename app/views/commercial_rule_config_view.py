@@ -9,6 +9,10 @@ from app.services.commercial_rules_service import (
     FIDELITY_BENEFIT_TYPE,
     FIDELITY_BENEFIT_VALUE,
     FIDELITY_ENABLED,
+    FIDELITY_MAX_USES_PER_CLIENT,
+    FIDELITY_MIN_OPERATIONS,
+    FIDELITY_MIN_PURCHASE,
+    FIDELITY_MIN_TOTAL_SPEND,
 )
 from app.services.config_service import get_setting, set_setting
 from app.ui.components.glass_button import GlassButton
@@ -111,13 +115,33 @@ class CommercialRuleConfigView(QWidget):
             self.benefit_value.setDecimals(2)
             self.benefit_value.setSingleStep(1)
 
+            self.min_purchase = QDoubleSpinBox()
+            self.min_purchase.setRange(0, 1000000)
+            self.min_purchase.setDecimals(2)
+
+            self.min_operations = QSpinBox()
+            self.min_operations.setRange(0, 1000000)
+
+            self.min_total_spend = QDoubleSpinBox()
+            self.min_total_spend.setRange(0, 100000000)
+            self.min_total_spend.setDecimals(2)
+
+            self.max_uses = QSpinBox()
+            self.max_uses.setRange(0, 1000000)
+            self.max_uses.setSpecialValueText("Sin límite")
+
             self.value_label = QLabel("Beneficio")
-            benefit_form.addRow(self.value_label, self.benefit_value)
             benefit_form.addRow("Tipo de beneficio", self.benefit_type)
+            benefit_form.addRow(self.value_label, self.benefit_value)
+            benefit_form.addRow("Compra mínima", self.min_purchase)
+            benefit_form.addRow("Operaciones mínimas", self.min_operations)
+            benefit_form.addRow("Gasto acumulado mínimo", self.min_total_spend)
+            benefit_form.addRow("Usos máximos por cliente", self.max_uses)
             form_layout.addLayout(benefit_form)
 
             note = QLabel(
-                "El beneficio de fidelidad usa únicamente importe fijo o porcentaje. "
+                "Las condiciones son opcionales y se evalúan de forma independiente. "
+                "Ejemplo: gasto acumulado mínimo de $5,000 y beneficio fijo de $200. "
                 "No hay puntos ni fórmulas ocultas."
             )
             note.setObjectName("hint")
@@ -160,8 +184,16 @@ class CommercialRuleConfigView(QWidget):
             self.benefit_type.setCurrentIndex(index if index >= 0 else 0)
             try:
                 self.benefit_value.setValue(float(get_setting(FIDELITY_BENEFIT_VALUE, "0") or 0))
+                self.min_purchase.setValue(float(get_setting(FIDELITY_MIN_PURCHASE, "0") or 0))
+                self.min_operations.setValue(int(get_setting(FIDELITY_MIN_OPERATIONS, "0") or 0))
+                self.min_total_spend.setValue(float(get_setting(FIDELITY_MIN_TOTAL_SPEND, "0") or 0))
+                self.max_uses.setValue(int(get_setting(FIDELITY_MAX_USES_PER_CLIENT, "0") or 0))
             except (TypeError, ValueError):
                 self.benefit_value.setValue(0)
+                self.min_purchase.setValue(0)
+                self.min_operations.setValue(0)
+                self.min_total_spend.setValue(0)
+                self.max_uses.setValue(0)
         else:
             self.enabled_button.setChecked(_bool_setting(CREDIT_ENABLED))
             try:
@@ -197,6 +229,10 @@ class CommercialRuleConfigView(QWidget):
             set_setting(FIDELITY_ENABLED, "1" if self.enabled_button.isChecked() else "0")
             set_setting(FIDELITY_BENEFIT_TYPE, self.benefit_type.currentData())
             set_setting(FIDELITY_BENEFIT_VALUE, f"{value:.2f}")
+            set_setting(FIDELITY_MIN_PURCHASE, f"{self.min_purchase.value():.2f}")
+            set_setting(FIDELITY_MIN_OPERATIONS, str(self.min_operations.value()))
+            set_setting(FIDELITY_MIN_TOTAL_SPEND, f"{self.min_total_spend.value():.2f}")
+            set_setting(FIDELITY_MAX_USES_PER_CLIENT, str(self.max_uses.value()))
             title = "Fidelidad"
         else:
             set_setting(CREDIT_ENABLED, "1" if self.enabled_button.isChecked() else "0")
