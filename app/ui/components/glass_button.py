@@ -10,6 +10,7 @@ from PySide6.QtCore import (
 )
 from PySide6.QtGui import (
     QColor,
+    QFontMetrics,
     QFont,
     QLinearGradient,
     QPainter,
@@ -36,6 +37,8 @@ class GlassButton(QPushButton):
         super().__init__(text, parent)
 
         self._variant = variant
+        self._icon_symbol = ""
+        self._icon_color = QColor(139, 88, 199, 255)
 
         self._hover_progress = 0.0
         self._press_progress = 0.0
@@ -167,6 +170,13 @@ class GlassButton(QPushButton):
     # =============================================================
     # Variant
     # =============================================================
+
+    def set_icon_symbol(self, symbol, color=None):
+        """Set a compact colored visual icon rendered inside the button."""
+        self._icon_symbol = symbol or ""
+        if color is not None:
+            self._icon_color = color if isinstance(color, QColor) else QColor(color)
+        self.update()
 
     def set_variant(self, variant):
         self._variant = variant
@@ -869,19 +879,35 @@ class GlassButton(QPushButton):
                 )
 
         # ---------------------------------------------------------
-        # Text.
+        # Icon + text.
         # ---------------------------------------------------------
 
-        painter.setPen(
-            colors["text"]
-        )
+        painter.setFont(self.font())
+        metrics = QFontMetrics(self.font())
+        text_width = metrics.horizontalAdvance(self.text())
+        icon_width = metrics.horizontalAdvance(self._icon_symbol) if self._icon_symbol else 0
+        gap = 7 if self._icon_symbol and self.text() else 0
+        total_width = icon_width + gap + text_width
+        start_x = body.center().x() - total_width / 2.0
 
-        painter.setFont(
-            self.font()
-        )
+        if self._icon_symbol:
+            painter.setPen(self._icon_color)
+            painter.drawText(
+                int(start_x),
+                int(body.top()),
+                int(icon_width),
+                int(body.height()),
+                Qt.AlignmentFlag.AlignCenter,
+                self._icon_symbol,
+            )
+            start_x += icon_width + gap
 
+        painter.setPen(colors["text"])
         painter.drawText(
-            body,
+            int(start_x),
+            int(body.top()),
+            max(0, int(text_width)),
+            int(body.height()),
             Qt.AlignmentFlag.AlignCenter,
             self.text(),
         )
