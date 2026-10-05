@@ -1054,7 +1054,8 @@ class NormalPOSView(QWidget):
         dialog = ClientSelectDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.client_id = dialog.client_id
-            self.header_client_label.setText(dialog.client_name)\n            self.client_summary_label.setText(dialog.client_name)
+            self.header_client_label.setText(dialog.client_name)
+            self.client_summary_label.setText(dialog.client_name)
 
     def clear_cart(self):
         self.cart.clear()
@@ -1117,7 +1118,8 @@ class NormalPOSView(QWidget):
             self.clear_cart()
             self.client_id = None
             self.sale_notes = ""
-            self.header_client_label.setText("Cliente: Ocasional")\n            self.client_summary_label.setText("Cliente: Ocasional")
+            self.header_client_label.setText("Cliente: Ocasional")
+            self.client_summary_label.setText("Cliente: Ocasional")
             self.refresh_products()
 
 
