@@ -752,7 +752,7 @@ class GlassHeader(QWidget):
         right_layout.setContentsMargins(
             0,
             0,
-            0,
+            18,
             0,
         )
 
