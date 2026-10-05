@@ -19,6 +19,7 @@ from app.views.warranty_config_view import WarrantyConfigView
 from app.views.audit_view import AuditView
 from app.views.promotion_config_view import PromotionConfigView
 from app.views.ticket_config_view import TicketConfigView
+from app.views.commercial_rule_config_view import CommercialRuleConfigView
 
 
 class ConfigSectionPage(QWidget):
@@ -213,6 +214,8 @@ class ConfigView(QWidget):
                 [
                     ("🏪", "Empresa", "Datos e identidad del taller"),
                     ("👤", "Clientes", "Datos e historial"),
+                    ("❤️", "Fidelidad", "Beneficios para clientes"),
+                    ("💳", "Créditos", "Ventas y saldos a crédito"),
                     ("📦", "Inventario", "Productos, categorías y costos"),
                     ("🎁", "Promociones", "Promociones y beneficios"),
                 ],
@@ -298,6 +301,22 @@ class ConfigView(QWidget):
         elif key == "tickets e impresión":
             if key not in self._pages:
                 page = TicketConfigView()
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+
+        elif key == "fidelidad":
+            if key not in self._pages:
+                page = CommercialRuleConfigView("fidelity")
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+
+        elif key == "créditos":
+            if key not in self._pages:
+                page = CommercialRuleConfigView("credit")
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
