@@ -478,118 +478,91 @@ class NormalPOSView(QWidget):
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 18, 24, 18)
-        root.setSpacing(10)
+        root.setSpacing(9)
 
         # =====================================================
-        # ACCIONES PRINCIPALES DEL POS
-        # No desperdiciamos el espacio con un encabezado.
+        # ACCIONES PRINCIPALES
         # =====================================================
-        config_card = GlassCard(radius=22, shadow=True, tint="clear")
-        config = QVBoxLayout(config_card)
-        config.setContentsMargins(14, 12, 14, 12)
-        config.setSpacing(8)
-
-        config_title = QLabel("POS")
-        config_title.setStyleSheet(
-            "color:#6C4AB6;font-size:10px;font-weight:900;"
-            "letter-spacing:1px;background:transparent;"
-        )
-        config.addWidget(config_title)
-
-        top_row = QHBoxLayout()
-        top_row.setSpacing(7)
-        top_actions = [
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        for label, handler in [
             ("F2 · Clientes", self.select_client),
             ("F3 · Productos", self._visual_products),
             ("F4 · Inventario", self._visual_inventory),
             ("Reportes", lambda: self._visual_message(
                 "Reportes", "Espacio visual preparado para reportes del POS."
             )),
-        ]
-        for label, handler in top_actions:
+        ]:
             button = GlassButton(label, variant=GlassButton.SECONDARY)
-            button.setMinimumHeight(40)
+            button.setMinimumHeight(42)
             button.clicked.connect(handler)
-            top_row.addWidget(button, 1)
-        config.addLayout(top_row)
+            top.addWidget(button, 1)
+        root.addLayout(top)
 
-        second_row = QHBoxLayout()
-        second_row.setSpacing(7)
-        secondary_actions = [
+        # =====================================================
+        # BARRA DE PRODUCTOS + ENTER FISICO
+        # =====================================================
+        search_card = GlassCard(radius=20, shadow=True, tint="soft")
+        search_layout = QHBoxLayout(search_card)
+        search_layout.setContentsMargins(12, 10, 12, 10)
+        search_layout.setSpacing(8)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(
+            "Código de barras · SKU · Nombre del producto"
+        )
+        self.search.returnPressed.connect(self.add_search_product)
+        search_layout.addWidget(self.search, 1)
+
+        find = GlassButton("ENTER · Buscar / Agregar", variant=GlassButton.SECONDARY)
+        find.setMinimumWidth(190)
+        find.setMinimumHeight(42)
+        find.clicked.connect(self.add_search_product)
+        search_layout.addWidget(find)
+        root.addWidget(search_card)
+
+        # =====================================================
+        # HERRAMIENTAS DEL POS
+        # =====================================================
+        tools_card = GlassCard(radius=20, shadow=True, tint="clear")
+        tools_layout = QHBoxLayout(tools_card)
+        tools_layout.setContentsMargins(12, 10, 12, 10)
+        tools_layout.setSpacing(7)
+
+        tool_actions = [
+            ("INS · Varios", self._visual_misc),
+            ("Ctrl+P · Producto común", self.open_common_product),
+            ("F9 · Verificador", self.open_verifier),
+            ("F10 · Búsqueda", self.open_product_search),
+            ("F11 · Mayoreo", self._visual_wholesale),
             ("F7 · Entradas", self._visual_cash_in),
             ("F8 · Salidas", self._visual_cash_out),
-            ("F9 · Verificador", self.open_verifier),
-            ("F10 · Buscar", self.open_product_search),
-            ("F11 · Mayoreo", self._visual_wholesale),
-            ("Ctrl+P · Producto común", self.open_common_product),
+            ("DEL · Eliminar", self.remove_selected),
         ]
-        for label, handler in secondary_actions:
+        for label, handler in tool_actions:
             button = GlassButton(label, variant=GlassButton.GHOST)
             button.setMinimumHeight(38)
             button.clicked.connect(handler)
-            second_row.addWidget(button, 1)
-        config.addLayout(second_row)
-
-        root.addWidget(config_card)
+            tools_layout.addWidget(button, 1)
+        root.addWidget(tools_card)
 
         # =====================================================
-        # CUERPO
-        # IZQUIERDA = catálogo + ticket
-        # DERECHA = únicamente total + cobrar
+        # TABLA COMPLETA DEL POS
         # =====================================================
-        body = QHBoxLayout()
-        body.setSpacing(12)
+        table_card = GlassCard(radius=22, shadow=True, tint="soft")
+        table_layout = QVBoxLayout(table_card)
+        table_layout.setContentsMargins(12, 10, 12, 10)
+        table_layout.setSpacing(6)
 
-        left = GlassCard(radius=22, shadow=True, tint="soft")
-        ll = QVBoxLayout(left)
-        ll.setContentsMargins(16, 15, 16, 15)
-        ll.setSpacing(9)
-
-        catalog_title = QLabel("PRODUCTOS")
-        catalog_title.setStyleSheet(
-            "color:#6C4AB6;font-size:10px;font-weight:900;"
-            "letter-spacing:1px;background:transparent;"
-        )
-        ll.addWidget(catalog_title)
-
-        search_row = QHBoxLayout()
-        search_row.setSpacing(8)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText(
-            "F10 · Buscar por nombre, SKU o código de barras"
-        )
-        self.search.returnPressed.connect(self.add_search_product)
-        search_row.addWidget(self.search, 1)
-
-        find = GlassButton("Buscar", variant=GlassButton.SECONDARY)
-        find.setMinimumWidth(100)
-        find.clicked.connect(self.open_product_search)
-        search_row.addWidget(find)
-        ll.addLayout(search_row)
-
-        self.product_list = QListWidget()
-        self.product_list.itemDoubleClicked.connect(self.add_list_product)
-        ll.addWidget(self.product_list, 1)
-
-        ticket_header = QHBoxLayout()
-        ticket_title = QLabel("TICKET ACTUAL")
-        ticket_title.setStyleSheet(
-            "color:#6C4AB6;font-size:10px;font-weight:900;"
-            "letter-spacing:1px;background:transparent;"
-        )
-        ticket_header.addWidget(ticket_title)
-        ticket_header.addStretch()
-
-        article_delete = GlassButton("DEL · Eliminar", variant=GlassButton.GHOST)
-        article_delete.setMinimumHeight(36)
-        article_delete.clicked.connect(self.remove_selected)
-        ticket_header.addWidget(article_delete)
-        ll.addLayout(ticket_header)
-
-        self.cart_table = QTableWidget(0, 5)
-        self.cart_table.setHorizontalHeaderLabels(
-            ["PRODUCTO", "CANT.", "PRECIO", "IMPORTE", ""]
-        )
+        self.cart_table = QTableWidget(0, 6)
+        self.cart_table.setHorizontalHeaderLabels([
+            "CÓDIGO DE BARRAS",
+            "NOMBRE DE PRODUCTO",
+            "PRECIO DE VENTA",
+            "CANTIDAD",
+            "IMPORTE",
+            "EXISTENCIA",
+        ])
         self.cart_table.setSelectionBehavior(
             QAbstractItemView.SelectionBehavior.SelectRows
         )
@@ -599,78 +572,97 @@ class NormalPOSView(QWidget):
         self.cart_table.setEditTriggers(
             QAbstractItemView.EditTrigger.NoEditTriggers
         )
-        ll.addWidget(self.cart_table, 3)
+        header = self.cart_table.horizontalHeader()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, header.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, header.ResizeMode.Stretch)
+        header.setSectionResizeMode(2, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(3, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(4, header.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(5, header.ResizeMode.ResizeToContents)
+        table_layout.addWidget(self.cart_table, 1)
+        root.addWidget(table_card, 1)
 
-        notes_caption = QLabel("NOTAS DE LA VENTA")
-        notes_caption.setStyleSheet(
-            "color:#82778F;font-size:8px;font-weight:900;"
-            "letter-spacing:1px;background:transparent;"
-        )
-        ll.addWidget(notes_caption)
+        # =====================================================
+        # PIE: TICKETS A LA IZQUIERDA / COBRO A LA DERECHA
+        # =====================================================
+        footer = QHBoxLayout()
+        footer.setSpacing(12)
 
-        self.notes_input = QLineEdit()
-        self.notes_input.setPlaceholderText(
-            "Escribe una nota para el ticket (se guarda al cobrar)"
-        )
-        self.notes_input.textChanged.connect(
-            lambda value: setattr(self, "sale_notes", value)
-        )
-        ll.addWidget(self.notes_input)
-
-        # -----------------------------------------------------
-        # TICKETS PENDIENTES, ESQUINA INFERIOR IZQUIERDA
-        # -----------------------------------------------------
-        bottom_left = QHBoxLayout()
-        bottom_left.setSpacing(8)
+        ticket_tools = GlassCard(radius=20, shadow=True, tint="clear")
+        ticket_layout = QHBoxLayout(ticket_tools)
+        ticket_layout.setContentsMargins(12, 10, 12, 10)
+        ticket_layout.setSpacing(8)
 
         change = GlassButton("F5 · Cambiar", variant=GlassButton.SECONDARY)
         pending = GlassButton("F6 · Pendiente", variant=GlassButton.SECONDARY)
         delete_ticket = GlassButton("Eliminar", variant=GlassButton.DANGER)
-
         change.clicked.connect(self._visual_change_ticket)
         pending.clicked.connect(self._visual_park_ticket)
         delete_ticket.clicked.connect(self._visual_delete_ticket)
+        ticket_layout.addWidget(change)
+        ticket_layout.addWidget(pending)
+        ticket_layout.addWidget(delete_ticket)
+        ticket_layout.addStretch(1)
 
-        bottom_left.addWidget(change)
-        bottom_left.addWidget(pending)
-        bottom_left.addWidget(delete_ticket)
-        bottom_left.addStretch(1)
-        ll.addLayout(bottom_left)
+        notes = GlassCard(radius=20, shadow=False, tint="soft")
+        notes_layout = QHBoxLayout(notes)
+        notes_layout.setContentsMargins(10, 8, 10, 8)
+        notes_label = QLabel("NOTAS")
+        notes_label.setStyleSheet(
+            "color:#82778F;font-size:9px;font-weight:900;background:transparent;"
+        )
+        notes_layout.addWidget(notes_label)
+        self.notes_input = QLineEdit()
+        self.notes_input.setPlaceholderText("Nota de la venta")
+        self.notes_input.textChanged.connect(
+            lambda value: setattr(self, "sale_notes", value)
+        )
+        notes_layout.addWidget(self.notes_input, 1)
 
-        body.addWidget(left, 3)
+        left_footer = QVBoxLayout()
+        left_footer.setSpacing(6)
+        left_footer.addWidget(ticket_tools)
+        left_footer.addWidget(notes)
+        footer.addLayout(left_footer, 1)
 
-        # -----------------------------------------------------
-        # DERECHA: SOLO TOTAL + F12
-        # -----------------------------------------------------
-        right = GlassCard(radius=22, shadow=True, tint="clear")
-        rl = QVBoxLayout(right)
-        rl.setContentsMargins(18, 18, 18, 18)
-        rl.setSpacing(12)
+        right_footer = QVBoxLayout()
+        right_footer.setSpacing(6)
 
-        total_caption = QLabel("TOTAL A COBRAR")
-        total_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        total_row = GlassCard(radius=20, shadow=True, tint="clear")
+        total_layout = QHBoxLayout(total_row)
+        total_layout.setContentsMargins(18, 10, 18, 10)
+        total_caption = QLabel("TOTAL:")
         total_caption.setStyleSheet(
-            "color:#82778F;font-size:10px;font-weight:900;"
-            "letter-spacing:1px;background:transparent;"
+            "color:#82778F;font-size:12px;font-weight:900;background:transparent;"
         )
-        rl.addWidget(total_caption)
-
+        total_layout.addWidget(total_caption)
+        total_layout.addStretch(1)
         self.total = QLabel("$ 0.00")
-        self.total.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.total.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.total.setStyleSheet(
-            "color:#633FA0;font-size:48px;font-weight:900;background:transparent;"
+            "color:#633FA0;font-size:38px;font-weight:900;background:transparent;"
         )
-        rl.addWidget(self.total)
-
-        rl.addStretch(1)
+        total_layout.addWidget(self.total)
+        right_footer.addWidget(total_row)
 
         charge = StarChargeButton("F12 · COBRAR")
-        charge.setMinimumHeight(74)
+        charge.setMinimumHeight(68)
         charge.clicked.connect(self.open_checkout)
-        rl.addWidget(charge)
+        right_footer.addWidget(charge)
 
-        body.addWidget(right, 1)
-        root.addLayout(body, 1)
+        quick_actions = QHBoxLayout()
+        quick_actions.setSpacing(7)
+        reprint = GlassButton("Reimprimir último ticket", variant=GlassButton.GHOST)
+        sales = GlassButton("Ventas y devoluciones del día", variant=GlassButton.SECONDARY)
+        reprint.clicked.connect(self._visual_reprint)
+        sales.clicked.connect(self.open_ticket_history)
+        quick_actions.addWidget(reprint, 1)
+        quick_actions.addWidget(sales, 1)
+        right_footer.addLayout(quick_actions)
+        footer.addLayout(right_footer, 1)
+
+        root.addLayout(footer)
 
         self._style_pos_controls()
 
@@ -729,6 +721,9 @@ class NormalPOSView(QWidget):
 
     def _visual_message(self, title, message):
         GlassMessageBox.information(self, title, message)
+
+    def _visual_misc(self):
+        self._visual_message("INS · Varios", "Espacio preparado para artículos y operaciones varias.")
 
     def _visual_products(self):
         self._visual_message("F3 · Productos", "Espacio visual preparado para el catálogo y alta de productos.")
