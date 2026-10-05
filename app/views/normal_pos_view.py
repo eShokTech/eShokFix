@@ -845,7 +845,12 @@ class NormalPOSView(QWidget):
                 f"{item.stock:g}",
             ]
             for col, value in enumerate(values):
-                self.cart_table.setItem(row, col, QTableWidgetItem(value))
+                cell = QTableWidgetItem(value)
+                if col == 4:
+                    cell.setBackground(QColor(235, 220, 249, 190))
+                    cell.setForeground(QColor(92, 48, 145, 255))
+                    cell.setFont(cell.font())
+                self.cart_table.setItem(row, col, cell)
         self.total.setText(f"$ {total:,.2f}")
 
     def remove_selected(self):
