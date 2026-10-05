@@ -141,8 +141,7 @@ def get_cut_technical_summary(cut_id, connection=None):
                     SELECT SUM(rtc.amount)
                     FROM repair_technical_costs AS rtc
                     WHERE rtc.technical_operation_id = rto.id
-                      AND rtc.active = 1
-                      AND (
+                                            AND (
                           rtc.concept_type = 'LABOR'
                           OR LOWER(TRIM(rtc.label)) = 'mano de obra'
                       )
@@ -151,16 +150,14 @@ def get_cut_technical_summary(cut_id, connection=None):
                     SELECT SUM(rtc.amount)
                     FROM repair_technical_costs AS rtc
                     WHERE rtc.technical_operation_id = rto.id
-                      AND rtc.active = 1
-                      AND rtc.concept_type <> 'LABOR'
+                                            AND rtc.concept_type <> 'LABOR'
                       AND LOWER(TRIM(rtc.label)) <> 'mano de obra'
                 ), 0) AS other_costs,
                 COALESCE((
                     SELECT SUM(rpu.quantity * rpu.unit_cost)
                     FROM repair_part_usage AS rpu
                     WHERE rpu.service_order_id = so.id
-                      AND rpu.active = 1
-                ), 0) AS parts_cost,
+                                      ), 0) AS parts_cost,
                 CASE
                     WHEN rev.id IN (
                         SELECT DISTINCT cm2.financial_operation_id
