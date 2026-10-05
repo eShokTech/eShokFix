@@ -544,7 +544,7 @@ class NormalPOSView(QWidget):
         tool_actions = [
             ("INS · Varios", "🗂️", "#8B58C7", self._visual_misc),
             ("Ctrl+P · Producto común", "📄", "#A16AD6", self.open_common_product),
-            ("F9 · Verificador", "🏷️", "#6F62C4", self.open_verifier),
+            ("F9 · Verificador", "🖥️", "#6F62C4", self.open_verifier),
             ("F10 · Búsqueda", "⌕", "#8B58C7", self.open_product_search),
             ("F11 · Mayoreo", "🏷️", "#A16AD6", self._visual_wholesale),
             ("F7 · Entradas", "⬆", "#5D8A64", self._visual_cash_in),
