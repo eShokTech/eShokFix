@@ -851,11 +851,12 @@ class NormalPOSView(QWidget):
             row = self.cart_table.rowCount()
             self.cart_table.insertRow(row)
             values = [
+                item.barcode or "—",
                 item.name,
-                f"{line['quantity']:g}",
                 f"$ {item.sale_price:,.2f}",
+                f"{line['quantity']:g}",
                 f"$ {amount:,.2f}",
-                "",
+                f"{item.stock:g}",
             ]
             for col, value in enumerate(values):
                 self.cart_table.setItem(row, col, QTableWidgetItem(value))
