@@ -210,12 +210,12 @@ class PriceVerifierDialog(GlassDialog):
 
 
 class NormalCheckoutDialog(GlassDialog):
-    def __init__(self, parent, items, client_id=None, user=None):
+    def __init__(self, parent, items, client_id=None, user=None, notes=""):
         super().__init__(parent, "Cobro de venta")
         self.items = items
         self.client_id = client_id
         self.user = user
-        self.notes = ""
+        self.notes = notes or ""
         self.payment_rows = []
 
         self.setModal(True)
@@ -226,7 +226,6 @@ class NormalCheckoutDialog(GlassDialog):
 
         QShortcut(QKeySequence("F1"), self, activated=lambda: self.finish(True))
         QShortcut(QKeySequence("F2"), self, activated=lambda: self.finish(False))
-        QShortcut(QKeySequence("F4"), self, activated=self.edit_notes)
         QShortcut(QKeySequence("Escape"), self, activated=self.reject)
 
     def _build_ui(self):
@@ -724,7 +723,6 @@ class NormalPOSView(QWidget):
         QShortcut(QKeySequence("F12"), self, activated=self.open_checkout)
         QShortcut(QKeySequence("Ctrl+P"), self, activated=self.open_common_product)
         QShortcut(QKeySequence("Delete"), self, activated=self.remove_selected)
-        QShortcut(QKeySequence("Ctrl+Delete"), self, activated=self._visual_delete_ticket)
         QShortcut(QKeySequence("Escape"), self, activated=self.clear_search_focus)
         QShortcut(QKeySequence("+"), self, activated=lambda: self.change_selected_quantity(1))
         QShortcut(QKeySequence("-"), self, activated=lambda: self.change_selected_quantity(-1))
@@ -944,6 +942,7 @@ class NormalPOSView(QWidget):
             self.cart,
             client_id=self.client_id,
             user=self.user,
+            notes=self.sale_notes,
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             result = dialog.result or {}
@@ -976,6 +975,7 @@ class NormalPOSView(QWidget):
             self.clear_cart()
             self.client_id = None
             self.sale_notes = ""
+            self.notes_input.clear()
             self.header_client_label.setText("Cliente: Ocasional")
             self.client_summary_label.setText("Cliente: Ocasional")
             self.refresh_products()
