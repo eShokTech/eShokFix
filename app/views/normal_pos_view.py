@@ -473,7 +473,6 @@ class NormalPOSView(QWidget):
         self.sale_notes = ""
         self._build_ui()
         self._install_shortcuts()
-        self.refresh_products()
 
     def _build_ui(self):
         root = QVBoxLayout(self)
@@ -774,20 +773,10 @@ class NormalPOSView(QWidget):
         )
 
     def refresh_products(self):
-        self.product_list.clear()
-        needle = self.search.text().strip().lower()
-        items = get_inventory_items(active_only=True)
-        if needle:
-            items = [
-                item for item in items
-                if needle in item.name.lower() or needle in item.sku.lower()
-            ]
-        for item in items[:100]:
-            row = QListWidgetItem(
-                f"{item.sku or '—'}  ·  {item.name}  ·  $ {item.sale_price:,.2f}  ·  {item.stock:g}"
-            )
-            row.setData(Qt.ItemDataRole.UserRole, item.id)
-            self.product_list.addItem(row)
+        # Compatibilidad con el flujo anterior. El POS actual ya no usa
+        # una lista lateral de productos; la búsqueda trabaja directamente
+        # sobre el campo superior y la tabla del ticket.
+        return
 
     def add_search_product(self):
         needle = self.search.text().strip().lower()
@@ -805,7 +794,6 @@ class NormalPOSView(QWidget):
         if items:
             self.add_item(items[0])
             self.search.selectAll()
-            self.refresh_products()
 
     def add_list_product(self, row):
         item_id = row.data(Qt.ItemDataRole.UserRole)
@@ -860,11 +848,6 @@ class NormalPOSView(QWidget):
             ]
             for col, value in enumerate(values):
                 self.cart_table.setItem(row, col, QTableWidgetItem(value))
-        total_units = sum(line["quantity"] for line in self.cart)
-        self.item_count.setText(
-            f"{total_units:g} producto{'s' if total_units != 1 else ''}"
-        )
-        self.subtotal.setText(f"$ {total:,.2f}")
         self.total.setText(f"$ {total:,.2f}")
 
     def remove_selected(self):
@@ -906,8 +889,6 @@ class NormalPOSView(QWidget):
         dialog = ClientSelectDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.client_id = dialog.client_id
-            self.header_client_label.setText(dialog.client_name)
-            self.client_summary_label.setText(dialog.client_name)
 
     def clear_cart(self):
         self.cart.clear()
@@ -972,9 +953,6 @@ class NormalPOSView(QWidget):
             self.client_id = None
             self.sale_notes = ""
             self.notes_input.clear()
-            self.header_client_label.setText("Cliente: Ocasional")
-            self.client_summary_label.setText("Cliente: Ocasional")
-            self.refresh_products()
 
 
 class ClientSelectDialog(GlassDialog):
