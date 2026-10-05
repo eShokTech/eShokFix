@@ -164,6 +164,13 @@ class MainWindow(QMainWindow):
                 )
             )
 
+        self.glass_header.cut_button.clicked.connect(
+            lambda: self.change_page(
+                8,
+                self.glass_header.cut_button,
+            )
+        )
+
         self.glass_header.settings_button.clicked.connect(
             lambda: self.change_page(
                 6,
