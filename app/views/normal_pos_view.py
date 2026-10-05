@@ -849,7 +849,9 @@ class NormalPOSView(QWidget):
                 if col == 4:
                     cell.setBackground(QColor(235, 220, 249, 190))
                     cell.setForeground(QColor(92, 48, 145, 255))
-                    cell.setFont(cell.font())
+                    font = cell.font()
+                    font.setBold(True)
+                    cell.setFont(font)
                 self.cart_table.setItem(row, col, cell)
         self.total.setText(f"$ {total:,.2f}")
 
