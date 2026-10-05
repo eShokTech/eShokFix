@@ -8,6 +8,10 @@ BENEFIT_FIXED = "FIXED"
 FIDELITY_ENABLED = "commercial.fidelity.enabled"
 FIDELITY_BENEFIT_TYPE = "commercial.fidelity.benefit_type"
 FIDELITY_BENEFIT_VALUE = "commercial.fidelity.benefit_value"
+FIDELITY_MIN_PURCHASE = "commercial.fidelity.min_purchase_amount"
+FIDELITY_MIN_OPERATIONS = "commercial.fidelity.min_completed_operations"
+FIDELITY_MIN_TOTAL_SPEND = "commercial.fidelity.min_total_spend"
+FIDELITY_MAX_USES_PER_CLIENT = "commercial.fidelity.max_uses_per_client"
 
 CREDIT_ENABLED = "commercial.credit.enabled"
 CREDIT_LIMIT = "commercial.credit.limit"
@@ -18,6 +22,10 @@ class FidelityConfig:
     enabled: bool = False
     benefit_type: str = BENEFIT_PERCENTAGE
     benefit_value: float = 0.0
+    min_purchase_amount: float = 0.0
+    min_completed_operations: int = 0
+    min_total_spend: float = 0.0
+    max_uses_per_client: int | None = None
 
 
 @dataclass(frozen=True)
@@ -51,10 +59,26 @@ def get_fidelity_config() -> FidelityConfig:
     if benefit_type == BENEFIT_PERCENTAGE:
         value = min(value, 100.0)
 
+    raw_max_uses = get_setting(FIDELITY_MAX_USES_PER_CLIENT, "0")
+    try:
+        max_uses = int(raw_max_uses or 0)
+    except (TypeError, ValueError):
+        max_uses = 0
+    max_uses = max_uses if max_uses > 0 else None
+
+    try:
+        min_operations = max(0, int(get_setting(FIDELITY_MIN_OPERATIONS, "0") or 0))
+    except (TypeError, ValueError):
+        min_operations = 0
+
     return FidelityConfig(
         enabled=_as_bool(get_setting(FIDELITY_ENABLED, "0")),
         benefit_type=benefit_type,
         benefit_value=value,
+        min_purchase_amount=_as_money(get_setting(FIDELITY_MIN_PURCHASE, "0")),
+        min_completed_operations=min_operations,
+        min_total_spend=_as_money(get_setting(FIDELITY_MIN_TOTAL_SPEND, "0")),
+        max_uses_per_client=max_uses,
     )
 
 
@@ -63,6 +87,48 @@ def get_credit_config() -> CreditConfig:
         enabled=_as_bool(get_setting(CREDIT_ENABLED, "0")),
         limit=_as_money(get_setting(CREDIT_LIMIT, "0")),
     )
+
+
+def get_fidelity_eligibility(client_id: int, purchase_amount: float = 0, *, connection=None) -> bool:
+    """Evalúa las condiciones configuradas de Fidelidad para un cliente registrado."""
+    if client_id is None:
+        return False
+    config = get_fidelity_config()
+    if not config.enabled or purchase_amount < config.min_purchase_amount - 0.005:
+        return False
+
+    owns = connection is None
+    if owns:
+        from app.database.database import get_connection
+        connection = get_connection()
+    try:
+        client = connection.execute(
+            "SELECT id, is_active FROM clients WHERE id = ?", (int(client_id),)
+        ).fetchone()
+        if client is None or not client[1]:
+            return False
+
+        row = connection.execute(
+            "SELECT COUNT(*), COALESCE(SUM(total), 0) FROM financial_operations "
+            "WHERE client_id = ? AND status = 'CLOSED'",
+            (int(client_id),),
+        ).fetchone()
+        if int(row[0] or 0) < config.min_completed_operations:
+            return False
+        if _as_money(row[1]) + 0.005 < config.min_total_spend:
+            return False
+
+        if config.max_uses_per_client is not None:
+            used = connection.execute(
+                "SELECT COUNT(*) FROM fidelity_applications WHERE client_id = ?",
+                (int(client_id),),
+            ).fetchone()[0]
+            if int(used or 0) >= config.max_uses_per_client:
+                return False
+        return True
+    finally:
+        if owns:
+            connection.close()
 
 
 def calculate_fidelity_benefit(subtotal: float) -> float:
