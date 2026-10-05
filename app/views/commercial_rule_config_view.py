@@ -1,21 +1,19 @@
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QLabel, QDoubleSpinBox, QVBoxLayout, QWidget
 
+from app.services.commercial_rules_service import (
+    BENEFIT_FIXED,
+    BENEFIT_PERCENTAGE,
+    CREDIT_ENABLED,
+    CREDIT_LIMIT,
+    FIDELITY_BENEFIT_TYPE,
+    FIDELITY_BENEFIT_VALUE,
+    FIDELITY_ENABLED,
+)
 from app.services.config_service import get_setting, set_setting
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
-
-
-FIDELITY_ENABLED = "commercial.fidelity.enabled"
-FIDELITY_BENEFIT_TYPE = "commercial.fidelity.benefit_type"
-FIDELITY_BENEFIT_VALUE = "commercial.fidelity.benefit_value"
-
-CREDIT_ENABLED = "commercial.credit.enabled"
-CREDIT_LIMIT = "commercial.credit.limit"
-
-BENEFIT_PERCENTAGE = "PERCENTAGE"
-BENEFIT_FIXED = "FIXED"
 
 
 def _bool_setting(key, default=False):
