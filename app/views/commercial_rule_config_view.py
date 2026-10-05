@@ -1,5 +1,5 @@
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QLabel, QDoubleSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QFormLayout, QHBoxLayout, QLabel, QDoubleSpinBox, QSpinBox, QVBoxLayout, QWidget
 
 from app.services.commercial_rules_service import (
     BENEFIT_FIXED,
