@@ -65,3 +65,57 @@ def get_client_promotion_history(
         ]
     finally:
         connection.close()
+
+
+def record_fidelity_application(
+    client_id: int,
+    financial_operation_id: int,
+    benefit_type: str,
+    benefit_value: float,
+    discount_amount: float,
+    *,
+    connection=None,
+):
+    """Guarda el uso de un beneficio de Fidelidad para respetar su límite."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        connection.execute(
+            """
+            INSERT INTO fidelity_applications (
+                client_id, financial_operation_id,
+                benefit_type, benefit_value, discount_amount
+            )
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                int(client_id),
+                int(financial_operation_id),
+                benefit_type,
+                round(float(benefit_value or 0), 2),
+                round(float(discount_amount or 0), 2),
+            ),
+        )
+        if owns:
+            connection.commit()
+    finally:
+        if owns:
+            connection.close()
+
+
+def get_fidelity_use_count(client_id: int, *, connection=None) -> int:
+    if client_id is None:
+        return 0
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT COUNT(*) FROM fidelity_applications WHERE client_id = ?",
+            (int(client_id),),
+        ).fetchone()
+        return int(row[0] or 0)
+    finally:
+        if owns:
+            connection.close()
