@@ -75,7 +75,7 @@ class PromotionConfigView(QWidget):
         title = QLabel("Promociones")
         title.setObjectName("pageTitle")
         subtitle = QLabel(
-            "Administra beneficios y las condiciones que determinan su elegibilidad."
+            "Administra promociones directas por porcentaje o importe fijo."
         )
         subtitle.setObjectName("pageSubtitle")
         title_box.addWidget(title)
@@ -98,9 +98,9 @@ class PromotionConfigView(QWidget):
         section.setObjectName("sectionTitle")
         table_layout.addWidget(section)
 
-        self.table = QTableWidget(0, 5)
+        self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(
-            ["Nombre", "Beneficio", "Compra mínima", "Vigencia", "Estado"]
+            ["Nombre", "Beneficio", "Vigencia", "Estado"]
         )
         self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
@@ -137,21 +137,6 @@ class PromotionConfigView(QWidget):
         self.benefit_value.setDecimals(2)
         self.benefit_value.setSingleStep(1)
 
-        self.min_purchase = QDoubleSpinBox()
-        self.min_purchase.setRange(0, 1000000)
-        self.min_purchase.setDecimals(2)
-
-        self.min_operations = QSpinBox()
-        self.min_operations.setRange(0, 1000000)
-
-        self.min_spend = QDoubleSpinBox()
-        self.min_spend.setRange(0, 1000000)
-        self.min_spend.setDecimals(2)
-
-        self.max_uses = QSpinBox()
-        self.max_uses.setRange(0, 1000000)
-        self.max_uses.setSpecialValueText("Sin límite")
-
         self.valid_from = QLineEdit()
         self.valid_from.setPlaceholderText("AAAA-MM-DD · opcional")
         self.valid_until = QLineEdit()
@@ -161,10 +146,6 @@ class PromotionConfigView(QWidget):
         form.addRow("Descripción", self.description)
         form.addRow("Beneficio", self.benefit_type)
         form.addRow("Valor", self.benefit_value)
-        form.addRow("Compra mínima", self.min_purchase)
-        form.addRow("Operaciones mínimas", self.min_operations)
-        form.addRow("Gasto mínimo", self.min_spend)
-        form.addRow("Usos por cliente", self.max_uses)
         form.addRow("Válida desde", self.valid_from)
         form.addRow("Válida hasta", self.valid_until)
         form_layout.addLayout(form)
@@ -197,10 +178,6 @@ class PromotionConfigView(QWidget):
         self.description.clear()
         self.benefit_type.setCurrentIndex(0)
         self.benefit_value.setValue(0)
-        self.min_purchase.setValue(0)
-        self.min_operations.setValue(0)
-        self.min_spend.setValue(0)
-        self.max_uses.setValue(0)
         self.valid_from.clear()
         self.valid_until.clear()
         self.active_button.setChecked(True)
@@ -223,7 +200,6 @@ class PromotionConfigView(QWidget):
                     if promotion.benefit_type == BENEFIT_PERCENTAGE
                     else f"$ {promotion.benefit_value:,.2f}"
                 ),
-                f"$ {promotion.min_purchase_amount:,.2f}",
                 f"{promotion.valid_from or 'Inicio abierto'} → {promotion.valid_until or 'Sin vencimiento'}",
                 "Activa" if promotion.active else "Inactiva",
             ]
@@ -262,10 +238,6 @@ class PromotionConfigView(QWidget):
             0 if promotion.benefit_type == BENEFIT_PERCENTAGE else 1
         )
         self.benefit_value.setValue(promotion.benefit_value)
-        self.min_purchase.setValue(promotion.min_purchase_amount)
-        self.min_operations.setValue(promotion.min_completed_operations)
-        self.min_spend.setValue(promotion.min_total_spend)
-        self.max_uses.setValue(promotion.max_uses_per_client or 0)
         self.valid_from.setText(promotion.valid_from or "")
         self.valid_until.setText(promotion.valid_until or "")
         self.active_button.setChecked(promotion.active)
@@ -283,7 +255,6 @@ class PromotionConfigView(QWidget):
             if start and end and start > end:
                 raise ValueError("La fecha inicial no puede ser posterior a la final.")
 
-            max_uses = self.max_uses.value() or None
             promotion = Promotion(
                 id=self.selected_id,
                 name=self.name.text().strip(),
@@ -293,10 +264,10 @@ class PromotionConfigView(QWidget):
                 valid_until=end,
                 benefit_type=self.benefit_type.currentData(),
                 benefit_value=self.benefit_value.value(),
-                min_purchase_amount=self.min_purchase.value(),
-                min_completed_operations=self.min_operations.value(),
-                min_total_spend=self.min_spend.value(),
-                max_uses_per_client=max_uses,
+                min_purchase_amount=0.0,
+                min_completed_operations=0,
+                min_total_spend=0.0,
+                max_uses_per_client=None,
                 created_by=self.user.get("id") if isinstance(self.user, dict) else None,
             )
 
