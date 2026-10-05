@@ -71,6 +71,7 @@ class ProductSearchDialog(GlassDialog):
         footer.addWidget(QLabel("ENTER · Aceptar    ESC · Cancelar"))
         footer.addStretch()
         cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.set_icon_symbol("×", QColor("#8B58C7"))
         cancel.clicked.connect(self.reject)
         footer.addWidget(cancel)
         root.addLayout(footer)
@@ -246,6 +247,7 @@ class NormalCheckoutDialog(GlassDialog):
         root.addLayout(self.payment_host)
 
         add = GlassButton("+ Agregar forma de pago", variant=GlassButton.SECONDARY)
+        add.set_icon_symbol("+", QColor("#8B58C7"))
         add.clicked.connect(self._add_payment_row)
         root.addWidget(add, 0, Qt.AlignmentFlag.AlignLeft)
 
