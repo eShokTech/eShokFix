@@ -21,6 +21,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QShortcut
 from app.models.repair_pos import RepairPaymentLine
 from app.services.client_service import search_clients
 from app.services.inventory_service import get_inventory_items
+from app.services.client_service import get_client, search_clients
 from app.services.normal_pos_service import (
     finalize_normal_sale,
     prepare_normal_sale,
@@ -34,6 +35,7 @@ from app.services.repair_pos_service import (
     get_exchange_rate,
 )
 from app.ui.components.glass_button import GlassButton
+from app.views.clients_view import ClientDialog
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -962,34 +964,80 @@ class NormalPOSView(QWidget):
 
 
 class ClientSelectDialog(GlassDialog):
+    """Centro de clientes del POS: buscar, crear, consultar y seleccionar."""
+
     def __init__(self, parent=None):
-        super().__init__(parent, "Seleccionar cliente")
+        super().__init__(parent, "Clientes")
         self.client_id = None
         self.client_name = "Cliente: Ocasional"
-        self.resize(620, 520)
+        self.resize(820, 610)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 22, 24, 20)
-        root.setSpacing(9)
+        root.setSpacing(10)
 
-        title = QLabel("Cliente de la venta")
-        title.setStyleSheet("color:#292532;font-size:22px;font-weight:800;")
-        root.addWidget(title)
+        header = QHBoxLayout()
+        title = QLabel("Clientes")
+        title.setStyleSheet("color:#292532;font-size:23px;font-weight:800;")
+        header.addWidget(title)
+        header.addStretch()
+
+        new_button = GlassButton("➕  Nuevo cliente", variant=GlassButton.PRIMARY)
+        new_button.setMinimumHeight(40)
+        new_button.clicked.connect(self.new_client)
+        header.addWidget(new_button)
+        root.addLayout(header)
 
         self.search = QLineEdit()
-        self.search.setPlaceholderText("Nombre, teléfono, WhatsApp o correo")
+        self.search.setPlaceholderText("🔎  Buscar por nombre, teléfono, WhatsApp o correo")
         self.search.textChanged.connect(self.refresh)
         root.addWidget(self.search)
 
+        body = QHBoxLayout()
+        body.setSpacing(10)
+
         self.list = QListWidget()
+        self.list.itemSelectionChanged.connect(self.show_selected)
         self.list.itemDoubleClicked.connect(lambda _item: self.accept_selected())
-        root.addWidget(self.list, 1)
+        body.addWidget(self.list, 3)
+
+        self.details = GlassCard(radius=18, shadow=True, tint="soft")
+        details_layout = QVBoxLayout(self.details)
+        details_layout.setContentsMargins(16, 14, 16, 14)
+        details_layout.setSpacing(8)
+
+        details_title = QLabel("Ficha del cliente")
+        details_title.setStyleSheet("color:#292532;font-size:16px;font-weight:800;")
+        details_layout.addWidget(details_title)
+
+        self.details_label = QLabel("Selecciona un cliente para consultar sus datos.")
+        self.details_label.setWordWrap(True)
+        self.details_label.setStyleSheet("color:#625C6B;font-size:12px;background:transparent;")
+        details_layout.addWidget(self.details_label)
+
+        self.history = QListWidget()
+        self.history.setMinimumHeight(150)
+        details_layout.addWidget(self.history, 1)
+
+        body.addWidget(self.details, 2)
+        root.addLayout(body, 1)
 
         footer = QHBoxLayout()
-        clear = GlassButton("Cliente ocasional", variant=GlassButton.SECONDARY)
-        clear.clicked.connect(self.clear_client)
-        footer.addWidget(clear)
+        occasional = GlassButton("Cliente ocasional", variant=GlassButton.SECONDARY)
+        occasional.clicked.connect(self.clear_client)
+        footer.addWidget(occasional)
         footer.addStretch()
+
+        self.view_button = GlassButton("📋  Ver ficha", variant=GlassButton.SECONDARY)
+        self.view_button.setEnabled(False)
+        self.view_button.clicked.connect(self.show_client_history)
+        footer.addWidget(self.view_button)
+
+        self.select_button = GlassButton("👤  Seleccionar", variant=GlassButton.PRIMARY)
+        self.select_button.setEnabled(False)
+        self.select_button.clicked.connect(self.accept_selected)
+        footer.addWidget(self.select_button)
+
         close = GlassButton("Cancelar", variant=GlassButton.GHOST)
         close.clicked.connect(self.reject)
         footer.addWidget(close)
@@ -997,23 +1045,75 @@ class ClientSelectDialog(GlassDialog):
 
         self.refresh()
         self.search.setFocus()
-
         QShortcut(QKeySequence("Return"), self, activated=self.accept_selected)
         QShortcut(QKeySequence("Enter"), self, activated=self.accept_selected)
 
     def refresh(self):
         self.list.clear()
-        for client in search_clients(self.search.text()):
-            item = QListWidgetItem(f"{client.name}  ·  {client.phone or 'sin teléfono'}")
+        for client in search_clients(self.search.text().strip()):
+            item = QListWidgetItem(
+                f"{client.name}  ·  {client.phone or 'sin teléfono'}"
+            )
             item.setData(Qt.ItemDataRole.UserRole, client.id)
             self.list.addItem(item)
+        self.details_label.setText("Selecciona un cliente para consultar sus datos.")
+        self.history.clear()
+        self.view_button.setEnabled(False)
+        self.select_button.setEnabled(False)
 
-    def accept_selected(self):
+    def selected_client(self):
         item = self.list.currentItem()
         if item is None:
+            return None
+        return get_client(int(item.data(Qt.ItemDataRole.UserRole)))
+
+    def show_selected(self):
+        client = self.selected_client()
+        if client is None:
+            self.view_button.setEnabled(False)
+            self.select_button.setEnabled(False)
             return
-        self.client_id = int(item.data(Qt.ItemDataRole.UserRole))
-        self.client_name = f"Cliente: {item.text().split('  ·  ')[0]}"
+        self.details_label.setText(
+            f"<b>{client.name}</b><br><br>"
+            f"Teléfono: {client.phone or 'No registrado'}<br>"
+            f"WhatsApp: {client.whatsapp or 'No registrado'}<br>"
+            f"Correo: {client.email or 'No registrado'}"
+        )
+        self.view_button.setEnabled(True)
+        self.select_button.setEnabled(True)
+        self.show_client_history()
+
+    def show_client_history(self):
+        client = self.selected_client()
+        if client is None:
+            return
+        from app.services.ticket_history_service import search_ticket_history
+
+        self.history.clear()
+        records = search_ticket_history(client=client.name, limit=100)
+        if not records:
+            self.history.addItem("Sin ventas o reparaciones cerradas registradas.")
+            return
+        for record in records:
+            kind = "Venta" if record["operation_type"] == "VENTA" else "Reparación"
+            date = (record["closed_at"] or record["created_at"] or "")[:10]
+            folio = record["operation_number"] or record["service_folio"] or "Sin folio"
+            self.history.addItem(
+                f"{date}  ·  {kind}  ·  {folio}  ·  "
+                f"$ {record['total']:,.2f} {record['currency_code']}"
+            )
+
+    def new_client(self):
+        dialog = ClientDialog(parent=self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.refresh()
+
+    def accept_selected(self):
+        client = self.selected_client()
+        if client is None:
+            return
+        self.client_id = int(client.id)
+        self.client_name = f"Cliente: {client.name}"
         self.accept()
 
     def clear_client(self):
