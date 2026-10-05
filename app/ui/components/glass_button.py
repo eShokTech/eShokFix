@@ -172,11 +172,93 @@ class GlassButton(QPushButton):
     # =============================================================
 
     def set_icon_symbol(self, symbol, color=None):
-        """Set a compact colored visual icon rendered inside the button."""
-        self._icon_symbol = symbol or ""
+        """Set a graphic icon using the eShokFix vector icon family."""
+        aliases = {
+            "●": "client", "▣": "products", "▤": "inventory", "▥": "reports",
+            "↵": "enter", "＋": "add", "⌕": "search", "◇": "wholesale",
+            "↑": "cash_in", "↓": "cash_out", "×": "delete", "⇄": "switch",
+            "◷": "pending", "⎙": "print",
+        }
+        self._icon_symbol = aliases.get(symbol, symbol or "")
         if color is not None:
             self._icon_color = color if isinstance(color, QColor) else QColor(color)
         self.update()
+
+    def _paint_icon(self, painter, center, name):
+        """Paint compact vector icons in the same clean language as SettingsButton."""
+        if not name:
+            return
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        pen = painter.pen()
+        pen.setColor(self._icon_color)
+        pen.setWidthF(1.8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        x, y = center.x(), center.y()
+
+        if name == "client":
+            painter.drawEllipse(QPointF(x, y - 4), 3, 3)
+            painter.drawArc(int(x - 6), int(y), 12, 8, 20 * 16, 140 * 16)
+        elif name == "products":
+            painter.drawRoundedRect(x - 7, y - 7, 14, 14, 2.5, 2.5)
+            painter.drawLine(QPointF(x - 4, y - 2.5), QPointF(x + 4, y - 2.5))
+            painter.drawLine(QPointF(x - 4, y + 1), QPointF(x + 4, y + 1))
+            painter.drawLine(QPointF(x - 4, y + 4.5), QPointF(x + 1, y + 4.5))
+        elif name == "inventory":
+            painter.drawRoundedRect(x - 7, y - 5.5, 14, 11, 2, 2)
+            painter.drawLine(QPointF(x - 4, y - 5.5), QPointF(x - 4, y - 8))
+            painter.drawLine(QPointF(x - 4, y - 8), QPointF(x + 4, y - 8))
+            painter.drawLine(QPointF(x + 4, y - 8), QPointF(x + 4, y - 5.5))
+            painter.drawLine(QPointF(x - 2.5, y), QPointF(x + 2.5, y))
+        elif name == "reports":
+            painter.drawRoundedRect(x - 7, y - 7, 14, 14, 2, 2)
+            painter.drawLine(QPointF(x - 4, y + 4), QPointF(x - 4, y))
+            painter.drawLine(QPointF(x, y + 4), QPointF(x, y - 3))
+            painter.drawLine(QPointF(x + 4, y + 4), QPointF(x + 2.5, y + 1))
+        elif name == "enter":
+            painter.drawLine(QPointF(x - 7, y), QPointF(x + 3, y))
+            painter.drawLine(QPointF(x + 3, y), QPointF(x - 0.5, y - 3.5))
+            painter.drawLine(QPointF(x + 3, y), QPointF(x - 0.5, y + 3.5))
+            painter.drawLine(QPointF(x + 3, y), QPointF(x + 7, y))
+        elif name == "add":
+            painter.drawLine(QPointF(x - 5.5, y), QPointF(x + 5.5, y))
+            painter.drawLine(QPointF(x, y - 5.5), QPointF(x, y + 5.5))
+        elif name == "search":
+            painter.drawEllipse(QPointF(x - 2, y - 2), 5, 5)
+            painter.drawLine(QPointF(x + 2, y + 2), QPointF(x + 6.5, y + 6.5))
+        elif name == "wholesale":
+            path = QPainterPath()
+            path.moveTo(x, y - 7); path.lineTo(x + 6.5, y); path.lineTo(x, y + 7)
+            path.lineTo(x - 6.5, y); path.closeSubpath(); painter.drawPath(path)
+            painter.drawEllipse(QPointF(x, y), 1.2, 1.2)
+        elif name in ("cash_in", "cash_out"):
+            d = -1 if name == "cash_in" else 1
+            painter.drawRoundedRect(x - 7, y - 7, 14, 14, 2, 2)
+            painter.drawLine(QPointF(x, y - 6 * d), QPointF(x, y + 5 * d))
+            painter.drawLine(QPointF(x, y + 5 * d), QPointF(x - 3.5, y + 1.5 * d))
+            painter.drawLine(QPointF(x, y + 5 * d), QPointF(x + 3.5, y + 1.5 * d))
+        elif name == "delete":
+            painter.drawLine(QPointF(x - 6, y - 5), QPointF(x + 6, y + 5))
+            painter.drawLine(QPointF(x + 6, y - 5), QPointF(x - 6, y + 5))
+        elif name == "switch":
+            painter.drawLine(QPointF(x - 7, y - 3), QPointF(x + 5, y - 3))
+            painter.drawLine(QPointF(x + 5, y - 3), QPointF(x + 2, y - 6))
+            painter.drawLine(QPointF(x + 5, y - 3), QPointF(x + 2, y))
+            painter.drawLine(QPointF(x + 7, y + 3), QPointF(x - 5, y + 3))
+            painter.drawLine(QPointF(x - 5, y + 3), QPointF(x - 2, y))
+            painter.drawLine(QPointF(x - 5, y + 3), QPointF(x - 2, y + 6))
+        elif name == "pending":
+            painter.drawEllipse(QPointF(x, y), 6.5, 6.5)
+            painter.drawLine(QPointF(x, y), QPointF(x, y - 4))
+            painter.drawLine(QPointF(x, y), QPointF(x + 3.2, y + 2.2))
+        elif name == "print":
+            painter.drawRoundedRect(x - 6.5, y - 2, 13, 8, 2, 2)
+            painter.drawRoundedRect(x - 5, y - 7, 10, 7, 1.5, 1.5)
+            painter.drawLine(QPointF(x - 4, y + 6), QPointF(x + 4, y + 6))
+        painter.restore()
 
     def set_variant(self, variant):
         self._variant = variant
@@ -885,19 +967,15 @@ class GlassButton(QPushButton):
         painter.setFont(self.font())
         metrics = QFontMetrics(self.font())
         text_width = metrics.horizontalAdvance(self.text())
-        icon_width = metrics.horizontalAdvance(self._icon_symbol) if self._icon_symbol else 0
+        icon_width = 18 if self._icon_symbol else 0
         gap = 7 if self._icon_symbol and self.text() else 0
         total_width = icon_width + gap + text_width
         start_x = body.center().x() - total_width / 2.0
 
         if self._icon_symbol:
-            painter.setPen(self._icon_color)
-            painter.drawText(
-                int(start_x),
-                int(body.top()),
-                int(icon_width),
-                int(body.height()),
-                Qt.AlignmentFlag.AlignCenter,
+            self._paint_icon(
+                painter,
+                QPointF(start_x + icon_width / 2.0, body.center().y()),
                 self._icon_symbol,
             )
             start_x += icon_width + gap
