@@ -250,21 +250,13 @@ def _date_in_range(value, start, end):
     return True
 
 
-def _is_eligible(promotion, behavior, purchase_amount, uses):
-    if not promotion.active:
-        return False
-    if promotion.min_purchase_amount > purchase_amount + 0.005:
-        return False
-    if behavior.completed_operations < promotion.min_completed_operations:
-        return False
-    if behavior.total_spend + 0.005 < promotion.min_total_spend:
-        return False
-    if (
-        promotion.max_uses_per_client is not None
-        and uses >= promotion.max_uses_per_client
-    ):
-        return False
-    return True
+def _is_eligible(promotion, behavior=None, purchase_amount=0, uses=0):
+    """Las promociones se rigen solo por su activación y vigencia.
+    
+    Las condiciones de compra, operaciones, gasto acumulado y usos por cliente
+    pertenecen a Fidelidad y no deben mezclarse con una promoción directa.
+    """
+    return bool(promotion.active)
 
 
 def get_eligible_promotions(
@@ -289,7 +281,6 @@ def get_eligible_promotions(
         if client is None or not client[1]:
             return []
 
-        behavior = get_client_behavior(client_id, connection=connection)
         when = at or datetime.now()
 
         rows = connection.execute(
@@ -315,22 +306,7 @@ def get_eligible_promotions(
             ):
                 continue
 
-            uses = connection.execute(
-                """
-                SELECT COUNT(*)
-                FROM promotion_applications
-                WHERE promotion_id = ?
-                  AND client_id = ?
-                """,
-                (promotion.id, client_id),
-            ).fetchone()[0]
-
-            if _is_eligible(
-                promotion,
-                behavior,
-                _money(purchase_amount),
-                int(uses),
-            ):
+            if _is_eligible(promotion):
                 eligible.append(promotion)
 
         return eligible
