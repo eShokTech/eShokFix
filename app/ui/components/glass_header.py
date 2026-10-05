@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.ui.components.glass_nav_item import GlassNavItem
+from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_notification_button import GlassNotificationButton
 from app.ui.components.search_control import SearchControl
 
@@ -781,41 +782,16 @@ class GlassHeader(QWidget):
         # belong to POS Normal or POS Técnico.
         # -----------------------------------------------------
 
-        self.cut_button = QPushButton(
+        self.cut_button = GlassButton(
             "Corte",
             right_zone,
+            variant=GlassButton.SECONDARY,
         )
 
         self.cut_button.setFixedHeight(38)
-        self.cut_button.setMinimumWidth(66)
-        self.cut_button.setCursor(
-            Qt.CursorShape.PointingHandCursor
-        )
+        self.cut_button.setMinimumWidth(72)
         self.cut_button.setFocusPolicy(
             Qt.FocusPolicy.NoFocus
-        )
-        self.cut_button.setStyleSheet(
-            """
-            QPushButton {
-                background: rgba(147, 103, 207, 24);
-                color: #633FA0;
-                border: 1px solid rgba(147, 103, 207, 58);
-                border-radius: 12px;
-                padding: 0 12px;
-                font-family: "Segoe UI";
-                font-size: 10px;
-                font-weight: 800;
-            }
-
-            QPushButton:hover {
-                background: rgba(147, 103, 207, 42);
-                border: 1px solid rgba(147, 103, 207, 100);
-            }
-
-            QPushButton:pressed {
-                background: rgba(147, 103, 207, 58);
-            }
-            """
         )
 
         right_layout.addWidget(
