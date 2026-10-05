@@ -542,13 +542,13 @@ class NormalPOSView(QWidget):
         tools_layout.setSpacing(7)
 
         tool_actions = [
-            ("INS · Varios", "＋", "#8B58C7", self._visual_misc),
-            ("Ctrl+P · Producto común", "＋", "#A16AD6", self.open_common_product),
-            ("F9 · Verificador", "⌕", "#6F62C4", self.open_verifier),
+            ("INS · Varios", "🗂️", "#8B58C7", self._visual_misc),
+            ("Ctrl+P · Producto común", "📄", "#A16AD6", self.open_common_product),
+            ("F9 · Verificador", "🏷️", "#6F62C4", self.open_verifier),
             ("F10 · Búsqueda", "⌕", "#8B58C7", self.open_product_search),
             ("F11 · Mayoreo", "◇", "#A16AD6", self._visual_wholesale),
-            ("F7 · Entradas", "↑", "#6B9B72", self._visual_cash_in),
-            ("F8 · Salidas", "↓", "#9B6B6B", self._visual_cash_out),
+            ("F7 · Entradas", "⬆", "#5D8A64", self._visual_cash_in),
+            ("F8 · Salidas", "⬇", "#B04A5A", self._visual_cash_out),
             ("DEL · Eliminar", "×", "#8B58C7", self.remove_selected),
         ]
         for label, symbol, color, handler in tool_actions:
@@ -606,7 +606,9 @@ class NormalPOSView(QWidget):
 
         change = self._icon_button("F5 · Cambiar", "⇄", self._visual_change_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
         pending = self._icon_button("F6 · Pendiente", "◷", self._visual_park_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
-        delete_ticket = self._icon_button("Eliminar", "×", self._visual_delete_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
+        delete_ticket = GlassButton("Eliminar", variant=GlassButton.SECONDARY)
+        delete_ticket.setMinimumHeight(34)
+        delete_ticket.clicked.connect(self._visual_delete_ticket)
         ticket_layout.addWidget(change)
         ticket_layout.addWidget(pending)
         ticket_layout.addWidget(delete_ticket)
