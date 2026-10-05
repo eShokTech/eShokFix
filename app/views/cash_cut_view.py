@@ -330,19 +330,75 @@ class CashCutView(QWidget):
             layout.addWidget(title)
             layout.addWidget(info)
 
+            count_title = QLabel("CONTEO FINAL DE CAJA")
+            count_title.setStyleSheet(
+                "color:#82778F;font-size:10px;font-weight:800;"
+                "background:transparent;"
+            )
+            count_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            layout.addWidget(count_title)
+
+            count_hint = QLabel(
+                "Este es el dinero que realmente encontraste en el cajón. "
+                "Cuéntalo físicamente y captura el total."
+            )
+            count_hint.setWordWrap(True)
+            count_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            count_hint.setStyleSheet(
+                "color:#756A85;font-size:11px;background:transparent;"
+            )
+            layout.addWidget(count_hint)
+
             counted = QDoubleSpinBox()
             counted.setDecimals(2)
             counted.setRange(0, 999999999)
             counted.setValue(preview["expected_cash"])
             counted.setPrefix("$ ")
-            counted.setSuffix(" MXN")
-            counted.setMinimumHeight(44)
+            counted.setSuffix(f" {preview['currency_code']}")
+            counted.setMinimumHeight(50)
             counted.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            counted.setStyleSheet(
+                "QDoubleSpinBox { font-size:20px; font-weight:800; "
+                "padding:6px 14px; border-radius:14px; "
+                "border:1px solid rgba(108,74,182,75); "
+                "background:rgba(255,255,255,185); color:#292532; }"
+            )
             layout.addWidget(counted)
 
+            difference_label = QLabel()
+            difference_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            difference_label.setMinimumHeight(30)
+            layout.addWidget(difference_label)
+
+            def refresh_difference(value):
+                difference = round(float(value) - float(preview["expected_cash"]), 2)
+                if difference > 0:
+                    text = f"SOBRANTE  +$ {difference:,.2f} {preview['currency_code']}"
+                    style = (
+                        "color:#39734A;background:#EAF5ED;border:1px solid #B9DEC3;"
+                        "border-radius:10px;padding:6px;font-size:12px;font-weight:800;"
+                    )
+                elif difference < 0:
+                    text = f"FALTANTE  -$ {abs(difference):,.2f} {preview['currency_code']}"
+                    style = (
+                        "color:#8A4D43;background:#F9ECE9;border:1px solid #E7C3BC;"
+                        "border-radius:10px;padding:6px;font-size:12px;font-weight:800;"
+                    )
+                else:
+                    text = f"CAJA CUADRADA  $ 0.00 {preview['currency_code']}"
+                    style = (
+                        "color:#39734A;background:#EAF5ED;border:1px solid #B9DEC3;"
+                        "border-radius:10px;padding:6px;font-size:12px;font-weight:800;"
+                    )
+                difference_label.setText(text)
+                difference_label.setStyleSheet(style)
+
+            counted.valueChanged.connect(refresh_difference)
+            refresh_difference(counted.value())
+
             hint = QLabel(
-                "La diferencia se conservará en el corte como sobrante o faltante. "
-                "No modifica las ventas."
+                "La diferencia se guarda como parte del corte. "
+                "No modifica las ventas ni intenta 'arreglar' la caja."
             )
             hint.setWordWrap(True)
             hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
