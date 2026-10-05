@@ -228,6 +228,13 @@ class NormalCheckoutDialog(GlassDialog):
         QShortcut(QKeySequence("F2"), self, activated=lambda: self.finish(False))
         QShortcut(QKeySequence("Escape"), self, activated=self.reject)
 
+    def _icon_button(self, text, symbol, handler, variant=GlassButton.SECONDARY, icon_color="#8B58C7", height=38):
+        button = GlassButton(text, variant=variant)
+        button.set_icon_symbol(symbol, QColor(icon_color))
+        button.setMinimumHeight(height)
+        button.clicked.connect(handler)
+        return button
+
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 22, 24, 20)
@@ -253,12 +260,16 @@ class NormalCheckoutDialog(GlassDialog):
         self.status.setStyleSheet("color:#756A85;font-size:12px;font-weight:700;")
         root.addWidget(self.status)
 
-        self.notes_label = QLabel("Notas: Sin notas")
-        self.notes_label.setStyleSheet("color:#756A85;font-size:11px;")
-        root.addWidget(self.notes_label)
+        notes_label = QLabel("NOTAS DE LA VENTA")
+        notes_label.setStyleSheet("color:#82778F;font-size:10px;font-weight:900;")
+        root.addWidget(notes_label)
+        self.notes_input = QLineEdit()
+        self.notes_input.setPlaceholderText("Nota para el ticket")
+        self.notes_input.setText(self.notes)
+        root.addWidget(self.notes_input)
 
         footer = QHBoxLayout()
-        footer.addWidget(QLabel("F1 · Cobrar e imprimir    F2 · Cobrar sin ticket    F4 · Notas    ESC · Cancelar"))
+        footer.addWidget(QLabel("F1 · Cobrar e imprimir    F2 · Cobrar sin ticket    ESC · Cancelar"))
         footer.addStretch()
         cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
         cancel.clicked.connect(self.reject)
@@ -364,6 +375,7 @@ class NormalCheckoutDialog(GlassDialog):
 
     def finish(self, print_ticket):
         try:
+            self.notes = self.notes_input.text().strip()
             lines = self._lines()
             draft = prepare_normal_sale(
                 self.items,
@@ -470,7 +482,6 @@ class NormalPOSView(QWidget):
         self.user = user
         self.cart = []
         self.client_id = None
-        self.sale_notes = ""
         self._build_ui()
         self._install_shortcuts()
 
@@ -484,17 +495,15 @@ class NormalPOSView(QWidget):
         # =====================================================
         top = QHBoxLayout()
         top.setSpacing(8)
-        for label, handler in [
-            ("F2 · Clientes", self.select_client),
-            ("F3 · Productos", self._visual_products),
-            ("F4 · Inventario", self._visual_inventory),
-            ("Reportes", lambda: self._visual_message(
+        for label, symbol, color, handler in [
+            ("F2 · Clientes", "●", "#8B58C7", self.select_client),
+            ("F3 · Productos", "▣", "#9A6BCE", self._visual_products),
+            ("F4 · Inventario", "▤", "#7B61C8", self._visual_inventory),
+            ("Reportes", "▥", "#A16AD6", lambda: self._visual_message(
                 "Reportes", "Espacio visual preparado para reportes del POS."
             )),
         ]:
-            button = GlassButton(label, variant=GlassButton.SECONDARY)
-            button.setMinimumHeight(42)
-            button.clicked.connect(handler)
+            button = self._icon_button(label, symbol, handler, GlassButton.PRIMARY, color, 42)
             top.addWidget(button, 1)
         root.addLayout(top)
 
@@ -513,10 +522,11 @@ class NormalPOSView(QWidget):
         self.search.returnPressed.connect(self.add_search_product)
         search_layout.addWidget(self.search, 1)
 
-        find = GlassButton("ENTER · Buscar / Agregar", variant=GlassButton.SECONDARY)
-        find.setMinimumWidth(190)
-        find.setMinimumHeight(42)
-        find.clicked.connect(self.add_search_product)
+        find = self._icon_button(
+            "ENTER · Buscar / Agregar", "↵", self.add_search_product,
+            GlassButton.SECONDARY, "#8B58C7", 42
+        )
+        find.setMinimumWidth(170)
         search_layout.addWidget(find)
         root.addWidget(search_card)
 
@@ -529,19 +539,17 @@ class NormalPOSView(QWidget):
         tools_layout.setSpacing(7)
 
         tool_actions = [
-            ("INS · Varios", self._visual_misc),
-            ("Ctrl+P · Producto común", self.open_common_product),
-            ("F9 · Verificador", self.open_verifier),
-            ("F10 · Búsqueda", self.open_product_search),
-            ("F11 · Mayoreo", self._visual_wholesale),
-            ("F7 · Entradas", self._visual_cash_in),
-            ("F8 · Salidas", self._visual_cash_out),
-            ("DEL · Eliminar", self.remove_selected),
+            ("INS · Varios", "＋", "#8B58C7", self._visual_misc),
+            ("Ctrl+P · Producto común", "＋", "#A16AD6", self.open_common_product),
+            ("F9 · Verificador", "⌕", "#6F62C4", self.open_verifier),
+            ("F10 · Búsqueda", "⌕", "#8B58C7", self.open_product_search),
+            ("F11 · Mayoreo", "◇", "#A16AD6", self._visual_wholesale),
+            ("F7 · Entradas", "↑", "#6B9B72", self._visual_cash_in),
+            ("F8 · Salidas", "↓", "#9B6B6B", self._visual_cash_out),
+            ("DEL · Eliminar", "×", "#8B58C7", self.remove_selected),
         ]
-        for label, handler in tool_actions:
-            button = GlassButton(label, variant=GlassButton.GHOST)
-            button.setMinimumHeight(38)
-            button.clicked.connect(handler)
+        for label, symbol, color, handler in tool_actions:
+            button = self._icon_button(label, symbol, handler, GlassButton.GHOST, color, 34)
             tools_layout.addWidget(button, 1)
         root.addWidget(tools_card)
 
@@ -573,7 +581,7 @@ class NormalPOSView(QWidget):
         )
         header = self.cart_table.horizontalHeader()
         header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, header.ResizeMode.Stretch)
+        header.setSectionResizeMode(0, header.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(1, header.ResizeMode.Stretch)
         header.setSectionResizeMode(2, header.ResizeMode.ResizeToContents)
         header.setSectionResizeMode(3, header.ResizeMode.ResizeToContents)
@@ -593,36 +601,33 @@ class NormalPOSView(QWidget):
         ticket_layout.setContentsMargins(12, 10, 12, 10)
         ticket_layout.setSpacing(8)
 
-        change = GlassButton("F5 · Cambiar", variant=GlassButton.SECONDARY)
-        pending = GlassButton("F6 · Pendiente", variant=GlassButton.SECONDARY)
-        delete_ticket = GlassButton("Eliminar", variant=GlassButton.DANGER)
-        change.clicked.connect(self._visual_change_ticket)
-        pending.clicked.connect(self._visual_park_ticket)
-        delete_ticket.clicked.connect(self._visual_delete_ticket)
+        change = self._icon_button("F5 · Cambiar", "⇄", self._visual_change_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
+        pending = self._icon_button("F6 · Pendiente", "◷", self._visual_park_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
+        delete_ticket = self._icon_button("Eliminar", "×", self._visual_delete_ticket, GlassButton.SECONDARY, "#8B58C7", 34)
         ticket_layout.addWidget(change)
         ticket_layout.addWidget(pending)
         ticket_layout.addWidget(delete_ticket)
         ticket_layout.addStretch(1)
 
-        notes = GlassCard(radius=20, shadow=False, tint="soft")
-        notes_layout = QHBoxLayout(notes)
-        notes_layout.setContentsMargins(10, 8, 10, 8)
-        notes_label = QLabel("NOTAS")
-        notes_label.setStyleSheet(
-            "color:#82778F;font-size:9px;font-weight:900;background:transparent;"
+        client_ref = GlassCard(radius=20, shadow=False, tint="soft")
+        client_layout = QHBoxLayout(client_ref)
+        client_layout.setContentsMargins(10, 7, 10, 7)
+        client_icon = QLabel("●")
+        client_icon.setStyleSheet(
+            "color:#8B58C7;font-size:10px;font-weight:900;background:transparent;"
         )
-        notes_layout.addWidget(notes_label)
-        self.notes_input = QLineEdit()
-        self.notes_input.setPlaceholderText("Nota de la venta")
-        self.notes_input.textChanged.connect(
-            lambda value: setattr(self, "sale_notes", value)
+        client_layout.addWidget(client_icon)
+        self.client_ref_label = QLabel("Cliente: Ocasional")
+        self.client_ref_label.setStyleSheet(
+            "color:#756A85;font-size:10px;font-weight:700;background:transparent;"
         )
-        notes_layout.addWidget(self.notes_input, 1)
+        client_layout.addWidget(self.client_ref_label)
+        client_layout.addStretch(1)
 
         left_footer = QVBoxLayout()
         left_footer.setSpacing(6)
         left_footer.addWidget(ticket_tools)
-        left_footer.addWidget(notes)
+        left_footer.addWidget(client_ref)
         footer.addLayout(left_footer, 1)
 
         right_footer = QVBoxLayout()
@@ -646,16 +651,16 @@ class NormalPOSView(QWidget):
         right_footer.addWidget(total_row)
 
         charge = StarChargeButton("F12 · COBRAR")
-        charge.setMinimumHeight(68)
+        charge.set_icon_symbol("▣", QColor("#FFFFFF"))
+        charge.setMinimumHeight(60)
+        charge.setMaximumWidth(300)
         charge.clicked.connect(self.open_checkout)
         right_footer.addWidget(charge)
 
         quick_actions = QHBoxLayout()
         quick_actions.setSpacing(7)
-        reprint = GlassButton("Reimprimir último ticket", variant=GlassButton.GHOST)
-        sales = GlassButton("Ventas y devoluciones del día", variant=GlassButton.SECONDARY)
-        reprint.clicked.connect(self._visual_reprint)
-        sales.clicked.connect(self.open_ticket_history)
+        reprint = self._icon_button("Reimprimir último ticket", "⎙", self._visual_reprint, GlassButton.GHOST, "#8B58C7", 34)
+        sales = self._icon_button("Ventas y devoluciones del día", "▤", self.open_ticket_history, GlassButton.SECONDARY, "#8B58C7", 34)
         quick_actions.addWidget(reprint, 1)
         quick_actions.addWidget(sales, 1)
         right_footer.addLayout(quick_actions)
@@ -750,19 +755,6 @@ class NormalPOSView(QWidget):
 
     def _visual_reprint(self):
         self._visual_message("Reimprimir último ticket", "Aquí se reimprimirá el último ticket cerrado.")
-    def edit_sale_notes(self):
-        from PySide6.QtWidgets import QInputDialog
-
-        value, ok = QInputDialog.getText(
-            self,
-            "Notas de la venta",
-            "Nota para el ticket:",
-            QLineEdit.EchoMode.Normal,
-            self.sale_notes,
-        )
-        if ok:
-            self.sale_notes = value.strip()
-
     def open_common_product(self):
         GlassMessageBox.information(
             self,
@@ -889,6 +881,7 @@ class NormalPOSView(QWidget):
         dialog = ClientSelectDialog(self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.client_id = dialog.client_id
+            self.client_ref_label.setText(dialog.client_name)
 
     def clear_cart(self):
         self.cart.clear()
@@ -919,7 +912,6 @@ class NormalPOSView(QWidget):
             self.cart,
             client_id=self.client_id,
             user=self.user,
-            notes=self.sale_notes,
         )
         if dialog.exec() == QDialog.DialogCode.Accepted:
             result = dialog.result or {}
@@ -951,8 +943,7 @@ class NormalPOSView(QWidget):
 
             self.clear_cart()
             self.client_id = None
-            self.sale_notes = ""
-            self.notes_input.clear()
+            self.client_ref_label.setText("Cliente: Ocasional")
 
 
 class ClientSelectDialog(GlassDialog):
