@@ -228,13 +228,6 @@ class NormalCheckoutDialog(GlassDialog):
         QShortcut(QKeySequence("F2"), self, activated=lambda: self.finish(False))
         QShortcut(QKeySequence("Escape"), self, activated=self.reject)
 
-    def _icon_button(self, text, symbol, handler, variant=GlassButton.SECONDARY, icon_color="#8B58C7", height=38):
-        button = GlassButton(text, variant=variant)
-        button.set_icon_symbol(symbol, QColor(icon_color))
-        button.setMinimumHeight(height)
-        button.clicked.connect(handler)
-        return button
-
     def _build_ui(self):
         root = QVBoxLayout(self)
         root.setContentsMargins(24, 22, 24, 20)
@@ -371,7 +364,7 @@ class NormalCheckoutDialog(GlassDialog):
         )
         if ok:
             self.notes = value.strip()
-            self.notes_label.setText(f"Notas: {self.notes or 'Sin notas'}")
+            self.notes_input.setText(self.notes)
 
     def finish(self, print_ticket):
         try:
@@ -406,7 +399,8 @@ class StarChargeButton(GlassButton):
         super().__init__(text, parent=parent, variant=GlassButton.PRIMARY)
         self._phase = 0.0
         self.setMinimumHeight(66)
-        self.setMinimumWidth(230)
+        self.setMinimumWidth(210)
+        self.setMaximumWidth(300)
 
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._animate)
@@ -484,6 +478,13 @@ class NormalPOSView(QWidget):
         self.client_id = None
         self._build_ui()
         self._install_shortcuts()
+
+    def _icon_button(self, text, symbol, handler, variant=GlassButton.SECONDARY, icon_color="#8B58C7", height=38):
+        button = GlassButton(text, variant=variant)
+        button.set_icon_symbol(symbol, QColor(icon_color))
+        button.setMinimumHeight(height)
+        button.clicked.connect(handler)
+        return button
 
     def _build_ui(self):
         root = QVBoxLayout(self)
@@ -664,7 +665,10 @@ class NormalPOSView(QWidget):
         quick_actions.addWidget(reprint, 1)
         quick_actions.addWidget(sales, 1)
         right_footer.addLayout(quick_actions)
-        footer.addLayout(right_footer, 1)
+        right_footer_widget = QWidget()
+        right_footer_widget.setLayout(right_footer)
+        right_footer_widget.setMaximumWidth(340)
+        footer.addWidget(right_footer_widget, 0, Qt.AlignmentFlag.AlignRight)
 
         root.addLayout(footer)
 
