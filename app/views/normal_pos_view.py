@@ -547,8 +547,8 @@ class NormalPOSView(QWidget):
             ("F9 · Verificador", "🖥️", "#6F62C4", self.open_verifier),
             ("F10 · Búsqueda", "⌕", "#8B58C7", self.open_product_search),
             ("F11 · Mayoreo", "🏷️", "#A16AD6", self._visual_wholesale),
-            ("F7 · Entradas", "⬆︎", "#2E8B57", self._visual_cash_in),
-            ("F8 · Salidas", "⬇︎", "#D32F2F", self._visual_cash_out),
+            ("F7 · Entradas", "↑", "#2E8B57", self._visual_cash_in),
+            ("F8 · Salidas", "↓", "#D32F2F", self._visual_cash_out),
             ("DEL · Eliminar", "×", "#8B58C7", self.remove_selected),
         ]
         for label, symbol, color, handler in tool_actions:
