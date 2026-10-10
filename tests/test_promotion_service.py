@@ -38,7 +38,11 @@ def test_promotion_requires_registered_client():
     )
     assert promotion_id
 
-    assert promotion_service.get_eligible_promotions(client_id) == []
+    # Las promociones directas no aplican requisitos de Fidelidad.
+    # Sí requieren que el cliente esté registrado y activo.
+    assert promotion_service.get_eligible_promotions(-1) == []
+    eligible = promotion_service.get_eligible_promotions(client_id)
+    assert [item.id for item in eligible] == [promotion_id]
 
 
 def test_client_behavior_uses_closed_financial_operations():
