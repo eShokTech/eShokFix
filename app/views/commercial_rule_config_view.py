@@ -154,27 +154,27 @@ class CommercialRuleConfigView(QWidget):
             self.min_purchase.setDecimals(2)
             self.min_purchase.setPrefix("$ ")
             conditions_form.addRow("Compra mínima de esta operación", self.min_purchase)
-            self._add_help(conditions_layout, "Compra mínima",
+            self._add_help(conditions_form, "Compra mínima",
                 "Monto mínimo de esta compra. Ejemplo: $300 significa que una compra de $250 no cumple esta regla.")
             self.min_operations = QSpinBox()
             self.min_operations.setRange(0, 1000000)
             self.min_operations.setSuffix(" operaciones")
             conditions_form.addRow("Operaciones completadas mínimas", self.min_operations)
-            self._add_help(conditions_layout, "Operaciones mínimas",
+            self._add_help(conditions_form, "Operaciones mínimas",
                 "Cuántas operaciones completadas debe tener registradas. Ejemplo: 5 exige que ya tenga al menos 5.")
             self.min_total_spend = QDoubleSpinBox()
             self.min_total_spend.setRange(0, 100000000)
             self.min_total_spend.setDecimals(2)
             self.min_total_spend.setPrefix("$ ")
             conditions_form.addRow("Gasto acumulado mínimo", self.min_total_spend)
-            self._add_help(conditions_layout, "Gasto acumulado",
+            self._add_help(conditions_form, "Gasto acumulado",
                 "Suma de sus operaciones registradas, no solo la compra actual. Ejemplo: $5,000 junto con beneficio fijo de $200 permite ofrecer $200 cuando cumpla las demás reglas.")
             self.max_uses = QSpinBox()
             self.max_uses.setRange(0, 1000000)
             self.max_uses.setSpecialValueText("Sin límite")
             self.max_uses.setSuffix(" usos")
             conditions_form.addRow("Máximo de usos por cliente", self.max_uses)
-            self._add_help(conditions_layout, "Usos máximos",
+            self._add_help(conditions_form, "Usos máximos",
                 "Cuántas veces puede aprovechar el beneficio cada cliente. Déjalo en 0 para permitir usos sin límite.")
             conditions_layout.addLayout(conditions_form)
             form_layout.addWidget(conditions_card)
@@ -225,7 +225,7 @@ class CommercialRuleConfigView(QWidget):
         label = QLabel(f"<b>{title}:</b> {description}")
         label.setObjectName("hint")
         label.setWordWrap(True)
-        layout.addWidget(label)
+        layout.addRow("", label)
 
     def _load(self):
         if self.mode == "fidelity":
