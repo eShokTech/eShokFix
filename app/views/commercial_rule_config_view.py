@@ -343,6 +343,21 @@ class CommercialRuleConfigView(QWidget):
 
     def _save(self):
         if self.mode == "fidelity":
+            validations = (
+                ("min_purchase", "Compra mínima", self.min_purchase.value()),
+                ("min_operations", "Operaciones mínimas", self.min_operations.value()),
+                ("min_total_spend", "Gasto acumulado mínimo", self.min_total_spend.value()),
+                ("max_uses", "Usos máximos por cliente", self.max_uses.value()),
+            )
+            for name, label, current_value in validations:
+                if self._condition_buttons[name].isChecked() and current_value <= 0:
+                    GlassMessageBox.warning(
+                        self,
+                        "Fidelidad",
+                        f"La condición «{label}» está activa, pero su valor es 0. "
+                        "Ingresa un valor mayor que cero o desactiva esa condición.",
+                    )
+                    return
             value = self.benefit_value.value()
             if self.benefit_type.currentData() == BENEFIT_PERCENTAGE and value > 100:
                 GlassMessageBox.warning(self, "Fidelidad", "El porcentaje no puede superar 100.")
