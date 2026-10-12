@@ -8,6 +8,8 @@ from app.services.commercial_rules_service import (
     FIDELITY_BENEFIT_TYPE, FIDELITY_BENEFIT_VALUE, FIDELITY_ENABLED,
     FIDELITY_MAX_USES_PER_CLIENT, FIDELITY_MIN_OPERATIONS,
     FIDELITY_MIN_PURCHASE, FIDELITY_MIN_TOTAL_SPEND,
+    FIDELITY_MIN_PURCHASE_ENABLED, FIDELITY_MIN_OPERATIONS_ENABLED,
+    FIDELITY_MIN_TOTAL_SPEND_ENABLED, FIDELITY_MAX_USES_ENABLED,
 )
 from app.services.config_service import get_setting, set_setting
 from app.ui.components.glass_button import GlassButton
@@ -25,6 +27,9 @@ class CommercialRuleConfigView(QWidget):
     def __init__(self, mode, parent=None):
         super().__init__(parent)
         self.mode = mode
+        self._condition_controls = {}
+        self._condition_buttons = {}
+        self._condition_active_keys = {}
         self._build_ui()
         self._load()
 
@@ -143,9 +148,8 @@ class CommercialRuleConfigView(QWidget):
             conditions_title.setObjectName("fieldTitle")
             conditions_layout.addWidget(conditions_title)
             intro = QLabel(
-                "Cada regla es independiente. Puedes usar solo una o combinar varias. "
-                "Un valor de $0 o 0 significa que esa condición no se exige; en usos máximos, "
-                "0 significa que no hay límite."
+                "Cada regla tiene su propio interruptor. Solo se aplican las condiciones marcadas como activas; "
+                "las inactivas se ignoran aunque conserven un valor. Puedes activar una, varias o ninguna."
             )
             intro.setObjectName("hint")
             intro.setWordWrap(True)
@@ -157,32 +161,36 @@ class CommercialRuleConfigView(QWidget):
             self.min_purchase.setDecimals(2)
             self.min_purchase.setFixedWidth(180)
             self.min_purchase.setPrefix("$ ")
-            conditions_form.addRow("Compra mínima de esta operación", self.min_purchase)
+            self._add_condition(conditions_form, "Compra mínima de esta operación", self.min_purchase,
+                "min_purchase", FIDELITY_MIN_PURCHASE_ENABLED, FIDELITY_MIN_PURCHASE)
             self._add_help(conditions_form, "Compra mínima",
-                "Monto mínimo de esta compra. Ejemplo: $300 significa que una compra de $250 no cumple esta regla.")
+                "Actívala para exigir un monto mínimo en la compra actual. Ejemplo: $300 rechaza una compra de $250.")
             self.min_operations = QSpinBox()
             self.min_operations.setRange(0, 1000000)
             self.min_operations.setFixedWidth(180)
             self.min_operations.setSuffix(" operaciones")
-            conditions_form.addRow("Operaciones completadas mínimas", self.min_operations)
+            self._add_condition(conditions_form, "Operaciones completadas mínimas", self.min_operations,
+                "min_operations", FIDELITY_MIN_OPERATIONS_ENABLED, FIDELITY_MIN_OPERATIONS)
             self._add_help(conditions_form, "Operaciones mínimas",
-                "Cuántas operaciones completadas debe tener registradas. Ejemplo: 5 exige que ya tenga al menos 5.")
+                "Actívala para exigir un historial mínimo. Ejemplo: 5 requiere al menos 5 operaciones completadas.")
             self.min_total_spend = QDoubleSpinBox()
             self.min_total_spend.setRange(0, 100000000)
             self.min_total_spend.setDecimals(2)
             self.min_total_spend.setFixedWidth(180)
             self.min_total_spend.setPrefix("$ ")
-            conditions_form.addRow("Gasto acumulado mínimo", self.min_total_spend)
+            self._add_condition(conditions_form, "Gasto acumulado mínimo", self.min_total_spend,
+                "min_total_spend", FIDELITY_MIN_TOTAL_SPEND_ENABLED, FIDELITY_MIN_TOTAL_SPEND)
             self._add_help(conditions_form, "Gasto acumulado",
-                "Suma de sus operaciones registradas, no solo la compra actual. Ejemplo: $5,000 junto con beneficio fijo de $200 permite ofrecer $200 cuando cumpla las demás reglas.")
+                "Actívala para exigir que el cliente haya gastado acumuladamente ese monto en operaciones registradas.")
             self.max_uses = QSpinBox()
             self.max_uses.setRange(0, 1000000)
             self.max_uses.setFixedWidth(180)
             self.max_uses.setSpecialValueText("Sin límite")
             self.max_uses.setSuffix(" usos")
-            conditions_form.addRow("Máximo de usos por cliente", self.max_uses)
+            self._add_condition(conditions_form, "Máximo de usos por cliente", self.max_uses,
+                "max_uses", FIDELITY_MAX_USES_ENABLED, FIDELITY_MAX_USES_PER_CLIENT)
             self._add_help(conditions_form, "Usos máximos",
-                "Cuántas veces puede aprovechar el beneficio cada cliente. Déjalo en 0 para permitir usos sin límite.")
+                "Actívala para limitar cuántas veces puede usar el beneficio cada cliente. Solo se cuenta el beneficio aplicado.")
             conditions_layout.addLayout(conditions_form)
             form_layout.addWidget(conditions_card)
             summary = QLabel(
@@ -228,6 +236,30 @@ class CommercialRuleConfigView(QWidget):
             self.benefit_type.currentIndexChanged.connect(self._refresh_benefit_example)
             self._refresh_benefit_example()
 
+    def _add_condition(self, layout, label, control, name, active_key, value_key):
+        row = QWidget()
+        row_layout = QHBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(8)
+        button = GlassButton("Activa", variant=GlassButton.SUCCESS)
+        button.setCheckable(True)
+        button.setFixedWidth(104)
+        button.clicked.connect(lambda _checked=False, key=name: self._refresh_condition_state(key))
+        row_layout.addWidget(control, 0)
+        row_layout.addWidget(button, 0)
+        row_layout.addStretch(1)
+        layout.addRow(label, row)
+        self._condition_controls[name] = control
+        self._condition_buttons[name] = button
+        self._condition_active_keys[name] = (active_key, value_key)
+
+    def _refresh_condition_state(self, name):
+        button = self._condition_buttons[name]
+        active = button.isChecked()
+        button.setText("Activa" if active else "Inactiva")
+        button.set_variant(GlassButton.SUCCESS if active else GlassButton.DANGER)
+        self._condition_controls[name].setEnabled(active)
+
     @staticmethod
     def _add_help(layout, title, description):
         label = QLabel(f"<b>{title}:</b> {description}")
@@ -253,6 +285,17 @@ class CommercialRuleConfigView(QWidget):
                 self.min_operations.setValue(0)
                 self.min_total_spend.setValue(0)
                 self.max_uses.setValue(0)
+            legacy_values = {
+                "min_purchase": (FIDELITY_MIN_PURCHASE_ENABLED, self.min_purchase.value()),
+                "min_operations": (FIDELITY_MIN_OPERATIONS_ENABLED, self.min_operations.value()),
+                "min_total_spend": (FIDELITY_MIN_TOTAL_SPEND_ENABLED, self.min_total_spend.value()),
+                "max_uses": (FIDELITY_MAX_USES_ENABLED, self.max_uses.value()),
+            }
+            for name, (active_key, legacy_value) in legacy_values.items():
+                stored = get_setting(active_key, None)
+                active = _bool_setting(active_key) if stored is not None else legacy_value > 0
+                self._condition_buttons[name].setChecked(active)
+                self._refresh_condition_state(name)
         else:
             self.enabled_button.setChecked(_bool_setting(CREDIT_ENABLED))
             try:
@@ -311,6 +354,8 @@ class CommercialRuleConfigView(QWidget):
             set_setting(FIDELITY_MIN_OPERATIONS, str(self.min_operations.value()))
             set_setting(FIDELITY_MIN_TOTAL_SPEND, f"{self.min_total_spend.value():.2f}")
             set_setting(FIDELITY_MAX_USES_PER_CLIENT, str(self.max_uses.value()))
+            for name, (active_key, _value_key) in self._condition_active_keys.items():
+                set_setting(active_key, "1" if self._condition_buttons[name].isChecked() else "0")
             title = "Fidelidad"
         else:
             set_setting(CREDIT_ENABLED, "1" if self.enabled_button.isChecked() else "0")
