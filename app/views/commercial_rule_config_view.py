@@ -86,6 +86,7 @@ class CommercialRuleConfigView(QWidget):
         self.enabled_button = GlassButton("Fidelidad activa" if fidelity else "Crédito activo",
                                           variant=GlassButton.SECONDARY)
         self.enabled_button.setCheckable(True)
+        self.enabled_button.setFixedWidth(190)
         self.enabled_button.clicked.connect(self._refresh_enabled_text)
         form_layout.addWidget(self.enabled_button, 0)
         enabled_hint = QLabel(
@@ -115,6 +116,7 @@ class CommercialRuleConfigView(QWidget):
             benefit_form = QFormLayout()
             benefit_form.setSpacing(8)
             self.benefit_type = QComboBox()
+            self.benefit_type.setFixedWidth(270)
             self.benefit_type.addItem("Porcentaje de descuento (%)", BENEFIT_PERCENTAGE)
             self.benefit_type.addItem("Cantidad fija en pesos ($)", BENEFIT_FIXED)
             self.benefit_type.currentIndexChanged.connect(self._refresh_value_label)
@@ -122,6 +124,7 @@ class CommercialRuleConfigView(QWidget):
             self.benefit_value.setRange(0, 1000000)
             self.benefit_value.setDecimals(2)
             self.benefit_value.setSingleStep(1)
+            self.benefit_value.setFixedWidth(170)
             self.value_label = QLabel("Descuento (%)")
             benefit_form.addRow("Tipo de beneficio", self.benefit_type)
             benefit_form.addRow(self.value_label, self.benefit_value)
@@ -152,12 +155,14 @@ class CommercialRuleConfigView(QWidget):
             self.min_purchase = QDoubleSpinBox()
             self.min_purchase.setRange(0, 1000000)
             self.min_purchase.setDecimals(2)
+            self.min_purchase.setFixedWidth(180)
             self.min_purchase.setPrefix("$ ")
             conditions_form.addRow("Compra mínima de esta operación", self.min_purchase)
             self._add_help(conditions_form, "Compra mínima",
                 "Monto mínimo de esta compra. Ejemplo: $300 significa que una compra de $250 no cumple esta regla.")
             self.min_operations = QSpinBox()
             self.min_operations.setRange(0, 1000000)
+            self.min_operations.setFixedWidth(180)
             self.min_operations.setSuffix(" operaciones")
             conditions_form.addRow("Operaciones completadas mínimas", self.min_operations)
             self._add_help(conditions_form, "Operaciones mínimas",
@@ -165,12 +170,14 @@ class CommercialRuleConfigView(QWidget):
             self.min_total_spend = QDoubleSpinBox()
             self.min_total_spend.setRange(0, 100000000)
             self.min_total_spend.setDecimals(2)
+            self.min_total_spend.setFixedWidth(180)
             self.min_total_spend.setPrefix("$ ")
             conditions_form.addRow("Gasto acumulado mínimo", self.min_total_spend)
             self._add_help(conditions_form, "Gasto acumulado",
                 "Suma de sus operaciones registradas, no solo la compra actual. Ejemplo: $5,000 junto con beneficio fijo de $200 permite ofrecer $200 cuando cumpla las demás reglas.")
             self.max_uses = QSpinBox()
             self.max_uses.setRange(0, 1000000)
+            self.max_uses.setFixedWidth(180)
             self.max_uses.setSpecialValueText("Sin límite")
             self.max_uses.setSuffix(" usos")
             conditions_form.addRow("Máximo de usos por cliente", self.max_uses)
@@ -192,6 +199,7 @@ class CommercialRuleConfigView(QWidget):
             self.credit_limit = QDoubleSpinBox()
             self.credit_limit.setRange(0, 100000000)
             self.credit_limit.setDecimals(2)
+            self.credit_limit.setFixedWidth(200)
             self.credit_limit.setSingleStep(100)
             self.credit_limit.setPrefix("$ ")
             credit_form.addRow("Límite de crédito", self.credit_limit)
@@ -262,6 +270,8 @@ class CommercialRuleConfigView(QWidget):
             self.enabled_button.setText("Fidelidad activa" if active else "Fidelidad inactiva")
         else:
             self.enabled_button.setText("Crédito activo" if active else "Crédito inactivo")
+        # El color representa el estado actual, no solo el texto.
+        self.enabled_button.set_variant(GlassButton.SUCCESS if active else GlassButton.DANGER)
 
     def _refresh_value_label(self, *_):
         if self.mode != "fidelity":
