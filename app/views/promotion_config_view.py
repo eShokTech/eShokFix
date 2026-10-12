@@ -1,31 +1,20 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QDate, QSize, Qt, Signal
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox,
-    QDoubleSpinBox,
-    QFormLayout,
-    QHBoxLayout,
-    QLabel,
-    QLineEdit,
-    QMessageBox,
-    QSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
+    QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
+    QLabel, QListWidget, QListWidgetItem, QVBoxLayout, QWidget,
 )
 
 from app.models.promotion import Promotion
 from app.services.promotion_service import (
-    BENEFIT_FIXED,
-    BENEFIT_PERCENTAGE,
-    create_promotion,
-    list_promotions,
-    update_promotion,
+    BENEFIT_FIXED, BENEFIT_PERCENTAGE, create_promotion,
+    list_promotions, update_promotion,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_message_box import GlassMessageBox
+from app.ui.components.glass_date_picker import GlassDatePicker
 
 
 class PromotionConfigView(QWidget):
@@ -35,6 +24,7 @@ class PromotionConfigView(QWidget):
         super().__init__(parent)
         self.user = user or {}
         self.selected_id = None
+        self._loading_list = False
         self._build_ui()
         self.load_promotions()
 
@@ -43,45 +33,47 @@ class PromotionConfigView(QWidget):
             QLabel#pageTitle { color: #292631; font-size: 26px; font-weight: 800; }
             QLabel#pageSubtitle, QLabel#muted { color: #898391; font-size: 13px; }
             QLabel#sectionTitle { color: #5f5869; font-size: 12px; font-weight: 700; letter-spacing: 1px; }
-            QTableWidget {
-                background: rgba(255,255,255,165);
-                border: none;
-                color: #4F4A58;
-                outline: none;
+            QLabel#fieldHint { color: #77717F; font-size: 12px; }
+            QLabel#pillTitle { color: #302B39; font-size: 14px; font-weight: 750; }
+            QListWidget {
+                background: transparent; border: none; outline: none;
+                padding: 3px; color: #4F4A58;
             }
-            QTableWidget::item { padding: 9px 7px; border-bottom: 1px solid rgba(220,214,230,90); }
-            QTableWidget::item:selected { background: rgba(139,88,199,38); color: #292631; }
-            QHeaderView::section {
-                background: rgba(250,248,253,210);
-                color: #6A6572;
-                border: none;
-                padding: 9px 7px;
-                font-size: 12px;
-                font-weight: 700;
+            QListWidget::item {
+                border: 1px solid rgba(218,210,224,150);
+                border-radius: 18px; padding: 12px 14px; margin: 4px 2px;
             }
+            QListWidget::item:selected {
+                border: 2px solid rgba(139,88,199,210);
+                color: #292631;
+            }
+            QComboBox, QDoubleSpinBox {
+                background: rgba(255,255,255,220);
+                border: 1px solid rgba(211,193,226,190);
+                border-radius: 13px; color: #292532;
+                min-height: 40px; padding: 0 12px;
+            }
+            QComboBox::drop-down { border: none; width: 28px; }
+            QCheckBox { color: #77717F; spacing: 7px; }
         """)
 
         root = QVBoxLayout(self)
-        root.setContentsMargins(35, 30, 35, 24)
-        root.setSpacing(14)
+        root.setContentsMargins(35, 24, 35, 22)
+        root.setSpacing(12)
 
         header = QHBoxLayout()
         back = GlassButton("← Regresar", variant=GlassButton.GHOST)
         back.setFixedWidth(125)
         back.clicked.connect(self.back_requested.emit)
         header.addWidget(back)
-
         title_box = QVBoxLayout()
         title = QLabel("Promociones")
         title.setObjectName("pageTitle")
-        subtitle = QLabel(
-            "Administra promociones directas por porcentaje o importe fijo."
-        )
+        subtitle = QLabel("Crea ofertas directas por porcentaje o cantidad fija.")
         subtitle.setObjectName("pageSubtitle")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
-
         new_button = GlassButton("+ Nueva promoción", variant=GlassButton.PRIMARY)
         new_button.setMinimumWidth(170)
         new_button.setMinimumHeight(44)
@@ -89,73 +81,91 @@ class PromotionConfigView(QWidget):
         header.addWidget(new_button)
         root.addLayout(header)
 
-        table_card = GlassCard(radius=22, shadow=True)
-        table_layout = QVBoxLayout(table_card)
-        table_layout.setContentsMargins(16, 14, 16, 14)
-        table_layout.setSpacing(8)
-
-        section = QLabel("PROMOCIONES CONFIGURADAS")
+        list_card = GlassCard(radius=22, shadow=True)
+        list_layout = QVBoxLayout(list_card)
+        list_layout.setContentsMargins(16, 14, 16, 14)
+        list_layout.setSpacing(6)
+        section = QLabel("TUS PROMOCIONES")
         section.setObjectName("sectionTitle")
-        table_layout.addWidget(section)
-
-        self.table = QTableWidget(0, 4)
-        self.table.setHorizontalHeaderLabels(
-            ["Nombre", "Beneficio", "Vigencia", "Estado"]
-        )
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setShowGrid(False)
-        self.table.itemSelectionChanged.connect(self.load_selected)
-        table_layout.addWidget(self.table, 1)
-        root.addWidget(table_card, 1)
+        list_layout.addWidget(section)
+        helper = QLabel("Selecciona una cápsula para editarla. Verde = activa · gris/lila = inactiva.")
+        helper.setObjectName("fieldHint")
+        helper.setWordWrap(True)
+        list_layout.addWidget(helper)
+        self.list_widget = QListWidget()
+        self.list_widget.setMinimumHeight(140)
+        self.list_widget.setMaximumHeight(235)
+        self.list_widget.currentItemChanged.connect(self.load_selected)
+        list_layout.addWidget(self.list_widget)
+        root.addWidget(list_card)
 
         form_card = GlassCard(radius=22, shadow=True)
         form_layout = QVBoxLayout(form_card)
-        form_layout.setContentsMargins(22, 20, 22, 20)
-        form_layout.setSpacing(10)
-
-        form_title = QLabel("Regla de promoción")
-        form_title.setObjectName("sectionTitle")
-        form_layout.addWidget(form_title)
-
+        form_layout.setContentsMargins(22, 18, 22, 18)
+        form_layout.setSpacing(8)
+        self.form_title = QLabel("Nueva promoción")
+        self.form_title.setObjectName("sectionTitle")
+        form_layout.addWidget(self.form_title)
         form = QFormLayout()
-        form.setSpacing(10)
-
+        form.setSpacing(8)
         self.name = GlassInput()
-        self.name.setPlaceholderText("Ej. Cliente frecuente 10%")
+        self.name.setPlaceholderText("Ej. Descuento de temporada")
         self.description = GlassInput()
-        self.description.setPlaceholderText("Descripción visible para el taller")
-
+        self.description.setPlaceholderText("Explica brevemente en qué consiste")
         self.benefit_type = QComboBox()
-        self.benefit_type.addItem("Porcentaje", BENEFIT_PERCENTAGE)
-        self.benefit_type.addItem("Importe fijo", BENEFIT_FIXED)
-
+        self.benefit_type.addItem("Porcentaje de descuento", BENEFIT_PERCENTAGE)
+        self.benefit_type.addItem("Importe fijo en pesos", BENEFIT_FIXED)
         self.benefit_value = QDoubleSpinBox()
         self.benefit_value.setRange(0, 1000000)
         self.benefit_value.setDecimals(2)
         self.benefit_value.setSingleStep(1)
-
-        self.valid_from = QLineEdit()
-        self.valid_from.setPlaceholderText("AAAA-MM-DD · opcional")
-        self.valid_until = QLineEdit()
-        self.valid_until.setPlaceholderText("AAAA-MM-DD · opcional")
-
+        self.benefit_type.currentIndexChanged.connect(self._refresh_benefit_value)
         form.addRow("Nombre *", self.name)
         form.addRow("Descripción", self.description)
-        form.addRow("Beneficio", self.benefit_type)
-        form.addRow("Valor", self.benefit_value)
-        form.addRow("Válida desde", self.valid_from)
-        form.addRow("Válida hasta", self.valid_until)
+        form.addRow("Tipo de beneficio", self.benefit_type)
+        form.addRow("Valor del descuento", self.benefit_value)
         form_layout.addLayout(form)
+
+        date_heading = QLabel("Vigencia")
+        date_heading.setObjectName("pillTitle")
+        form_layout.addWidget(date_heading)
+        date_help = QLabel("Haz clic en cada campo para abrir el calendario visual. Puedes dejar cualquiera de las fechas sin límite.")
+        date_help.setObjectName("fieldHint")
+        date_help.setWordWrap(True)
+        form_layout.addWidget(date_help)
+
+        dates = QHBoxLayout()
+        dates.setSpacing(14)
+        start_box = QVBoxLayout()
+        start_label = QLabel("Válida desde")
+        start_label.setObjectName("fieldHint")
+        self.valid_from = GlassDatePicker()
+        self.valid_from.setPlaceholderText("Elegir fecha inicial")
+        self.no_start_date = QCheckBox("Sin fecha de inicio")
+        self.no_start_date.toggled.connect(lambda checked: self.valid_from.setEnabled(not checked))
+        start_box.addWidget(start_label)
+        start_box.addWidget(self.valid_from)
+        start_box.addWidget(self.no_start_date)
+        dates.addLayout(start_box, 1)
+
+        end_box = QVBoxLayout()
+        end_label = QLabel("Válida hasta")
+        end_label.setObjectName("fieldHint")
+        self.valid_until = GlassDatePicker()
+        self.valid_until.setPlaceholderText("Elegir fecha de vencimiento")
+        self.no_end_date = QCheckBox("Sin vencimiento")
+        self.no_end_date.toggled.connect(lambda checked: self.valid_until.setEnabled(not checked))
+        end_box.addWidget(end_label)
+        end_box.addWidget(self.valid_until)
+        end_box.addWidget(self.no_end_date)
+        dates.addLayout(end_box, 1)
+        form_layout.addLayout(dates)
 
         actions = QHBoxLayout()
         self.active_button = GlassButton("Activa", variant=GlassButton.SECONDARY)
         self.active_button.setCheckable(True)
         self.active_button.setChecked(True)
         self.active_button.clicked.connect(self._refresh_active_text)
-
         save = GlassButton("Guardar promoción", variant=GlassButton.PRIMARY)
         save.setMinimumWidth(165)
         save.clicked.connect(self.save_promotion)
@@ -163,101 +173,119 @@ class PromotionConfigView(QWidget):
         actions.addWidget(self.active_button)
         actions.addWidget(save)
         form_layout.addLayout(actions)
-        root.addWidget(form_card)
-
+        root.addWidget(form_card, 1)
         self._refresh_active_text()
+        self._refresh_benefit_value()
 
     def _refresh_active_text(self):
-        self.active_button.setText(
-            "Activa" if self.active_button.isChecked() else "Inactiva"
-        )
+        active = self.active_button.isChecked()
+        self.active_button.setText("● Activa" if active else "○ Inactiva")
+
+    def _refresh_benefit_value(self, *_):
+        percentage = self.benefit_type.currentData() == BENEFIT_PERCENTAGE
+        self.benefit_value.setMaximum(100 if percentage else 1000000)
+        self.benefit_value.setPrefix("" if percentage else "$ ")
+        self.benefit_value.setSuffix(" %" if percentage else "")
 
     def clear_form(self):
         self.selected_id = None
+        self.form_title.setText("Nueva promoción")
         self.name.clear()
         self.description.clear()
         self.benefit_type.setCurrentIndex(0)
         self.benefit_value.setValue(0)
-        self.valid_from.clear()
-        self.valid_until.clear()
+        self.no_start_date.setChecked(True)
+        self.no_end_date.setChecked(True)
+        self.valid_from.setDate(QDate.currentDate())
+        self.valid_until.setDate(QDate.currentDate())
         self.active_button.setChecked(True)
         self._refresh_active_text()
-        self.table.clearSelection()
+        self._loading_list = True
+        self.list_widget.clearSelection()
+        self.list_widget.setCurrentRow(-1)
+        self._loading_list = False
         self.name.setFocus()
+
+    @staticmethod
+    def _format_benefit(promotion):
+        if promotion.benefit_type == BENEFIT_PERCENTAGE:
+            return f"{promotion.benefit_value:g}% de descuento"
+        return f"$ {promotion.benefit_value:,.2f} de descuento"
+
+    @staticmethod
+    def _parse_date(value):
+        if not value:
+            return None
+        date = QDate.fromString(str(value)[:10], "yyyy-MM-dd")
+        if not date.isValid():
+            raise ValueError(f"La fecha guardada '{value}' no tiene un formato válido.")
+        return date
 
     def load_promotions(self):
         promotions = list_promotions()
-        self.table.blockSignals(True)
-        self.table.setRowCount(0)
-
+        self._loading_list = True
+        self.list_widget.clear()
         for promotion in promotions:
-            row = self.table.rowCount()
-            self.table.insertRow(row)
-            values = [
-                promotion.name,
-                (
-                    f"{promotion.benefit_value:g}%"
-                    if promotion.benefit_type == BENEFIT_PERCENTAGE
-                    else f"$ {promotion.benefit_value:,.2f}"
-                ),
-                f"{promotion.valid_from or 'Inicio abierto'} → {promotion.valid_until or 'Sin vencimiento'}",
-                "Activa" if promotion.active else "Inactiva",
-            ]
-            for column, value in enumerate(values):
-                item = QTableWidgetItem(value)
-                item.setData(Qt.ItemDataRole.UserRole, promotion.id)
-                self.table.setItem(row, column, item)
-
-        self.table.blockSignals(False)
+            status = "ACTIVA" if promotion.active else "INACTIVA"
+            start = promotion.valid_from or "Desde cualquier fecha"
+            end = promotion.valid_until or "Sin vencimiento"
+            item = QListWidgetItem(
+                f"{'●' if promotion.active else '○'}  {promotion.name}   ·   {status}\n"
+                f"{self._format_benefit(promotion)}\n"
+                f"{start}  →  {end}"
+            )
+            item.setData(Qt.ItemDataRole.UserRole, promotion.id)
+            item.setSizeHint(QSize(0, 78))
+            item.setBackground(QColor(224, 244, 232, 210) if promotion.active
+                               else QColor(239, 235, 244, 210))
+            item.setForeground(QColor("#285C42") if promotion.active else QColor("#716A7D"))
+            item.setToolTip(promotion.description or "Selecciona para editar esta promoción.")
+            self.list_widget.addItem(item)
+        self._loading_list = False
         self.clear_form()
 
-    def load_selected(self):
-        row = self.table.currentRow()
-        if row < 0:
+    def load_selected(self, current=None, previous=None):
+        if self._loading_list or current is None:
             return
-
-        item = self.table.item(row, 0)
-        if item is None:
-            return
-
-        promotion_id = item.data(Qt.ItemDataRole.UserRole)
+        promotion_id = current.data(Qt.ItemDataRole.UserRole)
         if promotion_id is None:
             return
-
-        promotion = next(
-            (p for p in list_promotions() if p.id == int(promotion_id)),
-            None,
-        )
+        promotion = next((p for p in list_promotions() if p.id == int(promotion_id)), None)
         if promotion is None:
             return
-
         self.selected_id = promotion.id
+        self.form_title.setText(f"Editar promoción · {promotion.name}")
         self.name.setText(promotion.name)
-        self.description.setText(promotion.description)
-        self.benefit_type.setCurrentIndex(
-            0 if promotion.benefit_type == BENEFIT_PERCENTAGE else 1
-        )
+        self.description.setText(promotion.description or "")
+        index = self.benefit_type.findData(promotion.benefit_type)
+        self.benefit_type.setCurrentIndex(index if index >= 0 else 0)
         self.benefit_value.setValue(promotion.benefit_value)
-        self.valid_from.setText(promotion.valid_from or "")
-        self.valid_until.setText(promotion.valid_until or "")
+        start = self._parse_date(promotion.valid_from)
+        end = self._parse_date(promotion.valid_until)
+        self.no_start_date.setChecked(start is None)
+        self.no_end_date.setChecked(end is None)
+        if start:
+            self.valid_from.setDate(start)
+        if end:
+            self.valid_until.setDate(end)
         self.active_button.setChecked(promotion.active)
         self._refresh_active_text()
+        self._refresh_benefit_value()
 
     def save_promotion(self):
         try:
-            from datetime import date
-            start = self.valid_from.text().strip() or None
-            end = self.valid_until.text().strip() or None
-            if start:
-                date.fromisoformat(start)
-            if end:
-                date.fromisoformat(end)
+            name = self.name.text().strip()
+            if not name:
+                raise ValueError("Escribe un nombre para la promoción.")
+            if self.benefit_type.currentData() == BENEFIT_PERCENTAGE and self.benefit_value.value() > 100:
+                raise ValueError("El porcentaje no puede superar 100.")
+            start = None if self.no_start_date.isChecked() else self.valid_from.date().toString("yyyy-MM-dd")
+            end = None if self.no_end_date.isChecked() else self.valid_until.date().toString("yyyy-MM-dd")
             if start and end and start > end:
-                raise ValueError("La fecha inicial no puede ser posterior a la final.")
-
+                raise ValueError("La fecha inicial no puede ser posterior a la fecha final.")
             promotion = Promotion(
                 id=self.selected_id,
-                name=self.name.text().strip(),
+                name=name,
                 description=self.description.text().strip(),
                 active=self.active_button.isChecked(),
                 valid_from=start,
@@ -270,7 +298,6 @@ class PromotionConfigView(QWidget):
                 max_uses_per_client=None,
                 created_by=self.user.get("id") if isinstance(self.user, dict) else None,
             )
-
             if self.selected_id is None:
                 create_promotion(promotion)
                 message = "La promoción fue creada correctamente."
@@ -278,10 +305,8 @@ class PromotionConfigView(QWidget):
                 if not update_promotion(promotion):
                     raise ValueError("La promoción ya no existe.")
                 message = "La promoción fue actualizada correctamente."
-
         except ValueError as exc:
             GlassMessageBox.warning(self, "Promoción", str(exc))
             return
-
         self.load_promotions()
         GlassMessageBox.information(self, "Promoción", message)
