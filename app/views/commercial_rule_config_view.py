@@ -280,11 +280,11 @@ class CommercialRuleConfigView(QWidget):
         if self.benefit_type.currentData() == BENEFIT_PERCENTAGE:
             self.benefit_example.setText(
                 f"Ejemplo: {value:g}% de descuento sobre una compra de $1,000 "
-                f"equivale a \${1000 * value / 100:,.2f}."
+                f"equivale a ${1000 * value / 100:,.2f}."
             )
         else:
             self.benefit_example.setText(
-                f"Ejemplo: un descuento fijo de \${value:,.2f} resta esa cantidad a la compra, "
+                f"Ejemplo: un descuento fijo de ${value:,.2f} resta esa cantidad a la compra, "
                 "sin superar el subtotal."
             )
 
