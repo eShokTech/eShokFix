@@ -12,6 +12,10 @@ FIDELITY_MIN_PURCHASE = "commercial.fidelity.min_purchase_amount"
 FIDELITY_MIN_OPERATIONS = "commercial.fidelity.min_completed_operations"
 FIDELITY_MIN_TOTAL_SPEND = "commercial.fidelity.min_total_spend"
 FIDELITY_MAX_USES_PER_CLIENT = "commercial.fidelity.max_uses_per_client"
+FIDELITY_MIN_PURCHASE_ENABLED = "commercial.fidelity.min_purchase_enabled"
+FIDELITY_MIN_OPERATIONS_ENABLED = "commercial.fidelity.min_operations_enabled"
+FIDELITY_MIN_TOTAL_SPEND_ENABLED = "commercial.fidelity.min_total_spend_enabled"
+FIDELITY_MAX_USES_ENABLED = "commercial.fidelity.max_uses_enabled"
 
 CREDIT_ENABLED = "commercial.credit.enabled"
 CREDIT_LIMIT = "commercial.credit.limit"
@@ -26,6 +30,10 @@ class FidelityConfig:
     min_completed_operations: int = 0
     min_total_spend: float = 0.0
     max_uses_per_client: int | None = None
+    min_purchase_enabled: bool = False
+    min_operations_enabled: bool = False
+    min_total_spend_enabled: bool = False
+    max_uses_enabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -59,7 +67,29 @@ def get_fidelity_config() -> FidelityConfig:
     if benefit_type == BENEFIT_PERCENTAGE:
         value = min(value, 100.0)
 
+    raw_min_purchase = get_setting(FIDELITY_MIN_PURCHASE, "0")
+    raw_min_operations = get_setting(FIDELITY_MIN_OPERATIONS, "0")
+    raw_min_total_spend = get_setting(FIDELITY_MIN_TOTAL_SPEND, "0")
     raw_max_uses = get_setting(FIDELITY_MAX_USES_PER_CLIENT, "0")
+
+    # Compatibilidad: si aún no existe el interruptor nuevo, conservar como
+    # activa una condición que ya tenía un valor positivo configurado.
+    min_purchase_enabled = _as_bool(
+        get_setting(FIDELITY_MIN_PURCHASE_ENABLED, None),
+        _as_money(raw_min_purchase) > 0,
+    )
+    min_operations_enabled = _as_bool(
+        get_setting(FIDELITY_MIN_OPERATIONS_ENABLED, None),
+        _as_money(raw_min_operations) > 0,
+    )
+    min_total_spend_enabled = _as_bool(
+        get_setting(FIDELITY_MIN_TOTAL_SPEND_ENABLED, None),
+        _as_money(raw_min_total_spend) > 0,
+    )
+    max_uses_enabled = _as_bool(
+        get_setting(FIDELITY_MAX_USES_ENABLED, None),
+        _as_money(raw_max_uses) > 0,
+    )
     try:
         max_uses = int(raw_max_uses or 0)
     except (TypeError, ValueError):
@@ -75,10 +105,14 @@ def get_fidelity_config() -> FidelityConfig:
         enabled=_as_bool(get_setting(FIDELITY_ENABLED, "0")),
         benefit_type=benefit_type,
         benefit_value=value,
-        min_purchase_amount=_as_money(get_setting(FIDELITY_MIN_PURCHASE, "0")),
-        min_completed_operations=min_operations,
-        min_total_spend=_as_money(get_setting(FIDELITY_MIN_TOTAL_SPEND, "0")),
-        max_uses_per_client=max_uses,
+        min_purchase_amount=_as_money(raw_min_purchase) if min_purchase_enabled else 0.0,
+        min_completed_operations=min_operations if min_operations_enabled else 0,
+        min_total_spend=_as_money(raw_min_total_spend) if min_total_spend_enabled else 0.0,
+        max_uses_per_client=max_uses if max_uses_enabled else None,
+        min_purchase_enabled=min_purchase_enabled,
+        min_operations_enabled=min_operations_enabled,
+        min_total_spend_enabled=min_total_spend_enabled,
+        max_uses_enabled=max_uses_enabled,
     )
 
 
