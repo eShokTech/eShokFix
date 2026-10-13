@@ -132,6 +132,31 @@ class Theme:
                 border-color: transparent;
             }}
 
+            /* Indicadores triangulares visibles para los subcontroles. */
+            QAbstractSpinBox::up-arrow {{
+                width: 0px;
+                height: 0px;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-bottom: 5px solid {Colors.PURPLE_400};
+            }}
+
+            QAbstractSpinBox::down-arrow {{
+                width: 0px;
+                height: 0px;
+                border-left: 4px solid transparent;
+                border-right: 4px solid transparent;
+                border-top: 5px solid {Colors.PURPLE_400};
+            }}
+
+            QAbstractSpinBox::up-arrow:disabled {{
+                border-bottom-color: {Colors.BORDER_STRONG};
+            }}
+
+            QAbstractSpinBox::down-arrow:disabled {{
+                border-top-color: {Colors.BORDER_STRONG};
+            }}
+
             /* =====================================================
                COMBO BOX
                ===================================================== */
