@@ -88,30 +88,40 @@ class Theme:
 
             /* =====================================================
                GLASSUI SPIN BUTTONS
-               Botones sutiles; Qt dibuja sus indicadores nativos.
+               Cheurones SVG nítidos, visibles y compactos.
                ===================================================== */
 
             QAbstractSpinBox::up-button,
             QAbstractSpinBox::down-button {{
                 subcontrol-origin: border;
                 subcontrol-position: right;
-                width: 17px;
+                width: 18px;
                 background: transparent;
                 border: none;
-                border-radius: 6px;
-                margin: 2px 3px 2px 0;
+                border-radius: 5px;
+                margin-right: 3px;
             }}
 
             QAbstractSpinBox::up-button {{
                 subcontrol-position: right top;
                 margin-top: 3px;
-                margin-bottom: 0;
             }}
 
             QAbstractSpinBox::down-button {{
                 subcontrol-position: right bottom;
-                margin-top: 0;
                 margin-bottom: 3px;
+            }}
+
+            QAbstractSpinBox::up-arrow {{
+                image: url(app/ui/assets/icons/spin-chevron-up.svg);
+                width: 8px;
+                height: 5px;
+            }}
+
+            QAbstractSpinBox::down-arrow {{
+                image: url(app/ui/assets/icons/spin-chevron-down.svg);
+                width: 8px;
+                height: 5px;
             }}
 
             QAbstractSpinBox::up-button:hover,
@@ -122,11 +132,6 @@ class Theme:
             QAbstractSpinBox::up-button:pressed,
             QAbstractSpinBox::down-button:pressed {{
                 background-color: rgba(124, 92, 230, 48);
-            }}
-
-            QAbstractSpinBox::up-button:disabled,
-            QAbstractSpinBox::down-button:disabled {{
-                background: transparent;
             }}
 
             /* =====================================================
