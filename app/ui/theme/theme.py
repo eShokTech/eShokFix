@@ -87,6 +87,52 @@ class Theme:
             }}
 
             /* =====================================================
+               GLASSUI SPIN BUTTONS
+               Flechas numericas pequenas, transparentes y redondeadas.
+               ===================================================== */
+
+            QAbstractSpinBox::up-button,
+            QAbstractSpinBox::down-button {{
+                subcontrol-origin: border;
+                subcontrol-position: right;
+                width: 18px;
+                background: transparent;
+                border: 1px solid transparent;
+                border-radius: 5px;
+                margin: 2px 3px 2px 0;
+            }}
+
+            QAbstractSpinBox::up-button {{
+                subcontrol-position: right top;
+                margin-top: 3px;
+                margin-bottom: 0;
+            }}
+
+            QAbstractSpinBox::down-button {{
+                subcontrol-position: right bottom;
+                margin-top: 0;
+                margin-bottom: 3px;
+            }}
+
+            QAbstractSpinBox::up-button:hover,
+            QAbstractSpinBox::down-button:hover {{
+                background-color: rgba(124, 92, 230, 28);
+                border-color: rgba(124, 92, 230, 70);
+            }}
+
+            QAbstractSpinBox::up-button:pressed,
+            QAbstractSpinBox::down-button:pressed {{
+                background-color: rgba(124, 92, 230, 55);
+                border-color: rgba(124, 92, 230, 110);
+            }}
+
+            QAbstractSpinBox::up-button:disabled,
+            QAbstractSpinBox::down-button:disabled {{
+                background: transparent;
+                border-color: transparent;
+            }}
+
+            /* =====================================================
                COMBO BOX
                ===================================================== */
 
