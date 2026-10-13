@@ -497,6 +497,32 @@ def create_app():
             border-color: transparent;
         }
 
+        /* Indicadores triangulares explicitos: Qt no los dibuja
+           automaticamente cuando se personalizan los subcontroles. */
+        QAbstractSpinBox::up-arrow {
+            width: 0px;
+            height: 0px;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-bottom: 5px solid #7c5ce6;
+        }
+
+        QAbstractSpinBox::down-arrow {
+            width: 0px;
+            height: 0px;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 5px solid #7c5ce6;
+        }
+
+        QAbstractSpinBox::up-arrow:disabled {
+            border-bottom-color: #b9b2cc;
+        }
+
+        QAbstractSpinBox::down-arrow:disabled {
+            border-top-color: #b9b2cc;
+        }
+
         QAbstractItemView::item {
             min-height: 40px;
         }
