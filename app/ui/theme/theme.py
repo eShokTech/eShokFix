@@ -88,17 +88,17 @@ class Theme:
 
             /* =====================================================
                GLASSUI SPIN BUTTONS
-               Flechas numericas pequenas, transparentes y redondeadas.
+               Botones sutiles; Qt dibuja sus indicadores nativos.
                ===================================================== */
 
             QAbstractSpinBox::up-button,
             QAbstractSpinBox::down-button {{
                 subcontrol-origin: border;
                 subcontrol-position: right;
-                width: 18px;
+                width: 17px;
                 background: transparent;
-                border: 1px solid transparent;
-                border-radius: 5px;
+                border: none;
+                border-radius: 6px;
                 margin: 2px 3px 2px 0;
             }}
 
@@ -116,45 +116,17 @@ class Theme:
 
             QAbstractSpinBox::up-button:hover,
             QAbstractSpinBox::down-button:hover {{
-                background-color: rgba(124, 92, 230, 28);
-                border-color: rgba(124, 92, 230, 70);
+                background-color: rgba(124, 92, 230, 24);
             }}
 
             QAbstractSpinBox::up-button:pressed,
             QAbstractSpinBox::down-button:pressed {{
-                background-color: rgba(124, 92, 230, 55);
-                border-color: rgba(124, 92, 230, 110);
+                background-color: rgba(124, 92, 230, 48);
             }}
 
             QAbstractSpinBox::up-button:disabled,
             QAbstractSpinBox::down-button:disabled {{
                 background: transparent;
-                border-color: transparent;
-            }}
-
-            /* Indicadores triangulares visibles para los subcontroles. */
-            QAbstractSpinBox::up-arrow {{
-                width: 0px;
-                height: 0px;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-bottom: 5px solid {Colors.PURPLE_400};
-            }}
-
-            QAbstractSpinBox::down-arrow {{
-                width: 0px;
-                height: 0px;
-                border-left: 4px solid transparent;
-                border-right: 4px solid transparent;
-                border-top: 5px solid {Colors.PURPLE_400};
-            }}
-
-            QAbstractSpinBox::up-arrow:disabled {{
-                border-bottom-color: {Colors.BORDER_STRONG};
-            }}
-
-            QAbstractSpinBox::down-arrow:disabled {{
-                border-top-color: {Colors.BORDER_STRONG};
             }}
 
             /* =====================================================
