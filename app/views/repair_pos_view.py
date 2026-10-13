@@ -1375,9 +1375,12 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_discount_state()
 
     def refresh_summary(self):
+        # Preserve the benefit already accepted by the cashier. Without passing
+        # the current discount, the empty preview draft resets it to zero.
         draft = prepare_repair_pos(
             self.order_id,
             [],
+            discount=self.discount_value,
         )
 
         self.balance_due = draft.balance_due
