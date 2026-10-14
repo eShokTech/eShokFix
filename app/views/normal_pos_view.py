@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDoubleSpinBox,
+    QCheckBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -26,6 +27,7 @@ from app.services.normal_pos_service import (
     finalize_normal_sale,
     prepare_normal_sale,
 )
+from app.services import commercial_rules_service
 from app.views.normal_return_view import NormalReturnDialog
 from app.views.closed_ticket_view import show_closed_ticket_message
 from app.views.ticket_history_view import TicketHistoryDialog
@@ -220,6 +222,7 @@ class NormalCheckoutDialog(GlassDialog):
         self.user = user
         self.notes = notes or ""
         self.payment_rows = []
+        self.fidelity_applied = False
 
         self.setModal(True)
         self.resize(780, 650)
@@ -243,6 +246,14 @@ class NormalCheckoutDialog(GlassDialog):
         self.total_label = QLabel("$ 0.00")
         self.total_label.setStyleSheet("color:#6C4AB6;font-size:34px;font-weight:900;")
         root.addWidget(self.total_label)
+
+        self.fidelity_checkbox = QCheckBox("Aplicar beneficio de Fidelidad")
+        self.fidelity_checkbox.setStyleSheet(
+            "color:#6C4AB6;font-size:13px;font-weight:700;padding:4px;"
+        )
+        self.fidelity_checkbox.setEnabled(False)
+        self.fidelity_checkbox.toggled.connect(self._refresh)
+        root.addWidget(self.fidelity_checkbox)
 
         self.payment_host = QVBoxLayout()
         self.payment_host.setSpacing(7)
@@ -337,12 +348,48 @@ class NormalCheckoutDialog(GlassDialog):
 
     def _refresh(self):
         try:
+            lines = self._lines()
+            base_draft = prepare_normal_sale(
+                self.items,
+                client_id=self.client_id,
+                payment_lines=lines,
+                print_ticket=True,
+            )
+            eligible = bool(
+                self.client_id is not None
+                and commercial_rules_service.get_fidelity_eligibility(
+                    self.client_id,
+                    purchase_amount=base_draft.subtotal,
+                )
+                and commercial_rules_service.calculate_fidelity_benefit(
+                    base_draft.subtotal
+                ) > 0
+            )
+            self.fidelity_checkbox.setEnabled(eligible)
+            if not eligible and self.fidelity_checkbox.isChecked():
+                self.fidelity_checkbox.blockSignals(True)
+                self.fidelity_checkbox.setChecked(False)
+                self.fidelity_checkbox.blockSignals(False)
+
+            self.fidelity_applied = eligible and self.fidelity_checkbox.isChecked()
             draft = prepare_normal_sale(
                 self.items,
                 client_id=self.client_id,
-                payment_lines=self._lines(),
+                payment_lines=lines,
                 print_ticket=True,
+                fidelity_applied=self.fidelity_applied,
             )
+            if eligible:
+                benefit = commercial_rules_service.calculate_fidelity_benefit(
+                    base_draft.subtotal
+                )
+                self.fidelity_checkbox.setText(
+                    f"Aplicar beneficio de Fidelidad · Ahorras $ {benefit:,.2f}"
+                )
+            else:
+                self.fidelity_checkbox.setText(
+                    "Fidelidad disponible para clientes que cumplan las condiciones"
+                )
             self.total_label.setText(f"$ {draft.total:,.2f} MXN")
             if draft.is_fully_paid:
                 self.status.setText(
@@ -379,6 +426,7 @@ class NormalCheckoutDialog(GlassDialog):
                 client_id=self.client_id,
                 payment_lines=lines,
                 print_ticket=print_ticket,
+                fidelity_applied=self.fidelity_applied,
             )
             if not draft.is_fully_paid:
                 raise ValueError("La venta no está completamente pagada.")
@@ -389,6 +437,7 @@ class NormalCheckoutDialog(GlassDialog):
                 changed_by=(self.user or {}).get("id") if isinstance(self.user, dict) else None,
                 print_ticket=print_ticket,
                 notes=self.notes,
+                fidelity_applied=self.fidelity_applied,
             )
             self.result = result
             self.accept()
