@@ -21,6 +21,7 @@ from app.services.service_order_service import (
     update_service_order,
     get_available_actions,
     apply_service_order_action,
+    ACTION_REOPEN_DELIVERED,
     STATUS_REGISTRADO,
     STATUS_DIAGNOSTICO,
     STATUS_ESPERANDO_AUTORIZACION,
@@ -1605,7 +1606,7 @@ class ExpedienteView(QWidget):
         # Durante las pruebas se permite regresar manualmente un expediente
         # ENTREGADO a LISTO desde el control de estado.
         if status == STATUS_ENTREGADO:
-            return [STATUS_LISTO]
+            return [ACTION_REOPEN_DELIVERED]
 
         return [
             action
@@ -1630,6 +1631,7 @@ class ExpedienteView(QWidget):
             STATUS_ESPERANDO_AUTORIZACION: "↩ Autorización",
             STATUS_EN_REPARACION: "↩ Reparación",
             STATUS_LISTO: "↩ Listo",
+            ACTION_REOPEN_DELIVERED: "↩ Listo",
         }.get(action, action)
 
     def notify_ready_by_whatsapp(self):
@@ -1699,6 +1701,7 @@ class ExpedienteView(QWidget):
             STATUS_ESPERANDO_AUTORIZACION: STATUS_ESPERANDO_AUTORIZACION,
             STATUS_EN_REPARACION: STATUS_EN_REPARACION,
             STATUS_LISTO: STATUS_LISTO,
+            ACTION_REOPEN_DELIVERED: STATUS_LISTO,
         }.get(action, action)
 
     def open_repair_pos(self):
