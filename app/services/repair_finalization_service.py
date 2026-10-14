@@ -21,9 +21,11 @@ from app.services.warranty_service import (
 )
 from app.services import audit_service
 from app.services import promotion_service
+from app.services import commercial_rules_service
 from app.services.service_order_service import (
     STATUS_ENTREGADO,
     STATUS_LISTO,
+    get_service_order,
 )
 
 
@@ -152,6 +154,7 @@ def finalize_repair(
     payment_lines: list[RepairPaymentLine] | None = None,
     discount: float = 0.0,
     promotion_id: int | None = None,
+    fidelity_applied: bool = False,
     changed_by: int | None = None,
     print_ticket: bool = True,
     warranty_days_override: int | None = None,
@@ -179,11 +182,29 @@ def finalize_repair(
     Si cualquier paso falla, toda la operación se revierte.
     """
 
+    # Fidelidad y promociones son beneficios alternativos: no se apilan.
+    fidelity_discount = 0.0
+    if fidelity_applied:
+        preview_order = get_service_order(service_order_id)
+        if preview_order is None or not preview_order.client_id:
+            raise ValueError("Fidelidad requiere un cliente registrado en el expediente.")
+        if not commercial_rules_service.get_fidelity_eligibility(
+            preview_order.client_id, purchase_amount=_money(preview_order.price)
+        ):
+            raise ValueError("El cliente ya no cumple las condiciones de Fidelidad.")
+        fidelity_discount = commercial_rules_service.calculate_fidelity_benefit(
+            _money(preview_order.price)
+        )
+        if fidelity_discount <= 0:
+            raise ValueError("Fidelidad está habilitada, pero no tiene un beneficio válido configurado.")
+        if promotion_id is not None or _money(discount) > 0:
+            raise ValueError("No se pueden combinar Fidelidad y una promoción en el mismo cobro.")
+
     # Primero validamos la captura temporal del POS. Esto no persiste nada.
     draft = repair_pos_service.prepare_repair_pos(
         service_order_id,
         payment_lines=payment_lines,
-        discount=discount,
+        discount=_money(discount + fidelity_discount),
         print_ticket=print_ticket,
         piece_source=piece_source,
         inventory_item_id=inventory_item_id,
@@ -225,10 +246,21 @@ def finalize_repair(
         if draft.total_applied + 0.005 < balance_due:
             raise ValueError("El pago es insuficiente para liquidar la reparación.")
 
-        if draft.discount > 0 and promotion_id is None:
+        if _money(discount) > 0 and promotion_id is None:
             raise ValueError(
-                "El descuento debe provenir de una promoción elegible."
+                "El descuento promocional debe provenir de una promoción elegible."
             )
+
+        if fidelity_applied:
+            if not order[2] or not commercial_rules_service.get_fidelity_eligibility(
+                order[2], purchase_amount=subtotal, connection=connection
+            ):
+                raise ValueError("El cliente ya no cumple las condiciones de Fidelidad.")
+            expected_fidelity_discount = commercial_rules_service.calculate_fidelity_benefit(subtotal)
+            if expected_fidelity_discount <= 0 or abs(expected_fidelity_discount - fidelity_discount) > 0.005:
+                raise ValueError("El beneficio de Fidelidad cambió mientras el POS estaba abierto.")
+        elif fidelity_discount > 0:
+            raise ValueError("El beneficio de Fidelidad no fue confirmado para este cobro.")
 
         if promotion_id is not None:
             eligible = (
@@ -252,7 +284,7 @@ def finalize_repair(
                 promotion,
                 subtotal,
             )
-            if abs(expected_discount - draft.discount) > 0.005:
+            if abs(expected_discount - _money(discount)) > 0.005:
                 raise ValueError(
                     "El beneficio de la promoción cambió mientras el POS estaba abierto."
                 )
@@ -464,8 +496,26 @@ def finalize_repair(
                 promotion_id,
                 order[2],
                 closed_operation.id,
-                draft.discount,
+                _money(discount),
                 connection=connection,
+            )
+
+        if fidelity_applied:
+            fidelity_config = commercial_rules_service.get_fidelity_config()
+            connection.execute(
+                """
+                INSERT INTO fidelity_applications (
+                    client_id, financial_operation_id, benefit_type,
+                    benefit_value, discount_amount
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    order[2],
+                    closed_operation.id,
+                    fidelity_config.benefit_type,
+                    fidelity_config.benefit_value,
+                    _money(fidelity_discount),
+                ),
             )
 
         audit_table = connection.execute(
