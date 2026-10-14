@@ -185,7 +185,7 @@ def finalize_repair(
     # Fidelidad y promociones son beneficios alternativos: no se apilan.
     fidelity_discount = 0.0
     if fidelity_applied:
-        preview_order = get_service_order(service_order_id)
+        preview_order = get_service_order(service_order_id, connection=connection)
         if preview_order is None or not preview_order.client_id:
             raise ValueError("Fidelidad requiere un cliente registrado en el expediente.")
         if not commercial_rules_service.get_fidelity_eligibility(
