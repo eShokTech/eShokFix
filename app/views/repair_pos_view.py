@@ -767,8 +767,8 @@ class RepairPOSDialog(GlassDialog):
         result = GlassMessageBox.question(
             self,
             "Aplicar Fidelidad",
-            "El cliente cumple las condiciones de Fidelidad.\\n\\n"
-            "Beneficio: $ {:,.2f} {}\\n\\n"
+            "El cliente cumple las condiciones de Fidelidad.\n\n"
+            "Beneficio: $ {:,.2f} {}\n\n"
             "¿Deseas aplicar este beneficio al cobro?".format(
                 self.fidelity_discount, self.order.currency_code
             ),
