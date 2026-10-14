@@ -246,7 +246,7 @@ def finalize_repair(
         if draft.total_applied + 0.005 < balance_due:
             raise ValueError("El pago es insuficiente para liquidar la reparación.")
 
-        if _money(discount) > 0 and promotion_id is None:
+        if _money(discount) > 0 and promotion_id is None and not fidelity_applied:
             raise ValueError(
                 "El descuento promocional debe provenir de una promoción elegible."
             )
