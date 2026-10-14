@@ -5,7 +5,7 @@ from app.models.cash_movement import CashMovement
 from app.models.financial_operation import FinancialOperation
 from app.models.financial_payment import FinancialPayment
 from app.models.repair_pos import RepairPaymentLine
-from app.services import audit_service, financial_service, repair_pos_service
+from app.services import audit_service, commercial_rules_service, financial_service, repair_pos_service
 from app.services.currency_service import get_main_currency
 from app.services.inventory_service import get_inventory_item
 
@@ -28,6 +28,8 @@ class NormalSaleDraft:
     total_change_base: float
     print_ticket: bool
     notes: str = ""
+    discount: float = 0.0
+    fidelity_applied: bool = False
 
     @property
     def is_fully_paid(self):
@@ -85,6 +87,7 @@ def prepare_normal_sale(
     payment_lines=None,
     print_ticket=True,
     notes="",
+    fidelity_applied=False,
     connection=None,
 ):
     base_currency = get_main_currency()
@@ -138,11 +141,24 @@ def prepare_normal_sale(
             raise ValueError("Agrega al menos un producto.")
 
         subtotal = _money(sum(item["line_total"] for item in clean_items))
+        discount = 0.0
+        if fidelity_applied:
+            if client_id is None:
+                raise ValueError("Fidelidad requiere seleccionar un cliente registrado.")
+            if not commercial_rules_service.get_fidelity_eligibility(
+                client_id, purchase_amount=subtotal, connection=connection
+            ):
+                raise ValueError("El cliente ya no cumple las condiciones de Fidelidad.")
+            discount = commercial_rules_service.calculate_fidelity_benefit(subtotal)
+            if discount <= 0:
+                raise ValueError("Fidelidad está desactivada o no tiene un beneficio válido.")
+
+        total = _money(max(0.0, subtotal - discount))
         lines = list(payment_lines or [])
         if lines:
             allocated, applied, received, change = repair_pos_service._allocate_payments(
                 lines,
-                subtotal,
+                total,
                 base_currency,
             )
         else:
@@ -152,7 +168,7 @@ def prepare_normal_sale(
             client_id=client_id,
             currency_code=base_currency,
             subtotal=subtotal,
-            total=subtotal,
+            total=total,
             items=clean_items,
             payments=allocated,
             total_applied=applied,
@@ -160,6 +176,8 @@ def prepare_normal_sale(
             total_change_base=change,
             print_ticket=bool(print_ticket),
             notes=(notes or "").strip(),
+            discount=discount,
+            fidelity_applied=bool(fidelity_applied),
         )
     finally:
         if owns:
@@ -174,6 +192,7 @@ def finalize_normal_sale(
     changed_by=None,
     print_ticket=True,
     notes="",
+    fidelity_applied=False,
     connection=None,
 ):
     owns = connection is None
@@ -187,6 +206,7 @@ def finalize_normal_sale(
             payment_lines=payment_lines,
             print_ticket=print_ticket,
             notes=notes,
+            fidelity_applied=fidelity_applied,
             connection=connection,
         )
         if not draft.is_fully_paid:
@@ -199,7 +219,7 @@ def finalize_normal_sale(
                 client_id=client_id,
                 currency_code=draft.currency_code,
                 subtotal=draft.subtotal,
-                discount=0,
+                discount=draft.discount,
                 total=draft.total,
                 advance_recognized=0,
                 final_payment=draft.total,
@@ -329,6 +349,25 @@ def finalize_normal_sale(
             closed_by=changed_by,
             connection=connection,
         )
+
+        if draft.fidelity_applied:
+            config = commercial_rules_service.get_fidelity_config()
+            connection.execute(
+                """
+                INSERT INTO fidelity_applications (
+                    client_id, financial_operation_id,
+                    benefit_type, benefit_value, discount_amount
+                )
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    client_id,
+                    closed.id,
+                    config.benefit_type,
+                    config.benefit_value,
+                    _money(draft.discount),
+                ),
+            )
 
         audit_table = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
