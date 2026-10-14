@@ -24,6 +24,7 @@ from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
 from app.services import promotion_service
+from app.services import commercial_rules_service
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
@@ -55,6 +56,9 @@ class RepairPOSDialog(GlassDialog):
         self.discount_value = 0.0
         self.promotion_id = None
         self.available_promotions = []
+        self.fidelity_applied = False
+        self.fidelity_discount = 0.0
+        self.fidelity_eligible = False
         self.checkout_result = None
         self.order = get_service_order(order_id)
 
@@ -493,6 +497,15 @@ class RepairPOSDialog(GlassDialog):
         self.discount_notice.clicked.connect(self._handle_discount_notice)
         fl.addWidget(self.discount_notice)
 
+        self.fidelity_notice = GlassButton("", variant=GlassButton.SECONDARY)
+        self.fidelity_notice.setObjectName("DiscountNotice")
+        self.fidelity_notice.setMinimumHeight(38)
+        self.fidelity_notice.setAutoDefault(False)
+        self.fidelity_notice.setDefault(False)
+        self.fidelity_notice.hide()
+        self.fidelity_notice.clicked.connect(self._handle_fidelity_notice)
+        fl.addWidget(self.fidelity_notice)
+
         cobro_box = GlassCard(radius=18, shadow=True, tint="clear")
         cb = QVBoxLayout(cobro_box)
         cb.setContentsMargins(14, 8, 14, 8)
@@ -692,6 +705,12 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_warranty_preview()
 
     def _handle_discount_notice(self):
+        if self.fidelity_applied:
+            GlassMessageBox.information(
+                self, "Beneficios alternativos",
+                "Este cobro ya tiene Fidelidad aplicada. No se puede combinar con una promoción."
+            )
+            return
         if not self.available_promotions:
             return
         promotion = self.available_promotions[0]
@@ -723,8 +742,101 @@ class RepairPOSDialog(GlassDialog):
         self.refresh_summary()
         self.refresh_payment_totals()
 
+    def _handle_fidelity_notice(self):
+        if self.promotion_id is not None:
+            GlassMessageBox.information(
+                self, "Beneficios alternativos",
+                "Este cobro ya tiene una promoción aplicada. No se puede combinar con Fidelidad."
+            )
+            return
+        if self.fidelity_applied:
+            self.fidelity_applied = False
+            self.fidelity_discount = 0.0
+            self._refresh_discount_state()
+            self.refresh_summary()
+            self.refresh_payment_totals()
+            return
+        if not self.fidelity_eligible or self.fidelity_discount <= 0:
+            self._refresh_fidelity_state()
+            if not self.fidelity_eligible:
+                GlassMessageBox.information(
+                    self, "Fidelidad no disponible",
+                    "Este cliente o el importe de la reparación no cumple las condiciones configuradas."
+                )
+            return
+        result = GlassMessageBox.question(
+            self,
+            "Aplicar Fidelidad",
+            "El cliente cumple las condiciones de Fidelidad.\\n\\n"
+            "Beneficio: $ {:,.2f} {}\\n\\n"
+            "¿Deseas aplicar este beneficio al cobro?".format(
+                self.fidelity_discount, self.order.currency_code
+            ),
+            QMessageBox.Yes | QMessageBox.No,
+            QMessageBox.Yes,
+        )
+        if result != QMessageBox.Yes:
+            return
+        self.fidelity_applied = True
+        self._refresh_discount_state()
+        self.refresh_summary()
+        self.refresh_payment_totals()
+
+    def _active_discount_total(self):
+        return round(
+            float(self.discount_value or 0) +
+            (float(self.fidelity_discount or 0) if self.fidelity_applied else 0.0),
+            2,
+        )
+
+    def _refresh_fidelity_state(self):
+        self.fidelity_eligible = False
+        self.fidelity_discount = 0.0
+        if self.order.client_id:
+            try:
+                self.fidelity_eligible = commercial_rules_service.get_fidelity_eligibility(
+                    self.order.client_id,
+                    purchase_amount=float(self.order.price or 0),
+                )
+                if self.fidelity_eligible:
+                    self.fidelity_discount = commercial_rules_service.calculate_fidelity_benefit(
+                        float(self.order.price or 0)
+                    )
+            except Exception:
+                self.fidelity_eligible = False
+                self.fidelity_discount = 0.0
+
+        if self.fidelity_applied:
+            self.fidelity_notice.setText(
+                "FIDELIDAD APLICADA  ·  $ {:,.2f} {}  ·  RETIRAR".format(
+                    self.fidelity_discount, self.order.currency_code
+                )
+            )
+            self.fidelity_notice.setEnabled(True)
+            self.fidelity_notice.show()
+        elif self.promotion_id is not None:
+            self.fidelity_notice.setText("FIDELIDAD  ·  NO COMBINABLE CON PROMOCIÓN")
+            self.fidelity_notice.setEnabled(False)
+            self.fidelity_notice.show()
+        elif self.fidelity_eligible and self.fidelity_discount > 0:
+            self.fidelity_notice.setText(
+                "FIDELIDAD DISPONIBLE  ·  AHORRO $ {:,.2f} {}".format(
+                    self.fidelity_discount, self.order.currency_code
+                )
+            )
+            self.fidelity_notice.setEnabled(True)
+            self.fidelity_notice.show()
+        else:
+            self.fidelity_notice.hide()
+
     def _refresh_discount_state(self):
-        if self.promotion_id is not None and self.discount_value > 0:
+        if self.fidelity_applied:
+            self.discount_notice.setText("PROMOCIÓN  ·  NO COMBINABLE CON FIDELIDAD")
+            self.discount_notice.setEnabled(False)
+            self.discount_notice.show()
+            self._stop_discount_blink()
+        elif self.promotion_id is not None and self.discount_value > 0:
+            self.discount_notice.setEnabled(True)
             self.discount_notice.setText(
                 "BENEFICIO APLICADO  ·  $ {:,.2f} {}".format(
                     self.discount_value, self.order.currency_code
@@ -733,6 +845,7 @@ class RepairPOSDialog(GlassDialog):
             self.discount_notice.show()
             self._start_discount_blink()
         elif self.available_promotions:
+            self.discount_notice.setEnabled(True)
             promotion = self.available_promotions[0]
             preview = promotion_service.calculate_discount(
                 promotion, float(self.order.price or 0)
@@ -747,6 +860,7 @@ class RepairPOSDialog(GlassDialog):
                 self.discount_notice.hide()
         else:
             self.discount_notice.hide()
+        self._refresh_fidelity_state()
 
     def _stop_discount_blink(self):
         if self._discount_animation is not None:
@@ -1380,11 +1494,10 @@ class RepairPOSDialog(GlassDialog):
         draft = prepare_repair_pos(
             self.order_id,
             [],
-            discount=self.discount_value,
+            discount=self._active_discount_total(),
         )
 
         self.balance_due = draft.balance_due
-        self.discount_value = draft.discount
         code = self.order.currency_code
 
         self.total_card.value_label.setText(
@@ -1497,7 +1610,7 @@ class RepairPOSDialog(GlassDialog):
             draft = prepare_repair_pos(
                 self.order_id,
                 self.collect_lines(),
-                discount=self.discount_value,
+                discount=self._active_discount_total(),
             )
             code = draft.currency_code
 
@@ -1622,7 +1735,7 @@ class RepairPOSDialog(GlassDialog):
             draft = prepare_repair_pos(
                 self.order_id,
                 lines,
-                discount=self.discount_value,
+                discount=self._active_discount_total(),
                 print_ticket=print_ticket,
                 piece_source=(
                     PART_EXTERNAL
@@ -1638,6 +1751,7 @@ class RepairPOSDialog(GlassDialog):
                 payment_lines=lines,
                 discount=self.discount_value,
                 promotion_id=self.promotion_id,
+                fidelity_applied=self.fidelity_applied,
                 changed_by=(self.user or {}).get("id"),
                 print_ticket=print_ticket,
                 warranty_days_override=self.warranty_days_override,
