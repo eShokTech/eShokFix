@@ -144,7 +144,7 @@ class MainWindow(QMainWindow):
         self.pos_page = NormalPOSView(self, user=self.user)
         self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = ReportsView(self, user=self.user)
-        self.settings_page = ConfigView(user=self.user)
+        self.settings_page = ConfigView(self, user=self.user)
         self.warranty_page = WarrantyCenterView()
 
         self.stack.addWidget(self.home_page)
