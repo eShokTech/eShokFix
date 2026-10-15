@@ -436,7 +436,7 @@ class GlassHeader(QWidget):
         0 = Inicio
         1 = Clientes
         2 = Servicios
-        3 = Productos
+        3 = Inventario
         4 = Caja / POS
         5 = Reportes
     """
@@ -663,9 +663,9 @@ class GlassHeader(QWidget):
             ("Inicio", True, True),
             ("Clientes", False, False),
             ("Servicios", False, True),
-            ("Productos", False, True),
+            ("Inventario", False, False),
             ("POS", False, True),
-            ("Reportes", False, True),
+            ("Reportes", False, False),
         ]
 
         self.nav_items = []
