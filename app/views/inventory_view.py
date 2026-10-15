@@ -1,0 +1,332 @@
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from app.services.inventory_service import (
+    MOVEMENT_ADJUSTMENT,
+    MOVEMENT_IN,
+    MOVEMENT_OUT,
+    adjust_inventory_stock,
+    get_inventory_items,
+)
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_dialog import GlassDialog
+from app.ui.components.glass_message_box import GlassMessageBox
+from app.views.inventory_manager_dialog import InventoryManagerDialog
+
+
+class InventoryMovementDialog(GlassDialog):
+    """Movimiento manual de existencias con controles UIGlass."""
+
+    def __init__(self, item, user=None, parent=None):
+        super().__init__(parent, "Movimiento de inventario")
+        self.item = item
+        self.user = user or {}
+        self.setMinimumWidth(440)
+        self.resize(480, 360)
+        self.setStyleSheet("""
+            QLabel { color:#292532; font-family:"Segoe UI"; }
+            QLineEdit, QDoubleSpinBox, QComboBox {
+                background:rgba(255,255,255,210);
+                color:#292532;
+                border:1px solid rgba(210,195,229,225);
+                border-radius:11px;
+                padding:7px 10px;
+                min-height:34px;
+                selection-background-color:#8B58C7;
+            }
+            QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus {
+                border:1px solid #9568C9;
+                background:rgba(255,255,255,245);
+            }
+            QComboBox QAbstractItemView {
+                background:#FFFFFF;
+                color:#292532;
+                selection-background-color:#EDE3F8;
+                border:1px solid #D8C8EA;
+            }
+        """)
+        self._build_ui()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 26, 28, 24)
+        root.setSpacing(12)
+
+        title = QLabel(self.item.name)
+        title.setStyleSheet("font-size:19px;font-weight:800;color:#30263A;")
+        title.setWordWrap(True)
+        root.addWidget(title)
+
+        current = QLabel(
+            f"Existencia actual: {self.item.stock:g} · "
+            f"Costo unitario: ${self.item.unit_cost:,.2f}"
+        )
+        current.setStyleSheet("color:#81748E;font-size:12px;")
+        root.addWidget(current)
+
+        self.movement_type = QComboBox()
+        self.movement_type.addItem("Entrada de piezas", MOVEMENT_IN)
+        self.movement_type.addItem("Salida de piezas", MOVEMENT_OUT)
+        self.movement_type.addItem("Ajustar existencia total", MOVEMENT_ADJUSTMENT)
+        root.addWidget(self.movement_type)
+
+        self.quantity = QDoubleSpinBox()
+        self.quantity.setRange(0.001, 999999999)
+        self.quantity.setDecimals(3)
+        self.quantity.setValue(1)
+        self.quantity.setToolTip(
+            "Para ajuste, escribe la existencia final. Para entrada o salida, la cantidad del movimiento."
+        )
+        root.addWidget(self.quantity)
+
+        self.reference = QLineEdit()
+        self.reference.setPlaceholderText("Motivo o referencia del movimiento (obligatorio)")
+        root.addWidget(self.reference)
+
+        hint = QLabel(
+            "En «Ajustar existencia», la cantidad representa el nuevo total, no la diferencia."
+        )
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#81748E;font-size:11px;")
+        root.addWidget(hint)
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.clicked.connect(self.reject)
+        save = GlassButton("Registrar movimiento", variant=GlassButton.PRIMARY)
+        save.clicked.connect(self._save)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
+
+    def _save(self):
+        reference = self.reference.text().strip()
+        if not reference:
+            GlassMessageBox.warning(
+                self, "Falta el motivo", "Escribe el motivo del movimiento para conservar su trazabilidad."
+            )
+            self.reference.setFocus()
+            return
+        try:
+            user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
+            adjust_inventory_stock(
+                item_id=self.item.id,
+                quantity=self.quantity.value(),
+                movement_type=self.movement_type.currentData(),
+                reference=reference,
+                created_by=user_id,
+            )
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo registrar", str(exc))
+            return
+        self.accept()
+
+
+class InventoryView(QWidget):
+    """Inventario operativo integrado a la navegación principal de eShokFix."""
+
+    def __init__(self, parent=None, user=None):
+        super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
+        self._build_ui()
+        self.refresh_data()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(32, 26, 32, 24)
+        root.setSpacing(12)
+
+        header = QHBoxLayout()
+        title_box = QVBoxLayout()
+        title_box.setSpacing(3)
+        title = QLabel("Inventario")
+        title.setStyleSheet("color:#292631;font-size:27px;font-weight:800;background:transparent;")
+        subtitle = QLabel(
+            "Administra productos y piezas compartidos por ventas y reparaciones."
+        )
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet("color:#898391;font-size:12px;background:transparent;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
+
+        refresh = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
+        refresh.clicked.connect(self.refresh_data)
+        manage = GlassButton("Agregar piezas", variant=GlassButton.PRIMARY)
+        manage.clicked.connect(self._open_manager)
+        header.addWidget(refresh)
+        header.addWidget(manage)
+        root.addLayout(header)
+
+        summary = QHBoxLayout()
+        summary.setSpacing(10)
+        self.total_card, self.total_value = self._summary_card("PRODUCTOS ACTIVOS")
+        self.low_card, self.low_value = self._summary_card("STOCK BAJO")
+        self.units_card, self.units_value = self._summary_card("UNIDADES EN EXISTENCIA")
+        summary.addWidget(self.total_card)
+        summary.addWidget(self.low_card)
+        summary.addWidget(self.units_card)
+        root.addLayout(summary)
+
+        filters = GlassCard(radius=16, shadow=False, tint="clear")
+        filters_layout = QHBoxLayout(filters)
+        filters_layout.setContentsMargins(12, 8, 12, 8)
+        filters_layout.setSpacing(10)
+        self.search_input = QLineEdit()
+        self.search_input.setPlaceholderText("Buscar por nombre, SKU o categoría…")
+        self.search_input.setClearButtonEnabled(True)
+        self.search_input.setStyleSheet("""
+            QLineEdit {
+                background:rgba(255,255,255,205); color:#30263A;
+                border:1px solid rgba(215,201,231,220); border-radius:11px;
+                padding:7px 11px; min-height:34px;
+            }
+            QLineEdit:focus { border:1px solid #9568C9; }
+        """)
+        self.search_input.textChanged.connect(self._render_rows)
+        self.low_only = QComboBox()
+        self.low_only.addItem("Todos los productos", False)
+        self.low_only.addItem("Solo stock bajo", True)
+        self.low_only.setStyleSheet("""
+            QComboBox {
+                background:rgba(255,255,255,210); color:#30263A;
+                border:1px solid rgba(215,201,231,220); border-radius:10px;
+                padding:6px 10px; min-height:34px; min-width:145px;
+            }
+            QComboBox QAbstractItemView { background:white; color:#30263A; selection-background-color:#EDE3F8; }
+        """)
+        self.low_only.currentIndexChanged.connect(self._render_rows)
+        filters_layout.addWidget(self.search_input, 1)
+        filters_layout.addWidget(self.low_only)
+        root.addWidget(filters)
+
+        table_card = GlassCard(radius=18, shadow=True, tint="soft")
+        table_layout = QVBoxLayout(table_card)
+        table_layout.setContentsMargins(12, 12, 12, 12)
+        self.table = QTableWidget(0, 8)
+        self.table.setHorizontalHeaderLabels([
+            "SKU", "Producto", "Categoría", "Existencia", "Mínimo", "Costo", "Venta", "Acción"
+        ])
+        self.table.setAlternatingRowColors(False)
+        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table.verticalHeader().setVisible(False)
+        self.table.horizontalHeader().setStretchLastSection(False)
+        self.table.horizontalHeader().setSectionResizeMode(1, self.table.horizontalHeader().ResizeMode.Stretch)
+        for column, width in {0:90, 2:120, 3:90, 4:80, 5:100, 6:100, 7:150}.items():
+            self.table.setColumnWidth(column, width)
+        self.table.setStyleSheet("""
+            QTableWidget {
+                background:rgba(255,255,255,150); color:#342B3D;
+                border:1px solid rgba(218,205,233,190); border-radius:12px;
+                gridline-color:rgba(221,211,235,150); selection-background-color:rgba(164,116,219,45);
+                selection-color:#30263A;
+            }
+            QHeaderView::section {
+                background:rgba(237,228,247,220); color:#6C4AB6;
+                border:none; border-bottom:1px solid rgba(208,190,229,220);
+                padding:9px 6px; font-size:11px; font-weight:800;
+            }
+            QTableWidget::item { padding:6px; border:none; }
+        """)
+        table_layout.addWidget(self.table, 1)
+        self.empty_label = QLabel("No hay productos que coincidan con la búsqueda.")
+        self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setStyleSheet("color:#897D96;font-size:12px;padding:12px;")
+        table_layout.addWidget(self.empty_label)
+        root.addWidget(table_card, 1)
+
+        self._items = []
+
+    def _summary_card(self, label):
+        card = GlassCard(radius=16, shadow=False, tint="clear")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(14, 10, 14, 10)
+        layout.setSpacing(4)
+        caption = QLabel(label)
+        caption.setStyleSheet("color:#887B96;font-size:10px;font-weight:800;")
+        value = QLabel("0")
+        value.setStyleSheet("color:#382B48;font-size:22px;font-weight:800;")
+        layout.addWidget(caption)
+        layout.addWidget(value)
+        return card, value
+
+    def refresh_data(self):
+        try:
+            self._items = get_inventory_items(active_only=True)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo cargar el inventario", str(exc))
+            self._items = []
+        low = [item for item in self._items if item.stock <= item.minimum_stock]
+        self.total_value.setText(str(len(self._items)))
+        self.low_value.setText(str(len(low)))
+        self.units_value.setText(f"{sum(item.stock for item in self._items):,.3f}".rstrip("0").rstrip("."))
+        self._render_rows()
+
+    def _render_rows(self, *_args):
+        if not hasattr(self, "table"):
+            return
+        query = self.search_input.text().strip().casefold()
+        low_only = bool(self.low_only.currentData())
+        rows = [
+            item for item in self._items
+            if (not query or query in item.name.casefold()
+                or query in item.sku.casefold()
+                or query in item.category.casefold())
+            and (not low_only or item.stock <= item.minimum_stock)
+        ]
+        self.table.setRowCount(0)
+        for item in rows:
+            row = self.table.rowCount()
+            self.table.insertRow(row)
+            values = [
+                item.sku or "—",
+                item.name,
+                item.category or "GENERAL",
+                f"{item.stock:g}",
+                f"{item.minimum_stock:g}",
+                f"${item.unit_cost:,.2f}",
+                f"${item.sale_price:,.2f}",
+            ]
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(value)
+                if column in (3, 4, 5, 6):
+                    cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                if column == 3 and item.stock <= item.minimum_stock:
+                    cell.setForeground(Qt.GlobalColor.darkRed)
+                self.table.setItem(row, column, cell)
+            movement = GlassButton("Movimiento", variant=GlassButton.GHOST)
+            movement.setMinimumHeight(30)
+            movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
+            self.table.setCellWidget(row, 7, movement)
+            self.table.setRowHeight(row, 46)
+        self.empty_label.setVisible(not rows)
+        self.table.setVisible(bool(rows))
+
+    def _open_manager(self):
+        dialog = InventoryManagerDialog(self)
+        dialog.setWindowTitle("Administrar inventario")
+        if dialog.exec():
+            self.refresh_data()
+        else:
+            # El diálogo también puede haber registrado movimientos antes de cerrarse.
+            self.refresh_data()
+
+    def _open_movement(self, item):
+        dialog = InventoryMovementDialog(item, user=self.user, parent=self)
+        if dialog.exec():
+            self.refresh_data()
