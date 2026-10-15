@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.report_service import get_report_data
+from app.services.inventory_service import get_inventory_items, get_inventory_movements
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -19,6 +20,8 @@ class ReportsView(QWidget):
         super().__init__(parent)
         self.user = user or {}
         self.data = {}
+        self.inventory_items = []
+        self.inventory_movements = []
         self._build_ui()
         self.refresh_data()
 
@@ -75,6 +78,8 @@ class ReportsView(QWidget):
             ("clients", "Clientes", ["Cliente", "Operaciones", "Ventas", "Última operación"]),
             ("products", "Productos", ["SKU", "Producto", "Cantidad", "Ventas"]),
             ("cuts", "Cortes", ["ID", "Tipo", "Fecha", "Usuario", "Movimientos"]),
+            ("inventory", "Inventario", ["SKU", "Producto", "Categoría", "Existencia", "Mínimo", "Costo unitario", "Valor en stock", "Estado"]),
+            ("inventory_movements", "Movimientos", ["Fecha", "SKU", "Producto", "Movimiento", "Cantidad", "Antes", "Después", "Referencia", "Folio reparación"]),
         ):
             table = QTableWidget(0, len(headers))
             table.setHorizontalHeaderLabels(headers)
@@ -111,6 +116,8 @@ class ReportsView(QWidget):
                 self._date_value(self.to_combo),
                 self.type_combo.currentData() or None,
             )
+            self.inventory_items = get_inventory_items(active_only=False)
+            self.inventory_movements = get_inventory_movements(limit=1000)
         except Exception as exc:
             GlassMessageBox.critical(self, "No se pudieron cargar los reportes", str(exc))
             return
@@ -175,6 +182,21 @@ class ReportsView(QWidget):
             "cuts": [
                 (x["id"], x["cut_type"], x["ended_at"], x["created_by"] or "Sistema", x["movements"])
                 for x in self.data["cuts"]
+            ],
+            "inventory": [
+                (item.sku or "—", item.name, item.category or "GENERAL",
+                 "{:g}".format(item.stock), "{:g}".format(item.minimum_stock),
+                 "$ {:,.2f}".format(item.unit_cost),
+                 "$ {:,.2f}".format(item.stock * item.unit_cost),
+                 "Activo" if item.active else "Inactivo")
+                for item in self.inventory_items
+            ],
+            "inventory_movements": [
+                (m["created_at"].replace("T", " "), m["sku"] or "—", m["name"],
+                 m["movement_type"], "{:g}".format(m["quantity"]),
+                 "{:g}".format(m["stock_before"]), "{:g}".format(m["stock_after"]),
+                 m["reference"] or "—", m["service_order_id"] or "—")
+                for m in self.inventory_movements
             ],
         }
 
