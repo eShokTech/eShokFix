@@ -1,0 +1,168 @@
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
+    QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
+)
+
+from app.services.inventory_service import get_inventory_movements, update_inventory_item
+from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_dialog import GlassDialog
+from app.ui.components.glass_message_box import GlassMessageBox
+
+
+class InventoryItemEditDialog(GlassDialog):
+    """Edición comercial del producto sin cambiar el stock directamente."""
+
+    def __init__(self, item, user=None, parent=None):
+        super().__init__(parent, "Editar producto")
+        self.item = item
+        self.user = user or {}
+        self.setMinimumWidth(480)
+        self.resize(520, 570)
+        self.setStyleSheet("""
+            QLabel { color:#292532; font-family:"Segoe UI"; }
+            QLineEdit, QDoubleSpinBox {
+                background:rgba(255,255,255,210); color:#292532;
+                border:1px solid rgba(210,195,229,225); border-radius:11px;
+                padding:7px 10px; min-height:34px;
+            }
+            QLineEdit:focus, QDoubleSpinBox:focus {
+                border:1px solid #9568C9; background:rgba(255,255,255,245);
+            }
+        """)
+        self._build_ui()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 24, 28, 24)
+        root.setSpacing(12)
+        title = QLabel("Editar producto")
+        title.setStyleSheet("font-size:20px;font-weight:800;color:#30263A;")
+        root.addWidget(title)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+        self.name = QLineEdit(self.item.name)
+        self.sku = QLineEdit(self.item.sku)
+        self.category = QLineEdit(self.item.category)
+        self.minimum = QDoubleSpinBox()
+        self.minimum.setRange(0, 999999999)
+        self.minimum.setDecimals(3)
+        self.minimum.setValue(self.item.minimum_stock)
+        self.cost = QDoubleSpinBox()
+        self.cost.setRange(0, 999999999)
+        self.cost.setDecimals(2)
+        self.cost.setPrefix("$ ")
+        self.cost.setValue(self.item.unit_cost)
+        self.sale = QDoubleSpinBox()
+        self.sale.setRange(0, 999999999)
+        self.sale.setDecimals(2)
+        self.sale.setPrefix("$ ")
+        self.sale.setValue(self.item.sale_price)
+        self.reason = QLineEdit()
+        self.reason.setPlaceholderText("Motivo obligatorio para auditoría")
+        form.addRow("Nombre *", self.name)
+        form.addRow("SKU", self.sku)
+        form.addRow("Categoría", self.category)
+        form.addRow("Stock mínimo", self.minimum)
+        form.addRow("Costo unitario", self.cost)
+        form.addRow("Precio de venta", self.sale)
+        form.addRow("Motivo del cambio *", self.reason)
+        root.addLayout(form)
+        note = QLabel("La existencia solo cambia mediante un movimiento registrado.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#81748E;font-size:11px;")
+        root.addWidget(note)
+        root.addStretch()
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.clicked.connect(self.reject)
+        save = GlassButton("Guardar cambios", variant=GlassButton.PRIMARY)
+        save.clicked.connect(self._save)
+        buttons.addWidget(cancel)
+        buttons.addWidget(save)
+        root.addLayout(buttons)
+
+    def _save(self):
+        reason = self.reason.text().strip()
+        if not self.name.text().strip() or not reason:
+            GlassMessageBox.warning(
+                self, "Faltan datos", "El nombre y el motivo del cambio son obligatorios."
+            )
+            return
+        try:
+            user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
+            update_inventory_item(
+                self.item.id, name=self.name.text(), sku=self.sku.text(),
+                category=self.category.text(), minimum_stock=self.minimum.value(),
+                unit_cost=self.cost.value(), sale_price=self.sale.value(),
+                changed_by=user_id, reason=reason,
+            )
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
+            return
+        self.accept()
+
+
+class InventoryMovementHistoryDialog(GlassDialog):
+    """Historial de movimientos de inventario en solo lectura."""
+
+    def __init__(self, item, parent=None):
+        super().__init__(parent, "Historial de inventario")
+        self.item = item
+        self.resize(920, 520)
+        self.setMinimumSize(700, 420)
+        self._build_ui()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 22, 24, 20)
+        root.setSpacing(10)
+        title = QLabel(f"Movimientos · {self.item.name}")
+        title.setStyleSheet("color:#30263A;font-size:19px;font-weight:800;")
+        root.addWidget(title)
+        table = QTableWidget(0, 6)
+        table.setHorizontalHeaderLabels([
+            "Fecha", "Movimiento", "Cantidad", "Antes", "Después", "Referencia"
+        ])
+        table.verticalHeader().setVisible(False)
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.Stretch)
+        table.setStyleSheet("""
+            QTableWidget {
+                background:rgba(255,255,255,150); color:#342B3D;
+                border:1px solid rgba(218,205,233,190); border-radius:12px;
+                gridline-color:rgba(221,211,235,150); selection-background-color:rgba(164,116,219,45);
+            }
+            QHeaderView::section {
+                background:rgba(237,228,247,220); color:#6C4AB6;
+                border:none; padding:8px; font-size:11px; font-weight:800;
+            }
+        """)
+        try:
+            movements = get_inventory_movements(self.item.id)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo cargar el historial", str(exc))
+            movements = []
+        for movement in movements:
+            row = table.rowCount()
+            table.insertRow(row)
+            values = [
+                movement["created_at"].replace("T", " "),
+                movement["movement_type"], f'{movement["quantity"]:g}',
+                f'{movement["stock_before"]:g}', f'{movement["stock_after"]:g}',
+                movement["reference"] or "—",
+            ]
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(value)
+                if column in (2, 3, 4):
+                    cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                table.setItem(row, column, cell)
+            table.setRowHeight(row, 36)
+        root.addWidget(table, 1)
+        close = GlassButton("Cerrar", variant=GlassButton.SECONDARY)
+        close.clicked.connect(self.accept)
+        root.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
