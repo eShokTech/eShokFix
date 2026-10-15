@@ -545,27 +545,6 @@ class NormalPOSView(QWidget):
         root.setSpacing(9)
 
         # =====================================================
-        # ENCABEZADO Y REGRESO A INICIO
-        # =====================================================
-        header = QHBoxLayout()
-        header.setSpacing(10)
-
-        back_button = GlassButton("← Atrás", variant=GlassButton.SECONDARY)
-        back_button.setMinimumHeight(38)
-        back_button.setMinimumWidth(94)
-        back_button.clicked.connect(self._visual_back)
-        header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-
-        heading = QLabel("POS")
-        heading.setStyleSheet(
-            "color:#292532;background:transparent;font-family:'Segoe UI';"
-            "font-size:22px;font-weight:800;"
-        )
-        header.addWidget(heading, 0, Qt.AlignmentFlag.AlignVCenter)
-        header.addStretch(1)
-        root.addLayout(header)
-
-        # =====================================================
         # ACCIONES PRINCIPALES
         # =====================================================
         top = QHBoxLayout()
@@ -798,14 +777,6 @@ class NormalPOSView(QWidget):
         QShortcut(QKeySequence("Escape"), self, activated=self.clear_search_focus)
         QShortcut(QKeySequence("+"), self, activated=lambda: self.change_selected_quantity(1))
         QShortcut(QKeySequence("-"), self, activated=lambda: self.change_selected_quantity(-1))
-
-    def _visual_back(self):
-        """Regresa al Inicio sin depender de la navegación global del encabezado."""
-        window = self.window()
-        if hasattr(window, "change_page"):
-            window.change_page(0)
-            return
-        self._visual_message("Atrás", "No se pudo regresar a Inicio.")
 
     def _visual_message(self, title, message):
         GlassMessageBox.information(self, title, message)
