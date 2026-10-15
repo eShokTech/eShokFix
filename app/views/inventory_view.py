@@ -314,7 +314,7 @@ class InventoryView(QWidget):
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo cargar el inventario", str(exc))
             self._items = []
-        low = [item for item in self._items if item.stock <= item.minimum_stock]
+        low = [item for item in self._items if item.minimum_stock > 0 and item.stock <= item.minimum_stock]
         self.total_value.setText(str(len(self._items)))
         self.low_value.setText(str(len(low)))
         self.units_value.setText(f"{sum(item.stock for item in self._items):,.3f}".rstrip("0").rstrip("."))
@@ -330,7 +330,7 @@ class InventoryView(QWidget):
             if (not query or query in item.name.casefold()
                 or query in item.sku.casefold()
                 or query in item.category.casefold())
-            and (not low_only or item.stock <= item.minimum_stock)
+            and (not low_only or (item.minimum_stock > 0 and item.stock <= item.minimum_stock))
         ]
         self.table.setRowCount(0)
         for item in rows:
@@ -349,7 +349,7 @@ class InventoryView(QWidget):
                 cell = QTableWidgetItem(value)
                 if column in (3, 4, 5, 6):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                if column == 3 and item.stock <= item.minimum_stock:
+                if column == 3 and item.minimum_stock > 0 and item.stock <= item.minimum_stock:
                     cell.setForeground(QColor('#B4234B'))
                 self.table.setItem(row, column, cell)
             self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, item.id)
