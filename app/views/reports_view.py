@@ -1,6 +1,6 @@
 import csv
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QHBoxLayout, QLabel, QTableWidget,
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
