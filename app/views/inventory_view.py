@@ -2,6 +2,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
+    QHeaderView,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -24,6 +25,7 @@ from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.inventory_manager_dialog import InventoryManagerDialog
+from app.views.inventory_detail_dialogs import InventoryItemEditDialog, InventoryMovementHistoryDialog
 
 
 class InventoryMovementDialog(GlassDialog):
@@ -227,8 +229,9 @@ class InventoryView(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().setSectionResizeMode(1, self.table.horizontalHeader().ResizeMode.Stretch)
-        for column, width in {0:90, 2:120, 3:90, 4:80, 5:100, 6:100, 7:150}.items():
+        for column, width in {0:90, 2:120, 3:90, 4:80, 5:100, 6:100, 7:230}.items():
             self.table.setColumnWidth(column, width)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.setStyleSheet("""
             QTableWidget {
                 background:rgba(255,255,255,150); color:#342B3D;
@@ -309,10 +312,23 @@ class InventoryView(QWidget):
                 if column == 3 and item.stock <= item.minimum_stock:
                     cell.setForeground(Qt.GlobalColor.darkRed)
                 self.table.setItem(row, column, cell)
-            movement = GlassButton("Movimiento", variant=GlassButton.GHOST)
+            action_host = QWidget()
+            action_layout = QHBoxLayout(action_host)
+            action_layout.setContentsMargins(3, 3, 3, 3)
+            action_layout.setSpacing(4)
+            edit = GlassButton("Editar", variant=GlassButton.GHOST)
+            edit.setMinimumHeight(30)
+            edit.clicked.connect(lambda _checked=False, selected=item: self._open_edit(selected))
+            history = GlassButton("Movs.", variant=GlassButton.GHOST)
+            history.setMinimumHeight(30)
+            history.clicked.connect(lambda _checked=False, selected=item: self._open_history(selected))
+            movement = GlassButton("Stock", variant=GlassButton.GHOST)
             movement.setMinimumHeight(30)
             movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
-            self.table.setCellWidget(row, 7, movement)
+            action_layout.addWidget(edit)
+            action_layout.addWidget(history)
+            action_layout.addWidget(movement)
+            self.table.setCellWidget(row, 7, action_host)
             self.table.setRowHeight(row, 46)
         self.empty_label.setVisible(not rows)
         self.table.setVisible(bool(rows))
@@ -325,6 +341,14 @@ class InventoryView(QWidget):
         else:
             # El diálogo también puede haber registrado movimientos antes de cerrarse.
             self.refresh_data()
+
+    def _open_edit(self, item):
+        dialog = InventoryItemEditDialog(item, user=self.user, parent=self)
+        if dialog.exec():
+            self.refresh_data()
+
+    def _open_history(self, item):
+        InventoryMovementHistoryDialog(item, parent=self).exec()
 
     def _open_movement(self, item):
         dialog = InventoryMovementDialog(item, user=self.user, parent=self)
