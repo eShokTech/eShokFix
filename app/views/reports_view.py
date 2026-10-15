@@ -173,11 +173,12 @@ class ReportsView(QWidget):
         elif active_tab == "Caja":
             cash_in = sum(m["amount"] for m in self.cash_movements if m["movement_type"].upper() == "INGRESO")
             cash_out = sum(m["amount"] for m in self.cash_movements if m["movement_type"].upper() == "SALIDA")
+            other_count = sum(1 for m in self.cash_movements if m["movement_type"].upper() not in {"INGRESO", "SALIDA"})
             metrics = (
                 ("MOVIMIENTOS", len(self.cash_movements)),
-                ("INGRESOS", "$ {:,.2f}".format(cash_in)),
-                ("SALIDAS", "$ {:,.2f}".format(cash_out)),
-                ("NETO", "$ {:,.2f}".format(cash_in - cash_out)),
+                ("INGRESOS MANUALES", "$ {:,.2f}".format(cash_in)),
+                ("SALIDAS MANUALES", "$ {:,.2f}".format(cash_out)),
+                ("PAGOS / OTROS", other_count),
             )
         elif active_tab == "Movimientos":
             metrics = (
