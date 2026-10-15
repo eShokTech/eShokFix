@@ -94,6 +94,9 @@ class ConfigView(QWidget):
 
     def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        # Conservamos la ventana principal para abrir módulos operativos
+        # desde accesos de configuración sin duplicar vistas ni datos.
+        self.main_window = parent
         self.user = user or {}
         self.setObjectName("configView")
         self._pages = {}
@@ -281,6 +284,14 @@ class ConfigView(QWidget):
 
     def open_section(self, title, description):
         key = title.lower()
+
+        # Inventario es un módulo operativo compartido por POS y reparaciones.
+        # El acceso de configuración debe abrir ese módulo real, no la página
+        # genérica de secciones todavía pendientes.
+        if key == "inventario":
+            if self.main_window is not None and hasattr(self.main_window, "change_page"):
+                self.main_window.change_page(3)
+            return
 
         if key == "garantías":
             if key not in self._pages:
