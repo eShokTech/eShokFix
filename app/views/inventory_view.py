@@ -305,6 +305,10 @@ class InventoryView(QWidget):
         return card, value
 
     def refresh_data(self):
+        if hasattr(self, "table"):
+            show_prices = self.settings.value("inventory/show_cost_price_columns", True, type=bool)
+            self.table.setColumnHidden(5, not show_prices)
+            self.table.setColumnHidden(6, not show_prices)
         try:
             self._items = get_inventory_items(active_only=True)
         except Exception as exc:
