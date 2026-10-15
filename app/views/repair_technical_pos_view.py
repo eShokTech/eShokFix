@@ -108,7 +108,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         title = QLabel("POS Técnico")
         title.setObjectName("Title")
         subtitle = QLabel(
-            "Registra lo que realmente costó la reparación. El cliente no ve estos costos."
+            "Costos internos de la reparación. No se muestran al cliente."
         )
         subtitle.setObjectName("Subtitle")
         subtitle.setWordWrap(True)
@@ -141,8 +141,23 @@ class RepairTechnicalPOSDialog(GlassDialog):
         body_layout.setContentsMargins(0, 0, 8, 0)
         body_layout.setSpacing(10)
 
-        body_layout.addWidget(self._build_repairs_card())
-        body_layout.addWidget(self._build_technician_card())
+        self.details_toggle = GlassButton(
+            "⌄ Detalles del expediente y técnico",
+            variant=GlassButton.SECONDARY,
+        )
+        self.details_toggle.setMinimumHeight(38)
+        self.details_toggle.clicked.connect(self._toggle_details)
+        body_layout.addWidget(self.details_toggle)
+
+        self.details_host = QWidget()
+        details_layout = QVBoxLayout(self.details_host)
+        details_layout.setContentsMargins(0, 0, 0, 0)
+        details_layout.setSpacing(10)
+        details_layout.addWidget(self._build_repairs_card())
+        details_layout.addWidget(self._build_technician_card())
+        self.details_host.hide()
+        body_layout.addWidget(self.details_host)
+
         body_layout.addWidget(self._build_parts_card())
         body_layout.addWidget(self._build_costs_card())
         body_layout.addWidget(self._build_calculation_card())
@@ -164,6 +179,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         footer.addWidget(cancel)
         footer.addWidget(finish)
         root.addLayout(footer)
+
+    def _toggle_details(self):
+        expanded = not self.details_host.isVisible()
+        self.details_host.setVisible(expanded)
+        self.details_toggle.setText(
+            "⌃ Ocultar detalles del expediente y técnico"
+            if expanded else "⌄ Detalles del expediente y técnico"
+        )
 
     def _context_item(self, layout, caption, value, stretch=1):
         box = QVBoxLayout()
