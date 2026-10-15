@@ -130,7 +130,10 @@ class InventorySettingsPage(QWidget):
         self.confirm_movements = QCheckBox("Pedir confirmación antes de registrar entradas, salidas o ajustes")
         self.confirm_movements.setChecked(self.settings.value("inventory/confirm_manual_movements", True, type=bool))
         self.confirm_movements.setToolTip("Ayuda a evitar movimientos manuales accidentales.")
-        for checkbox in (self.show_prices, self.confirm_movements):
+        self.low_stock_alert = QCheckBox("Mostrar aviso de stock bajo al abrir Productos")
+        self.low_stock_alert.setChecked(self.settings.value("inventory/low_stock_alert", True, type=bool))
+        self.low_stock_alert.setToolTip("Muestra una alerta una sola vez por sesión si algún artículo rebasa su mínimo configurado.")
+        for checkbox in (self.show_prices, self.confirm_movements, self.low_stock_alert):
             checkbox.setStyleSheet("""
                 QCheckBox { color:#342B3D; font-size:13px; spacing:10px; padding:8px; }
                 QCheckBox::indicator { width:18px; height:18px; }
@@ -156,10 +159,11 @@ class InventorySettingsPage(QWidget):
     def _save(self):
         self.settings.setValue("inventory/show_cost_price_columns", self.show_prices.isChecked())
         self.settings.setValue("inventory/confirm_manual_movements", self.confirm_movements.isChecked())
+        self.settings.setValue("inventory/low_stock_alert", self.low_stock_alert.isChecked())
         self.settings.sync()
         GlassMessageBox.information(
             self, "Configuración guardada",
-            "Las preferencias se guardaron. Si Productos ya estaba abierto, vuelve a entrar para actualizar las columnas."
+            "Las preferencias se guardaron y se aplicarán al volver a Productos."
         )
         self.back_requested.emit()
 
