@@ -377,6 +377,7 @@ class MainWindow(QMainWindow):
             elif index == 2:
                 self.services_page.load_orders()
             elif index == 3:
+                self.products_page._has_been_opened = True
                 self.products_page.refresh_data()
             elif index == 4:
                 self.pos_page.refresh_products()
