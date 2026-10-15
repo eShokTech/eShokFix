@@ -1,4 +1,5 @@
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
     QDoubleSpinBox,
@@ -310,7 +311,7 @@ class InventoryView(QWidget):
                 if column in (3, 4, 5, 6):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if column == 3 and item.stock <= item.minimum_stock:
-                    cell.setForeground(__import__('PySide6.QtGui', fromlist=['QColor']).QColor('#B4234B'))
+                    cell.setForeground(QColor('#B4234B'))
                 self.table.setItem(row, column, cell)
             action_host = QWidget()
             action_layout = QHBoxLayout(action_host)
