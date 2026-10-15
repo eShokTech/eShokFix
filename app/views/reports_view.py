@@ -83,9 +83,34 @@ class ReportsView(QWidget):
         ):
             table = QTableWidget(0, len(headers))
             table.setHorizontalHeaderLabels(headers)
+            table.verticalHeader().setVisible(False)
+            table.setAlternatingRowColors(True)
+            table.setStyleSheet("""
+                QTableWidget {
+                    background:rgba(255,255,255,170);
+                    alternate-background-color:rgba(246,241,251,180);
+                    color:#342B3D;
+                    border:1px solid rgba(218,205,233,190);
+                    border-radius:12px;
+                    gridline-color:rgba(221,211,235,150);
+                    selection-background-color:rgba(164,116,219,55);
+                    selection-color:#30263A;
+                }
+                QHeaderView::section {
+                    background:rgba(237,228,247,230);
+                    color:#6C4AB6;
+                    border:none;
+                    border-bottom:1px solid rgba(208,190,229,220);
+                    padding:9px 7px;
+                    font-size:11px;
+                    font-weight:800;
+                }
+                QTableWidget::item { padding:5px; border:none; }
+            """)
             table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
             table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
             table.horizontalHeader().setStretchLastSection(True)
+            table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
             self.tables[key] = table
             self.tabs.addTab(table, title)
 
