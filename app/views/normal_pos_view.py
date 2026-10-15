@@ -792,7 +792,16 @@ class NormalPOSView(QWidget):
         self._visual_message("F3 · Productos", "Espacio visual preparado para el catálogo y alta de productos.")
 
     def _visual_inventory(self):
-        self._visual_message("F4 · Inventario", "Espacio visual preparado para la gestión completa de inventario.")
+        """Abre el módulo real de inventario desde el POS Normal."""
+        window = self.window()
+        if hasattr(window, "change_page"):
+            window.change_page(3)
+            return
+        GlassMessageBox.warning(
+            self,
+            "Inventario",
+            "No se pudo localizar la navegación principal de eShokFix.",
+        )
 
     def _visual_change_ticket(self):
         self._visual_message("F5 · Cambiar", "Aquí se intercambiará entre los tickets abiertos.")
