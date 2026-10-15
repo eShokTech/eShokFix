@@ -415,6 +415,63 @@ def update_inventory_item(
         connection.close()
 
 
+def set_inventory_item_active(
+    item_id: int,
+    active: bool,
+    *,
+    changed_by: int | None = None,
+    reason: str = "",
+) -> InventoryItem:
+    """Desactiva o reactiva un artículo sin borrar su historial."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise ValueError("Escribe el motivo del cambio para conservar la trazabilidad.")
+
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT name, active, stock FROM inventory_items WHERE id = ?",
+            (item_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("El producto de inventario no existe.")
+        old_active = bool(row[1])
+        new_active = bool(active)
+        if old_active != new_active:
+            now = datetime.now().isoformat(timespec="seconds")
+            connection.execute(
+                "UPDATE inventory_items SET active = ?, updated_at = ? WHERE id = ?",
+                (1 if new_active else 0, now, item_id),
+            )
+            audit_table = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+            ).fetchone()
+            if audit_table:
+                from app.services import audit_service
+                audit_service.log_event(
+                    user_id=changed_by,
+                    module="INVENTARIO",
+                    entity_type="INVENTORY_ITEM",
+                    entity_id=item_id,
+                    action="INVENTORY_ADJUSTMENT",
+                    old_value={"active": old_active, "stock": float(row[2] or 0)},
+                    new_value={"active": new_active, "stock": float(row[2] or 0)},
+                    reference=row[0] or str(item_id),
+                    reason=reason,
+                    connection=connection,
+                )
+        connection.commit()
+        item = get_inventory_item(item_id, connection)
+        if item is None:
+            raise RuntimeError("No se pudo recuperar el producto actualizado.")
+        return item
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def get_inventory_movements(item_id: int | None = None, limit: int = 250) -> list[dict]:
     """Consulta movimientos históricos sin modificar el inventario."""
     connection = get_connection()
