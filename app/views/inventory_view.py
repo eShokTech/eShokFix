@@ -160,6 +160,7 @@ class InventoryView(QWidget):
         super().__init__(parent)
         self.user = user or getattr(parent, "user", None) or {}
         self._low_stock_alerted = False
+        self._has_been_opened = False
         self._build_ui()
         self.refresh_data()
 
@@ -321,7 +322,7 @@ class InventoryView(QWidget):
         self.units_value.setText(f"{sum(item.stock for item in self._items):,.3f}".rstrip("0").rstrip("."))
         self._render_rows()
         show_alert = self.settings.value("inventory/low_stock_alert", True, type=bool)
-        if low and show_alert and not self._low_stock_alerted:
+        if low and show_alert and self._has_been_opened and not self._low_stock_alerted:
             self._low_stock_alerted = True
             names = ", ".join(item.name for item in low[:5])
             extra = f" y {len(low) - 5} más" if len(low) > 5 else ""
