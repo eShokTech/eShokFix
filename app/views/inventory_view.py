@@ -228,7 +228,7 @@ class InventoryView(QWidget):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(False)
-        self.table.horizontalHeader().setSectionResizeMode(1, self.table.horizontalHeader().ResizeMode.Stretch)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         for column, width in {0:90, 2:120, 3:90, 4:80, 5:100, 6:100, 7:230}.items():
             self.table.setColumnWidth(column, width)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -310,7 +310,7 @@ class InventoryView(QWidget):
                 if column in (3, 4, 5, 6):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 if column == 3 and item.stock <= item.minimum_stock:
-                    cell.setForeground(Qt.GlobalColor.darkRed)
+                    cell.setForeground(__import__('PySide6.QtGui', fromlist=['QColor']).QColor('#B4234B'))
                 self.table.setItem(row, column, cell)
             action_host = QWidget()
             action_layout = QHBoxLayout(action_host)
