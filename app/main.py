@@ -140,7 +140,7 @@ class MainWindow(QMainWindow):
         self.clients_page = ClientsView()
         self.services_page = ServicesView()
         self.services_page.user = self.user
-        self.inventory_page = InventoryView(self, user=self.user)
+        self.products_page = InventoryView(self, user=self.user)
         self.pos_page = NormalPOSView(self, user=self.user)
         self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = ReportsView(self, user=self.user)
@@ -150,7 +150,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.home_page)
         self.stack.addWidget(self.clients_page)
         self.stack.addWidget(self.services_page)
-        self.stack.addWidget(self.inventory_page)
+        self.stack.addWidget(self.products_page)
         self.stack.addWidget(self.pos_page)
         self.stack.addWidget(self.reports_page)
         self.stack.addWidget(self.settings_page)
@@ -377,7 +377,7 @@ class MainWindow(QMainWindow):
             elif index == 2:
                 self.services_page.load_orders()
             elif index == 3:
-                self.inventory_page.refresh_data()
+                self.products_page.refresh_data()
             elif index == 4:
                 self.pos_page.refresh_products()
             elif index == 5:
