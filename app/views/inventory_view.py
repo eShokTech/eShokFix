@@ -181,6 +181,11 @@ class InventoryView(QWidget):
         subtitle.setStyleSheet("color:#898391;font-size:12px;background:transparent;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
+        back_button = GlassButton("← Atrás", variant=GlassButton.SECONDARY)
+        back_button.setMinimumHeight(38)
+        back_button.setMinimumWidth(94)
+        back_button.clicked.connect(self._back_to_pos)
+        header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addLayout(title_box, 1)
 
         refresh = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
@@ -305,6 +310,12 @@ class InventoryView(QWidget):
         layout.addWidget(caption)
         layout.addWidget(value)
         return card, value
+
+    def _back_to_pos(self):
+        """Regresa al POS desde el catálogo abierto dentro de POS."""
+        window = self.window()
+        if hasattr(window, "change_page"):
+            window.change_page(4)
 
     def refresh_data(self):
         if hasattr(self, "table"):
