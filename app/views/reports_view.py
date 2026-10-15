@@ -54,7 +54,7 @@ class ReportsView(QWidget):
         refresh = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
         refresh.clicked.connect(self.refresh_data)
         export = GlassButton("Exportar CSV", variant=GlassButton.SECONDARY)
-        export.clicked.connect(self.export_summary_csv)
+        export.clicked.connect(self.export_current_csv)
         header.addWidget(self.type_combo)
         header.addWidget(self.from_combo)
         header.addWidget(self.to_combo)
@@ -231,6 +231,38 @@ class ReportsView(QWidget):
             for r, values_row in enumerate(values):
                 for c, value in enumerate(values_row):
                     table.setItem(r, c, QTableWidgetItem(str(value)))
+
+    def export_current_csv(self):
+        table = self.tabs.currentWidget()
+        if table is None:
+            GlassMessageBox.information(self, "Reportes", "No hay una tabla seleccionada para exportar.")
+            return
+        tab_name = self.tabs.tabText(self.tabs.currentIndex()).strip().lower().replace(" ", "_")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar reporte", f"eshokfix_{tab_name}.csv", "CSV (*.csv)"
+        )
+        if not path:
+            return
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+                writer = csv.writer(handle)
+                writer.writerow([
+                    table.horizontalHeaderItem(column).text()
+                    if table.horizontalHeaderItem(column) else f"Columna {column + 1}"
+                    for column in range(table.columnCount())
+                ])
+                for row in range(table.rowCount()):
+                    writer.writerow([
+                        table.item(row, column).text()
+                        if table.item(row, column) else ""
+                        for column in range(table.columnCount())
+                    ])
+        except OSError as exc:
+            GlassMessageBox.critical(self, "Reportes", str(exc))
+            return
+        GlassMessageBox.information(
+            self, "Reportes", f"Se exportó el reporte «{self.tabs.tabText(self.tabs.currentIndex())}» correctamente."
+        )
 
     def export_summary_csv(self):
         summary = self.data.get("summary")
