@@ -1,4 +1,4 @@
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QSettings
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -32,10 +32,12 @@ from app.views.inventory_detail_dialogs import InventoryItemEditDialog, Inventor
 class InventoryMovementDialog(GlassDialog):
     """Movimiento manual de existencias con controles UIGlass."""
 
-    def __init__(self, item, user=None, parent=None):
+    def __init__(self, item, user=None, parent=None, initial_movement=None):
         super().__init__(parent, "Movimiento de inventario")
         self.item = item
         self.user = user or {}
+        self.initial_movement = initial_movement
+        self.settings = QSettings("eShokTech", "eShokFix")
         self.setMinimumWidth(440)
         self.resize(480, 360)
         self.setStyleSheet("""
@@ -83,6 +85,10 @@ class InventoryMovementDialog(GlassDialog):
         self.movement_type.addItem("Entrada de piezas", MOVEMENT_IN)
         self.movement_type.addItem("Salida de piezas", MOVEMENT_OUT)
         self.movement_type.addItem("Ajustar existencia total", MOVEMENT_ADJUSTMENT)
+        if self.initial_movement:
+            index = self.movement_type.findData(self.initial_movement)
+            if index >= 0:
+                self.movement_type.setCurrentIndex(index)
         root.addWidget(self.movement_type)
 
         self.quantity = QDoubleSpinBox()
@@ -123,6 +129,15 @@ class InventoryMovementDialog(GlassDialog):
             )
             self.reference.setFocus()
             return
+        if self.settings.value("inventory/confirm_manual_movements", True, type=bool):
+            result = GlassMessageBox.question(
+                self, "Confirmar movimiento",
+                f"¿Registrar {self.movement_type.currentText().lower()} para {self.item.name}?\n\nCantidad: {self.quantity.value():g}\nMotivo: {reference}",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if result != QMessageBox.StandardButton.Yes:
+                return
         try:
             user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
             adjust_inventory_stock(
@@ -139,7 +154,7 @@ class InventoryMovementDialog(GlassDialog):
 
 
 class InventoryView(QWidget):
-    """Inventario operativo integrado a la navegación principal de eShokFix."""
+    """Catálogo operativo de productos, accesorios, consumibles y piezas."""
 
     def __init__(self, parent=None, user=None):
         super().__init__(parent)
@@ -155,10 +170,10 @@ class InventoryView(QWidget):
         header = QHBoxLayout()
         title_box = QVBoxLayout()
         title_box.setSpacing(3)
-        title = QLabel("Inventario")
+        title = QLabel("Productos")
         title.setStyleSheet("color:#292631;font-size:27px;font-weight:800;background:transparent;")
         subtitle = QLabel(
-            "Administra productos y piezas compartidos por ventas y reparaciones."
+            "Catálogo único del negocio: productos de venta, accesorios, consumibles y piezas de reparación."
         )
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet("color:#898391;font-size:12px;background:transparent;")
@@ -168,11 +183,28 @@ class InventoryView(QWidget):
 
         refresh = GlassButton("Actualizar", variant=GlassButton.SECONDARY)
         refresh.clicked.connect(self.refresh_data)
-        manage = GlassButton("Agregar piezas", variant=GlassButton.PRIMARY)
-        manage.clicked.connect(self._open_manager)
+        add_product = GlassButton("＋ Agregar producto", variant=GlassButton.PRIMARY)
+        add_product.clicked.connect(self._open_manager)
+        edit_product = GlassButton("Modificar producto", variant=GlassButton.SECONDARY)
+        edit_product.clicked.connect(self._edit_selected)
         header.addWidget(refresh)
-        header.addWidget(manage)
+        header.addWidget(add_product)
+        header.addWidget(edit_product)
         root.addLayout(header)
+
+        actions = QHBoxLayout()
+        actions.setSpacing(8)
+        add_stock = GlassButton("＋ Agregar inventario", variant=GlassButton.SECONDARY)
+        add_stock.clicked.connect(lambda: self._move_selected(MOVEMENT_IN))
+        adjust_stock = GlassButton("⇄ Modificar inventario", variant=GlassButton.SECONDARY)
+        adjust_stock.clicked.connect(lambda: self._move_selected(MOVEMENT_ADJUSTMENT))
+        history_selected = GlassButton("Ver movimientos", variant=GlassButton.GHOST)
+        history_selected.clicked.connect(self._history_selected)
+        actions.addWidget(add_stock)
+        actions.addWidget(adjust_stock)
+        actions.addWidget(history_selected)
+        actions.addStretch(1)
+        root.addLayout(actions)
 
         summary = QHBoxLayout()
         summary.setSpacing(10)
@@ -254,6 +286,10 @@ class InventoryView(QWidget):
         root.addWidget(table_card, 1)
 
         self._items = []
+        self.settings = QSettings("eShokTech", "eShokFix")
+        show_prices = self.settings.value("inventory/show_cost_price_columns", True, type=bool)
+        self.table.setColumnHidden(5, not show_prices)
+        self.table.setColumnHidden(6, not show_prices)
 
     def _summary_card(self, label):
         card = GlassCard(radius=16, shadow=False, tint="clear")
@@ -312,6 +348,7 @@ class InventoryView(QWidget):
                 if column == 3 and item.stock <= item.minimum_stock:
                     cell.setForeground(QColor('#B4234B'))
                 self.table.setItem(row, column, cell)
+            self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, item.id)
             action_host = QWidget()
             action_layout = QHBoxLayout(action_host)
             action_layout.setContentsMargins(3, 3, 3, 3)
@@ -322,7 +359,7 @@ class InventoryView(QWidget):
             history = GlassButton("Movs.", variant=GlassButton.GHOST)
             history.setMinimumHeight(30)
             history.clicked.connect(lambda _checked=False, selected=item: self._open_history(selected))
-            movement = GlassButton("Stock", variant=GlassButton.GHOST)
+            movement = GlassButton("Inventario", variant=GlassButton.GHOST)
             movement.setMinimumHeight(30)
             movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
             action_layout.addWidget(edit)
@@ -332,6 +369,35 @@ class InventoryView(QWidget):
             self.table.setRowHeight(row, 46)
         self.empty_label.setVisible(not rows)
         self.table.setVisible(bool(rows))
+
+    def _selected_item(self):
+        row = self.table.currentRow()
+        if row < 0:
+            GlassMessageBox.information(self, "Selecciona un producto", "Selecciona primero un producto de la tabla.")
+            return None
+        cell = self.table.item(row, 0)
+        item_id = cell.data(Qt.ItemDataRole.UserRole) if cell else None
+        return next((item for item in self._items if item.id == item_id), None)
+
+    def _edit_selected(self):
+        item = self._selected_item()
+        if item is not None:
+            self._open_edit(item)
+
+    def _move_selected(self, movement_type):
+        item = self._selected_item()
+        if item is None:
+            return
+        dialog = InventoryMovementDialog(
+            item, user=self.user, parent=self, initial_movement=movement_type
+        )
+        if dialog.exec():
+            self.refresh_data()
+
+    def _history_selected(self):
+        item = self._selected_item()
+        if item is not None:
+            self._open_history(item)
 
     def _open_manager(self):
         dialog = InventoryManagerDialog(self)
