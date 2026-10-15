@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDoubleSpinBox, QHBoxLayout, QLabel, QLineEdit, QVBoxLayout
 
-from app.services.inventory_service import adjust_inventory_stock, create_inventory_item, get_inventory_items, MOVEMENT_IN
+from app.services.inventory_service import create_inventory_item
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
@@ -42,10 +42,10 @@ class InventoryManagerDialog(GlassDialog):
         root.setContentsMargins(32, 30, 32, 28)
         root.setSpacing(12)
 
-        title = QLabel("Inventario técnico")
+        title = QLabel("Agregar producto")
         title.setStyleSheet("color:#292532;font-size:22px;font-weight:800;")
         subtitle = QLabel(
-            "Alta rápida de piezas para probar el circuito C4. La existencia solo se descuenta al cobrar."
+            "Registra el artículo en el catálogo. Las existencias se agregan después desde «Agregar inventario»."
         )
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet("color:#756A85;font-size:12px;")
@@ -73,11 +73,6 @@ class InventoryManagerDialog(GlassDialog):
 
         numbers = QHBoxLayout()
         numbers.setSpacing(8)
-        self.stock = QDoubleSpinBox()
-        self.stock.setRange(0, 999999)
-        self.stock.setDecimals(0)
-        self.stock.setSuffix(" unid.")
-        self.stock.setValue(1)
         self.minimum = QDoubleSpinBox()
         self.minimum.setRange(0, 999999)
         self.minimum.setDecimals(0)
@@ -90,7 +85,6 @@ class InventoryManagerDialog(GlassDialog):
         self.sale_price.setRange(0, 999999999)
         self.sale_price.setDecimals(2)
         self.sale_price.setPrefix("$ venta ")
-        numbers.addWidget(self.stock)
         numbers.addWidget(self.minimum)
         numbers.addWidget(self.cost)
         numbers.addWidget(self.sale_price)
@@ -120,7 +114,7 @@ class InventoryManagerDialog(GlassDialog):
                 name=self.name.text(),
                 sku=self.sku.text(),
                 category=self.category.text() or "GENERAL",
-                stock=self.stock.value(),
+                stock=0,
                 minimum_stock=self.minimum.value(),
                 unit_cost=self.cost.value(),
                 sale_price=self.sale_price.value(),
@@ -133,7 +127,6 @@ class InventoryManagerDialog(GlassDialog):
         self.name.clear()
         self.sku.clear()
         self.category.clear()
-        self.stock.setValue(1)
         self.minimum.setValue(0)
         self.cost.setValue(0)
         self.sale_price.setValue(0)
