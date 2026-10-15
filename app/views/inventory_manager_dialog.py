@@ -13,6 +13,7 @@ class InventoryManagerDialog(GlassDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent, "Inventario técnico")
+        self.user = getattr(parent, "user", None) or {}
         self.setMinimumSize(620, 520)
         self.resize(720, 600)
         self._apply_style()
@@ -175,6 +176,7 @@ class InventoryManagerDialog(GlassDialog):
                 quantity=1,
                 movement_type=MOVEMENT_IN,
                 reference="Entrada manual C4",
+                created_by=(self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)),
             )
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo actualizar", str(exc))
@@ -191,6 +193,7 @@ class InventoryManagerDialog(GlassDialog):
                 minimum_stock=self.minimum.value(),
                 unit_cost=self.cost.value(),
                 sale_price=self.sale_price.value(),
+                changed_by=(self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)),
             )
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo agregar", str(exc))
