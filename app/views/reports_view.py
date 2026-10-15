@@ -170,6 +170,15 @@ class ReportsView(QWidget):
                 ("UNIDADES", "{:,.3f}".format(sum(item.stock for item in self.inventory_items)).rstrip("0").rstrip(".")),
                 ("VALOR EN STOCK", "$ {:,.2f}".format(total_value)),
             )
+        elif active_tab == "Caja":
+            cash_in = sum(m["amount"] for m in self.cash_movements if m["movement_type"].upper() == "INGRESO")
+            cash_out = sum(m["amount"] for m in self.cash_movements if m["movement_type"].upper() == "SALIDA")
+            metrics = (
+                ("MOVIMIENTOS", len(self.cash_movements)),
+                ("INGRESOS", "$ {:,.2f}".format(cash_in)),
+                ("SALIDAS", "$ {:,.2f}".format(cash_out)),
+                ("NETO", "$ {:,.2f}".format(cash_in - cash_out)),
+            )
         elif active_tab == "Movimientos":
             metrics = (
                 ("MOVIMIENTOS", len(self.inventory_movements)),
@@ -244,6 +253,12 @@ class ReportsView(QWidget):
                  "{:g}".format(m["stock_before"]), "{:g}".format(m["stock_after"]),
                  m["reference"] or "—", m["service_order_id"] or "—")
                 for m in self.inventory_movements
+            ],
+            "cash_movements": [
+                (m["created_at"].replace("T", " "), m["movement_type"], m["payment_method"],
+                 m["currency_code"], "$ {:,.2f}".format(m["amount"]), m["reference"] or "—",
+                 m["operation_number"] or "—", m["operation_type"] or "Manual")
+                for m in self.cash_movements
             ],
         }
 
