@@ -112,7 +112,6 @@ class ReportsView(QWidget):
             table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
             table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
             table.horizontalHeader().setStretchLastSection(True)
-            table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
             self.tables[key] = table
             self.tabs.addTab(table, title)
 
