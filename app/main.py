@@ -39,6 +39,7 @@ from app.views.clients_view import ClientsView
 from app.views.cash_cut_view import CashCutView
 from app.views.config_view import ConfigView
 from app.views.home_view import HomeView
+from app.views.inventory_view import InventoryView
 from app.views.login_view import LoginDialog
 from app.views.normal_pos_view import NormalPOSView
 from app.ui.components.notification_dock import NotificationDock
@@ -139,7 +140,7 @@ class MainWindow(QMainWindow):
         self.clients_page = ClientsView()
         self.services_page = ServicesView()
         self.services_page.user = self.user
-        self.inventory_page = PlaceholderView("Inventario")
+        self.inventory_page = InventoryView(self, user=self.user)
         self.pos_page = NormalPOSView(self, user=self.user)
         self.cash_page = CashCutView(self, user=self.user)
         self.reports_page = ReportsView(self, user=self.user)
@@ -375,6 +376,8 @@ class MainWindow(QMainWindow):
                 self.home_page.refresh_data()
             elif index == 2:
                 self.services_page.load_orders()
+            elif index == 3:
+                self.inventory_page.refresh_data()
             elif index == 4:
                 self.pos_page.refresh_products()
             elif index == 5:
