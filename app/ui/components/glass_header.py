@@ -436,7 +436,7 @@ class GlassHeader(QWidget):
         0 = Inicio
         1 = Clientes
         2 = Servicios
-        3 = Inventario
+        3 = Productos
         4 = Caja / POS
         5 = Reportes
     """
@@ -663,9 +663,9 @@ class GlassHeader(QWidget):
             ("Inicio", True, True),
             ("Clientes", False, False),
             ("Servicios", False, True),
-            ("Inventario", False, False),
+            ("Productos", False, True),
             ("POS", False, True),
-            ("Reportes", False, False),
+            ("Reportes", False, True),
         ]
 
         self.nav_items = []
@@ -716,7 +716,7 @@ class GlassHeader(QWidget):
         )
 
         search.setFixedWidth(
-            390
+            300
         )
 
         search.setFixedHeight(
