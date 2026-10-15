@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.repair_catalog_dialog import RepairCatalogView
 from app.views.warranty_config_view import WarrantyConfigView
 from app.views.audit_view import AuditView
