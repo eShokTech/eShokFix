@@ -9,10 +9,10 @@ from app.ui.components.glass_message_box import GlassMessageBox
 
 
 class InventoryManagerDialog(GlassDialog):
-    """Panel Glass mínimo de C4 para preparar y revisar existencias de piezas."""
+    """Alta rápida de productos para venta, accesorios, consumibles y piezas de reparación."""
 
     def __init__(self, parent=None):
-        super().__init__(parent, "Inventario técnico")
+        super().__init__(parent, "Catálogo de productos")
         self.user = getattr(parent, "user", None) or {}
         self.setMinimumSize(620, 520)
         self.resize(720, 600)
@@ -58,16 +58,16 @@ class InventoryManagerDialog(GlassDialog):
         fl.setContentsMargins(16, 14, 16, 14)
         fl.setSpacing(8)
 
-        section = QLabel("NUEVA PIEZA")
+        section = QLabel("NUEVO PRODUCTO")
         section.setStyleSheet("color:#6C4AB6;font-size:11px;font-weight:800;")
         fl.addWidget(section)
 
         self.name = QLineEdit()
-        self.name.setPlaceholderText("Nombre de la pieza, por ejemplo: Pantalla OLED iPhone 13")
+        self.name.setPlaceholderText("Nombre del producto, por ejemplo: Cable USB-C, mica o pantalla OLED")
         self.sku = QLineEdit()
         self.sku.setPlaceholderText("SKU opcional")
         self.category = QLineEdit()
-        self.category.setPlaceholderText("Categoría, por ejemplo: PANTALLAS")
+        self.category.setPlaceholderText("Categoría: ACCESORIOS, CONSUMIBLES, PANTALLAS, SERVICIO…")
 
         for field in (self.name, self.sku, self.category):
             fl.addWidget(field)
@@ -77,12 +77,12 @@ class InventoryManagerDialog(GlassDialog):
         self.stock = QDoubleSpinBox()
         self.stock.setRange(0, 999999)
         self.stock.setDecimals(0)
-        self.stock.setSuffix(" pzas")
+        self.stock.setSuffix(" unid.")
         self.stock.setValue(1)
         self.minimum = QDoubleSpinBox()
         self.minimum.setRange(0, 999999)
         self.minimum.setDecimals(0)
-        self.minimum.setSuffix(" mín")
+        self.minimum.setSuffix(" mín.")
         self.cost = QDoubleSpinBox()
         self.cost.setRange(0, 999999999)
         self.cost.setDecimals(2)
@@ -97,7 +97,7 @@ class InventoryManagerDialog(GlassDialog):
         numbers.addWidget(self.sale_price)
         fl.addLayout(numbers)
 
-        add = GlassButton("Agregar pieza", variant=GlassButton.PRIMARY)
+        add = GlassButton("Agregar producto", variant=GlassButton.PRIMARY)
         add.setMinimumWidth(135)
         add.setAutoDefault(False)
         add.setDefault(False)
@@ -109,7 +109,7 @@ class InventoryManagerDialog(GlassDialog):
         il = QVBoxLayout(inventory_card)
         il.setContentsMargins(16, 14, 16, 14)
         il.setSpacing(6)
-        heading = QLabel("EXISTENCIAS DISPONIBLES")
+        heading = QLabel("PRODUCTOS REGISTRADOS")
         heading.setStyleSheet("color:#6C4AB6;font-size:11px;font-weight:800;")
         il.addWidget(heading)
         self.items_host = QVBoxLayout()
@@ -138,7 +138,7 @@ class InventoryManagerDialog(GlassDialog):
         self._clear_items()
         items = get_inventory_items()
         if not items:
-            empty = QLabel("No hay piezas todavía. Agrega una arriba para preparar la prueba.")
+            empty = QLabel("Todavía no hay productos. Registra el primero en el formulario.")
             empty.setStyleSheet("color:#887C94;font-size:12px;")
             self.items_host.addWidget(empty)
             return
@@ -175,7 +175,7 @@ class InventoryManagerDialog(GlassDialog):
                 item_id=item_id,
                 quantity=1,
                 movement_type=MOVEMENT_IN,
-                reference="Entrada manual C4",
+                reference="Entrada manual de inventario",
                 created_by=(self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)),
             )
         except Exception as exc:
