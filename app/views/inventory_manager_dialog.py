@@ -14,11 +14,10 @@ class InventoryManagerDialog(GlassDialog):
     def __init__(self, parent=None):
         super().__init__(parent, "Catálogo de productos")
         self.user = getattr(parent, "user", None) or {}
-        self.setMinimumSize(620, 520)
-        self.resize(720, 600)
+        self.setMinimumSize(560, 420)
+        self.resize(640, 470)
         self._apply_style()
         self._build_ui()
-        self._refresh_items()
 
     def _apply_style(self):
         self.setStyleSheet("""
@@ -105,18 +104,6 @@ class InventoryManagerDialog(GlassDialog):
         fl.addWidget(add, 0, Qt.AlignmentFlag.AlignRight)
         root.addWidget(form)
 
-        inventory_card = GlassCard(radius=18, shadow=True, tint="clear")
-        il = QVBoxLayout(inventory_card)
-        il.setContentsMargins(16, 14, 16, 14)
-        il.setSpacing(6)
-        heading = QLabel("PRODUCTOS REGISTRADOS")
-        heading.setStyleSheet("color:#6C4AB6;font-size:11px;font-weight:800;")
-        il.addWidget(heading)
-        self.items_host = QVBoxLayout()
-        self.items_host.setSpacing(4)
-        il.addLayout(self.items_host)
-        root.addWidget(inventory_card, 1)
-
         footer = QHBoxLayout()
         footer.addStretch()
         close = GlassButton("Cerrar", variant=GlassButton.SECONDARY)
@@ -126,62 +113,6 @@ class InventoryManagerDialog(GlassDialog):
         close.clicked.connect(self.accept)
         footer.addWidget(close)
         root.addLayout(footer)
-
-    def _clear_items(self):
-        while self.items_host.count():
-            item = self.items_host.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
-
-    def _refresh_items(self):
-        self._clear_items()
-        items = get_inventory_items()
-        if not items:
-            empty = QLabel("Todavía no hay productos. Registra el primero en el formulario.")
-            empty.setStyleSheet("color:#887C94;font-size:12px;")
-            self.items_host.addWidget(empty)
-            return
-        for item in items:
-            row = GlassCard(radius=12, shadow=False, tint="clear")
-            row_layout = QHBoxLayout(row)
-            row_layout.setContentsMargins(10, 5, 8, 5)
-            row_layout.setSpacing(8)
-
-            label = QLabel(
-                "{}{}  ·  {}  ·  {} pzas".format(
-                    f"[{item.sku}] " if item.sku else "",
-                    item.name,
-                    item.category,
-                    int(item.stock) if item.stock.is_integer() else item.stock,
-                )
-            )
-            label.setStyleSheet("color:#4F4659;font-size:12px;")
-            label.setWordWrap(True)
-            row_layout.addWidget(label, 1)
-
-            add_stock = GlassButton("+1", variant=GlassButton.GHOST)
-            add_stock.setMinimumWidth(46)
-            add_stock.setMinimumHeight(32)
-            add_stock.setAutoDefault(False)
-            add_stock.setDefault(False)
-            add_stock.clicked.connect(lambda _checked=False, item_id=item.id: self._add_stock(item_id))
-            row_layout.addWidget(add_stock)
-            self.items_host.addWidget(row)
-
-    def _add_stock(self, item_id):
-        try:
-            adjust_inventory_stock(
-                item_id=item_id,
-                quantity=1,
-                movement_type=MOVEMENT_IN,
-                reference="Entrada manual de inventario",
-                created_by=(self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)),
-            )
-        except Exception as exc:
-            GlassMessageBox.warning(self, "No se pudo actualizar", str(exc))
-            return
-        self._refresh_items()
 
     def _add_item(self):
         try:
@@ -206,4 +137,3 @@ class InventoryManagerDialog(GlassDialog):
         self.minimum.setValue(0)
         self.cost.setValue(0)
         self.sale_price.setValue(0)
-        self._refresh_items()
