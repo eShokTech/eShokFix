@@ -1,5 +1,6 @@
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QSettings
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -83,6 +84,83 @@ class ConfigSectionPage(QWidget):
         card_layout.addStretch()
 
         root.addWidget(card, 1)
+
+
+
+class InventorySettingsPage(QWidget):
+    """Preferencias reales del catálogo y de los movimientos manuales."""
+
+    back_requested = Signal()
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.settings = QSettings("eShokTech", "eShokFix")
+        self._build_ui()
+
+    def _build_ui(self):
+        root = QVBoxLayout(self)
+        root.setContentsMargins(35, 30, 35, 24)
+        root.setSpacing(14)
+
+        header = QHBoxLayout()
+        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
+        back.setFixedWidth(125)
+        back.clicked.connect(self.back_requested.emit)
+        header.addWidget(back)
+        title_box = QVBoxLayout()
+        title = QLabel("Configuración de inventario")
+        title.setStyleSheet("color:#292631;font-size:25px;font-weight:800;")
+        subtitle = QLabel("Define cómo se muestra el catálogo y cómo se confirman los movimientos manuales.")
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet("color:#898391;font-size:12px;")
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
+        root.addLayout(header)
+
+        card = GlassCard(radius=22, shadow=True, tint="soft")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(24, 22, 24, 22)
+        layout.setSpacing(16)
+
+        self.show_prices = QCheckBox("Mostrar columnas de costo y precio de venta en Productos")
+        self.show_prices.setChecked(self.settings.value("inventory/show_cost_price_columns", True, type=bool))
+        self.show_prices.setToolTip("Oculta o muestra las dos columnas comerciales del catálogo.")
+        self.confirm_movements = QCheckBox("Pedir confirmación antes de registrar entradas, salidas o ajustes")
+        self.confirm_movements.setChecked(self.settings.value("inventory/confirm_manual_movements", True, type=bool))
+        self.confirm_movements.setToolTip("Ayuda a evitar movimientos manuales accidentales.")
+        for checkbox in (self.show_prices, self.confirm_movements):
+            checkbox.setStyleSheet("""
+                QCheckBox { color:#342B3D; font-size:13px; spacing:10px; padding:8px; }
+                QCheckBox::indicator { width:18px; height:18px; }
+                QCheckBox::indicator:checked { background:#8B58C7; border:1px solid #8B58C7; border-radius:5px; }
+                QCheckBox::indicator:unchecked { background:white; border:1px solid #CFC3DC; border-radius:5px; }
+            """)
+            layout.addWidget(checkbox)
+
+        note = QLabel("Estas preferencias se guardan en esta computadora y no alteran existencias ni movimientos históricos.")
+        note.setWordWrap(True)
+        note.setStyleSheet("color:#82778F;font-size:11px;")
+        layout.addWidget(note)
+        root.addWidget(card)
+        root.addStretch(1)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        save = GlassButton("Guardar preferencias", variant=GlassButton.PRIMARY)
+        save.clicked.connect(self._save)
+        footer.addWidget(save)
+        root.addLayout(footer)
+
+    def _save(self):
+        self.settings.setValue("inventory/show_cost_price_columns", self.show_prices.isChecked())
+        self.settings.setValue("inventory/confirm_manual_movements", self.confirm_movements.isChecked())
+        self.settings.sync()
+        GlassMessageBox.information(
+            self, "Configuración guardada",
+            "Las preferencias se guardaron. Si Productos ya estaba abierto, vuelve a entrar para actualizar las columnas."
+        )
+        self.back_requested.emit()
 
 
 class ConfigView(QWidget):
@@ -285,12 +363,14 @@ class ConfigView(QWidget):
     def open_section(self, title, description):
         key = title.lower()
 
-        # Inventario es un módulo operativo compartido por POS y reparaciones.
-        # El acceso de configuración debe abrir ese módulo real, no la página
-        # genérica de secciones todavía pendientes.
         if key == "inventario":
-            if self.main_window is not None and hasattr(self.main_window, "change_page"):
-                self.main_window.change_page(3)
+            if key not in self._pages:
+                page = InventorySettingsPage()
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+            self._switch_to(target)
             return
 
         if key == "garantías":
