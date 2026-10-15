@@ -315,6 +315,54 @@ def get_cut_summary(date_from=None, date_to=None, connection=None):
             connection.close()
 
 
+def get_cash_movement_report(date_from=None, date_to=None, limit=1000, connection=None):
+    """Detalle de ingresos, salidas y pagos registrados en caja, estén o no en un corte."""
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        clauses = []
+        params = []
+        if date_from:
+            clauses.append("cm.created_at >= ?")
+            params.append(str(date_from)[:10] + "T00:00:00")
+        if date_to:
+            clauses.append("cm.created_at <= ?")
+            params.append(str(date_to)[:10] + "T23:59:59")
+        where = " WHERE " + " AND ".join(clauses) if clauses else ""
+        safe_limit = max(1, min(int(limit), 5000))
+        rows = connection.execute(
+            f"""
+            SELECT cm.id, cm.created_at, cm.movement_type, cm.payment_method,
+                   cm.currency_code, cm.amount, cm.reference,
+                   fo.operation_number, fo.operation_type
+            FROM cash_movements cm
+            LEFT JOIN financial_operations fo ON fo.id = cm.financial_operation_id
+            {where}
+            ORDER BY cm.created_at DESC, cm.id DESC
+            LIMIT ?
+            """,
+            (*params, safe_limit),
+        ).fetchall()
+        return [
+            {
+                "id": row[0],
+                "created_at": row[1] or "",
+                "movement_type": row[2] or "",
+                "payment_method": row[3] or "",
+                "currency_code": row[4] or "MXN",
+                "amount": float(row[5] or 0),
+                "reference": row[6] or "",
+                "operation_number": row[7] or "",
+                "operation_type": row[8] or "",
+            }
+            for row in rows
+        ]
+    finally:
+        if owns:
+            connection.close()
+
+
 def get_report_data(date_from=None, date_to=None, operation_type=None, connection=None):
     owns = connection is None
     if owns:
