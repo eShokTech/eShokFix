@@ -552,10 +552,7 @@ class NormalPOSView(QWidget):
         for label, symbol, color, handler in [
             ("F2 · Clientes", "●", "#8B58C7", self.select_client),
             ("F3 · Productos", "▣", "#9A6BCE", self._visual_products),
-            ("F4 · Inventario", "▤", "#7B61C8", self._visual_inventory),
-            ("Reportes", "▥", "#A16AD6", lambda: self._visual_message(
-                "Reportes", "Espacio visual preparado para reportes del POS."
-            )),
+            ("Reportes", "▥", "#A16AD6", self._visual_reports),
         ]:
             button = self._icon_button(label, symbol, handler, GlassButton.PRIMARY, color, 42)
             top.addWidget(button, 1)
@@ -795,15 +792,15 @@ class NormalPOSView(QWidget):
             return
         self._visual_message("F3 · Productos", "No se pudo abrir el catálogo de productos.")
 
-    def _visual_inventory(self):
-        """Abre el catálogo operativo de productos desde el POS Normal."""
+    def _visual_reports(self):
+        """Abre el módulo general de reportes desde el acceso que vive dentro de POS."""
         window = self.window()
         if hasattr(window, "change_page"):
-            window.change_page(3)
+            window.change_page(5)
             return
         GlassMessageBox.warning(
             self,
-            "Productos",
+            "Reportes",
             "No se pudo localizar la navegación principal de eShokFix.",
         )
 
