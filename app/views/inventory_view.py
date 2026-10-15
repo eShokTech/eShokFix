@@ -232,7 +232,6 @@ class InventoryView(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         for column, width in {0:90, 2:120, 3:90, 4:80, 5:100, 6:100, 7:230}.items():
             self.table.setColumnWidth(column, width)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.table.setStyleSheet("""
             QTableWidget {
                 background:rgba(255,255,255,150); color:#342B3D;
