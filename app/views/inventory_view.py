@@ -92,11 +92,11 @@ class InventoryMovementDialog(GlassDialog):
         root.addWidget(self.movement_type)
 
         self.quantity = QDoubleSpinBox()
-        self.quantity.setRange(0.001, 999999999)
+        self.quantity.setRange(0, 999999999)
         self.quantity.setDecimals(3)
         self.quantity.setValue(1)
         self.quantity.setToolTip(
-            "Para ajuste, escribe la existencia final. Para entrada o salida, la cantidad del movimiento."
+            "Para ajuste, escribe la existencia final, incluido cero. Para entrada o salida, escribe la cantidad del movimiento."
         )
         root.addWidget(self.quantity)
 
