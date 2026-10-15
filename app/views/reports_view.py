@@ -114,6 +114,7 @@ class ReportsView(QWidget):
             self.tables[key] = table
             self.tabs.addTab(table, title)
 
+        self.tabs.currentChanged.connect(self._refresh_metrics)
         root.addWidget(self.tabs, 1)
 
     def _fill_dates(self):
@@ -156,13 +157,31 @@ class ReportsView(QWidget):
             if item.widget():
                 item.widget().deleteLater()
 
-        summary = self.data.get("summary", {})
-        metrics = (
-            ("OPERACIONES", summary.get("operations", 0)),
-            ("VENTAS", "$ {:,.2f}".format(summary.get("sales", 0))),
-            ("DESCUENTOS", "$ {:,.2f}".format(summary.get("discount", 0))),
-            ("CLIENTES", summary.get("clients", 0)),
-        )
+        active_tab = self.tabs.tabText(self.tabs.currentIndex()) if hasattr(self, "tabs") else ""
+        if active_tab == "Inventario":
+            total_value = sum(item.stock * item.unit_cost for item in self.inventory_items)
+            low_count = sum(1 for item in self.inventory_items if item.active and item.minimum_stock > 0 and item.stock <= item.minimum_stock)
+            metrics = (
+                ("ARTÍCULOS", len(self.inventory_items)),
+                ("STOCK BAJO", low_count),
+                ("UNIDADES", "{:,.3f}".format(sum(item.stock for item in self.inventory_items)).rstrip("0").rstrip(".")),
+                ("VALOR EN STOCK", "$ {:,.2f}".format(total_value)),
+            )
+        elif active_tab == "Movimientos":
+            metrics = (
+                ("MOVIMIENTOS", len(self.inventory_movements)),
+                ("ENTRADAS", sum(1 for m in self.inventory_movements if m["movement_type"] == "ENTRADA")),
+                ("SALIDAS", sum(1 for m in self.inventory_movements if m["movement_type"] == "SALIDA")),
+                ("AJUSTES / OTROS", sum(1 for m in self.inventory_movements if m["movement_type"] not in {"ENTRADA", "SALIDA"})),
+            )
+        else:
+            summary = self.data.get("summary", {})
+            metrics = (
+                ("OPERACIONES", summary.get("operations", 0)),
+                ("VENTAS", "$ {:,.2f}".format(summary.get("sales", 0))),
+                ("DESCUENTOS", "$ {:,.2f}".format(summary.get("discount", 0))),
+                ("CLIENTES", summary.get("clients", 0)),
+            )
         for caption, value in metrics:
             box = QVBoxLayout()
             label = QLabel(caption)
