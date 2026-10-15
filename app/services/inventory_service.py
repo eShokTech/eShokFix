@@ -342,16 +342,19 @@ def update_inventory_item(
 
     connection = get_connection()
     try:
+        has_sale_price = _has_sale_price_column(connection)
+        sale_column = ", sale_price" if has_sale_price else ""
         row = connection.execute(
-            """
-            SELECT sku, name, category, minimum_stock, unit_cost, sale_price, active
+            f"""
+            SELECT sku, name, category, minimum_stock, unit_cost{sale_column}, active
             FROM inventory_items WHERE id = ?
             """,
             (item_id,),
         ).fetchone()
         if row is None:
             raise ValueError("El producto de inventario no existe.")
-        if not row[6]:
+        active_index = 6 if has_sale_price else 5
+        if not row[active_index]:
             raise ValueError("No se puede editar un producto inactivo.")
 
         old_value = {
@@ -360,7 +363,7 @@ def update_inventory_item(
             "category": row[2] or "GENERAL",
             "minimum_stock": float(row[3] or 0),
             "unit_cost": _money(row[4]),
-            "sale_price": _money(row[5]) if len(row) > 5 else 0,
+            "sale_price": _money(row[5]) if has_sale_price else 0,
         }
         now = datetime.now().isoformat(timespec="seconds")
         connection.execute(
@@ -372,7 +375,7 @@ def update_inventory_item(
             """,
             (sku, name, category, minimum_stock, unit_cost, now, item_id),
         )
-        if _has_sale_price_column(connection):
+        if has_sale_price:
             set_inventory_sale_price(
                 item_id, sale_price, changed_by=changed_by,
                 reason=reason, connection=connection,
