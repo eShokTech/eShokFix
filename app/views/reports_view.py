@@ -40,6 +40,12 @@ class ReportsView(QWidget):
         subtitle.setWordWrap(True)
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
+
+        back_button = GlassButton("← Atrás", variant=GlassButton.SECONDARY)
+        back_button.setMinimumHeight(38)
+        back_button.setMinimumWidth(94)
+        back_button.clicked.connect(self._back_to_pos)
+        header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
         header.addLayout(title_box, 1)
 
         self.type_combo = QComboBox()
@@ -117,6 +123,12 @@ class ReportsView(QWidget):
 
         self.tabs.currentChanged.connect(self._refresh_metrics)
         root.addWidget(self.tabs, 1)
+
+    def _back_to_pos(self):
+        """Regresa al POS desde los reportes abiertos dentro de POS."""
+        window = self.window()
+        if hasattr(window, "change_page"):
+            window.change_page(4)
 
     def _fill_dates(self):
         self.from_combo.addItem("Desde: todo", "")
