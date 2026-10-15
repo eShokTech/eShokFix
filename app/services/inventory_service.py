@@ -240,10 +240,10 @@ def adjust_inventory_stock(
 ) -> InventoryItem:
     quantity = _qty(quantity)
     movement_type = (movement_type or "").strip().upper()
-    if quantity <= 0:
-        raise ValueError("La cantidad debe ser mayor que cero.")
     if movement_type not in {MOVEMENT_IN, MOVEMENT_OUT, MOVEMENT_ADJUSTMENT}:
         raise ValueError("El tipo de movimiento de inventario no es válido.")
+    if quantity < 0 or (quantity == 0 and movement_type != MOVEMENT_ADJUSTMENT):
+        raise ValueError("La cantidad debe ser mayor que cero, salvo un ajuste para dejar la existencia en cero.")
 
     connection = get_connection()
     try:
