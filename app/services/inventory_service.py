@@ -312,6 +312,145 @@ def adjust_inventory_stock(
         connection.close()
 
 
+def update_inventory_item(
+    item_id: int,
+    *,
+    name: str,
+    sku: str = "",
+    category: str = "GENERAL",
+    minimum_stock: float = 0,
+    unit_cost: float = 0,
+    sale_price: float = 0,
+    changed_by: int | None = None,
+    reason: str = "",
+) -> InventoryItem:
+    """Actualiza datos comerciales sin alterar existencias ni movimientos históricos."""
+    name = (name or "").strip()
+    sku = (sku or "").strip().upper()
+    category = (category or "GENERAL").strip() or "GENERAL"
+    minimum_stock = _qty(minimum_stock)
+    unit_cost = _money(unit_cost)
+    sale_price = _money(sale_price)
+    reason = (reason or "").strip()
+
+    if not name:
+        raise ValueError("El nombre del producto es obligatorio.")
+    if minimum_stock < 0 or unit_cost < 0 or sale_price < 0:
+        raise ValueError("Los valores no pueden ser negativos.")
+    if not reason:
+        raise ValueError("Escribe el motivo del cambio para conservar la trazabilidad.")
+
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT sku, name, category, minimum_stock, unit_cost, sale_price, active
+            FROM inventory_items WHERE id = ?
+            """,
+            (item_id,),
+        ).fetchone()
+        if row is None:
+            raise ValueError("El producto de inventario no existe.")
+        if not row[6]:
+            raise ValueError("No se puede editar un producto inactivo.")
+
+        old_value = {
+            "sku": row[0] or "",
+            "name": row[1] or "",
+            "category": row[2] or "GENERAL",
+            "minimum_stock": float(row[3] or 0),
+            "unit_cost": _money(row[4]),
+            "sale_price": _money(row[5]) if len(row) > 5 else 0,
+        }
+        now = datetime.now().isoformat(timespec="seconds")
+        connection.execute(
+            """
+            UPDATE inventory_items
+            SET sku = ?, name = ?, category = ?, minimum_stock = ?,
+                unit_cost = ?, updated_at = ?
+            WHERE id = ?
+            """,
+            (sku, name, category, minimum_stock, unit_cost, now, item_id),
+        )
+        if _has_sale_price_column(connection):
+            set_inventory_sale_price(
+                item_id, sale_price, changed_by=changed_by,
+                reason=reason, connection=connection,
+            )
+
+        audit_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+        ).fetchone()
+        new_value = {
+            "sku": sku, "name": name, "category": category,
+            "minimum_stock": minimum_stock, "unit_cost": unit_cost,
+            "sale_price": sale_price,
+        }
+        if audit_table:
+            from app.services import audit_service
+            audit_service.log_event(
+                user_id=changed_by,
+                module="INVENTARIO",
+                entity_type="INVENTORY_ITEM",
+                entity_id=item_id,
+                action="INVENTORY_ADJUSTMENT",
+                old_value=old_value,
+                new_value=new_value,
+                reference=name,
+                reason=reason,
+                connection=connection,
+            )
+        connection.commit()
+        item = get_inventory_item(item_id, connection)
+        if item is None:
+            raise RuntimeError("El producto se actualizó pero no pudo recuperarse.")
+        return item
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
+def get_inventory_movements(item_id: int | None = None, limit: int = 250) -> list[dict]:
+    """Consulta movimientos históricos sin modificar el inventario."""
+    connection = get_connection()
+    try:
+        limit = max(1, min(int(limit), 1000))
+        clauses = []
+        params = []
+        if item_id is not None:
+            clauses.append("m.inventory_item_id = ?")
+            params.append(int(item_id))
+        where = "WHERE " + " AND ".join(clauses) if clauses else ""
+        rows = connection.execute(
+            f"""
+            SELECT m.id, m.inventory_item_id, i.name, i.sku,
+                   m.movement_type, m.quantity, m.stock_before, m.stock_after,
+                   m.reference, m.service_order_id, m.created_by, m.created_at
+            FROM inventory_movements m
+            JOIN inventory_items i ON i.id = m.inventory_item_id
+            {where}
+            ORDER BY m.id DESC
+            LIMIT ?
+            """,
+            (*params, limit),
+        ).fetchall()
+        return [
+            {
+                "id": row[0], "item_id": row[1], "name": row[2] or "",
+                "sku": row[3] or "", "movement_type": row[4] or "",
+                "quantity": float(row[5] or 0), "stock_before": float(row[6] or 0),
+                "stock_after": float(row[7] or 0), "reference": row[8] or "",
+                "service_order_id": row[9], "created_by": row[10],
+                "created_at": row[11] or "",
+            }
+            for row in rows
+        ]
+    finally:
+        connection.close()
+
+
 def validate_part_selection(
     source_type: str,
     inventory_item_id: int | None,
