@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from app.services.report_service import get_report_data
+from app.services.report_service import get_report_data, get_cash_movement_report
 from app.services.inventory_service import get_inventory_items, get_inventory_movements
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -22,6 +22,7 @@ class ReportsView(QWidget):
         self.data = {}
         self.inventory_items = []
         self.inventory_movements = []
+        self.cash_movements = []
         self._build_ui()
         self.refresh_data()
 
@@ -80,6 +81,7 @@ class ReportsView(QWidget):
             ("cuts", "Cortes", ["ID", "Tipo", "Fecha", "Usuario", "Movimientos"]),
             ("inventory", "Inventario", ["SKU", "Producto", "Categoría", "Existencia", "Mínimo", "Costo unitario", "Valor en stock", "Estado"]),
             ("inventory_movements", "Movimientos", ["Fecha", "SKU", "Producto", "Movimiento", "Cantidad", "Antes", "Después", "Referencia", "Folio reparación"]),
+            ("cash_movements", "Caja", ["Fecha", "Tipo", "Método", "Moneda", "Monto", "Referencia", "Folio", "Operación"]),
         ):
             table = QTableWidget(0, len(headers))
             table.setHorizontalHeaderLabels(headers)
@@ -144,6 +146,7 @@ class ReportsView(QWidget):
             )
             self.inventory_items = get_inventory_items(active_only=False)
             self.inventory_movements = get_inventory_movements(limit=1000)
+            self.cash_movements = get_cash_movement_report(self._date_value(self.from_combo), self._date_value(self.to_combo), limit=1000)
         except Exception as exc:
             GlassMessageBox.critical(self, "No se pudieron cargar los reportes", str(exc))
             return
