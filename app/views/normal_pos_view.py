@@ -764,7 +764,6 @@ class NormalPOSView(QWidget):
         QShortcut(QKeySequence("F1"), self, activated=lambda: None)
         QShortcut(QKeySequence("F2"), self, activated=self.select_client)
         QShortcut(QKeySequence("F3"), self, activated=self._visual_products)
-        QShortcut(QKeySequence("F4"), self, activated=self._visual_inventory)
         QShortcut(QKeySequence("F5"), self, activated=self._visual_change_ticket)
         QShortcut(QKeySequence("F6"), self, activated=self._visual_park_ticket)
         QShortcut(QKeySequence("F7"), self, activated=self._visual_cash_in)
