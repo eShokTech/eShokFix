@@ -138,10 +138,29 @@ def create_inventory_item(
             connection.execute(
                 """
                 INSERT INTO inventory_movements
-                    (inventory_item_id, movement_type, quantity, stock_before, stock_after, reference, created_at)
-                VALUES (?, ?, ?, 0, ?, ?, ?)
+                    (inventory_item_id, movement_type, quantity, stock_before, stock_after, reference, created_by, created_at)
+                VALUES (?, ?, ?, 0, ?, ?, ?, ?)
                 """,
-                (item_id, MOVEMENT_IN, stock, stock, "Alta inicial de inventario", now),
+                (item_id, MOVEMENT_IN, stock, stock, "Alta inicial de inventario", changed_by, now),
+            )
+        audit_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+        ).fetchone()
+        if audit_table:
+            from app.services import audit_service
+            audit_service.log_event(
+                user_id=changed_by,
+                module="INVENTARIO",
+                entity_type="INVENTORY_ITEM",
+                entity_id=item_id,
+                action="CREATE",
+                new_value={
+                    "sku": sku, "name": name, "category": category,
+                    "stock": stock, "minimum_stock": minimum_stock,
+                    "unit_cost": unit_cost, "sale_price": sale_price,
+                },
+                reference="Alta de inventario",
+                connection=connection,
             )
         connection.commit()
         item = get_inventory_item(item_id, connection)
@@ -251,14 +270,36 @@ def adjust_inventory_stock(
             "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
             (after, now, item_id),
         )
+        clean_reference = (reference or "").strip()
         connection.execute(
             """
             INSERT INTO inventory_movements
                 (inventory_item_id, movement_type, quantity, stock_before, stock_after, reference, created_by, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """,
-            (item_id, movement_type, quantity, before, after, (reference or "").strip(), created_by, now),
+            (item_id, movement_type, quantity, before, after, clean_reference, created_by, now),
         )
+        audit_table = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='audit_log'"
+        ).fetchone()
+        if audit_table:
+            from app.services import audit_service
+            audit_service.log_event(
+                user_id=created_by,
+                module="INVENTARIO",
+                entity_type="INVENTORY_ITEM",
+                entity_id=item_id,
+                action="INVENTORY_ADJUSTMENT" if movement_type == MOVEMENT_ADJUSTMENT else "INVENTORY_MOVEMENT",
+                old_value={"stock": before},
+                new_value={
+                    "stock": after,
+                    "movement_type": movement_type,
+                    "quantity": quantity,
+                },
+                reference=clean_reference,
+                reason=clean_reference,
+                connection=connection,
+            )
         connection.commit()
         item = get_inventory_item(item_id, connection)
         if item is None:
