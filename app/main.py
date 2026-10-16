@@ -187,6 +187,9 @@ class MainWindow(QMainWindow):
         self.notification_dock.notification_open_requested.connect(
             self._open_notification_destination
         )
+        self.notification_dock.unread_count_changed.connect(
+            self.glass_header.notification_button.set_unread_count
+        )
         self.notification_dock.hide()
 
         self.services_page.clients_requested.connect(
@@ -313,18 +316,37 @@ class MainWindow(QMainWindow):
 
     def _open_notification_destination(self, destination, payload):
         destination_id = payload.get("destination_id")
+        action = str(payload.get("action") or "").upper()
+        destination = str(destination or "").upper()
+        handled = False
+
         if destination == "WARRANTY" and destination_id:
-            dialog = WarrantyDetailDialog(
-                int(destination_id),
-                self,
-            )
+            dialog = WarrantyDetailDialog(int(destination_id), self)
             dialog.exec()
-            if self.notification_dock is not None:
-                self.notification_dock.hide()
-        elif destination == "INVENTARIO":
+            handled = True
+        elif destination == "INVENTARIO" or action == "OPEN_INVENTARIO":
             self.change_page(3)
-            if self.notification_dock is not None:
-                self.notification_dock.hide()
+            handled = True
+        elif destination == "EXPEDIENTE" and destination_id:
+            self.change_page(2)
+            self.services_page.open_expediente_by_id(int(destination_id))
+            handled = True
+        elif destination == "SERVICIOS" or action == "OPEN_SERVICIOS":
+            self.change_page(2)
+            handled = True
+        elif destination == "CAJA" or action == "OPEN_CAJA":
+            self.change_page(8)
+            handled = True
+        elif destination == "CLIENTE" or action == "OPEN_CLIENTE":
+            self.change_page(1)
+            handled = True
+
+        if handled and self.notification_dock is not None:
+            self.notification_dock.hide()
+        elif not handled:
+            title = payload.get("title") or "Notificación"
+            message = payload.get("message") or "No hay información adicional."
+            GlassMessageBox.information(self, title, message)
 
     def open_expediente_from_clients(self, order_id):
         self.change_page(2)
