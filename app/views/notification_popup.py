@@ -7,8 +7,7 @@ import wave
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
-    QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QToolButton,
-    QVBoxLayout,
+    QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout,
 )
 
 from app.models.notification import Notification
@@ -80,10 +79,6 @@ class NotificationPopup(QFrame):
         self.setFixedWidth(390)
         self.setMinimumHeight(148)
         self.setMaximumHeight(230)
-
-        self._opacity = QGraphicsOpacityEffect(self)
-        self._opacity.setOpacity(0.0)
-        self.setGraphicsEffect(self._opacity)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 15, 16, 14)
@@ -189,21 +184,14 @@ class NotificationPopup(QFrame):
         end_rect = QRect(end_x, y, self.width(), self.height())
         start_rect = QRect(parent.width() + 18, y, self.width(), self.height())
         self.setGeometry(start_rect)
-        self._opacity.setOpacity(0.0)
 
         move = QPropertyAnimation(self, b"geometry", self)
         move.setDuration(340)
         move.setStartValue(start_rect)
         move.setEndValue(end_rect)
         move.setEasingCurve(QEasingCurve.Type.OutCubic)
-        fade = QPropertyAnimation(self._opacity, b"opacity", self)
-        fade.setDuration(300)
-        fade.setStartValue(0.0)
-        fade.setEndValue(1.0)
-        fade.setEasingCurve(QEasingCurve.Type.OutCubic)
         move.start()
-        fade.start()
-        self._animation = (move, fade)
+        self._animation = (move,)
         self._timer.start(self._duration)
 
     def _open_destination(self):
@@ -240,15 +228,9 @@ class NotificationPopup(QFrame):
         move.setStartValue(start)
         move.setEndValue(end)
         move.setEasingCurve(QEasingCurve.Type.InCubic)
-        fade = QPropertyAnimation(self._opacity, b"opacity", self)
-        fade.setDuration(220)
-        fade.setStartValue(self._opacity.opacity())
-        fade.setEndValue(0.0)
-        fade.setEasingCurve(QEasingCurve.Type.InCubic)
         move.finished.connect(self._finish)
         move.start()
-        fade.start()
-        self._animation = (move, fade)
+        self._animation = (move,)
 
     def _finish(self):
         self.hide()
