@@ -308,6 +308,11 @@ class GlassComboBox(QWidget):
                 margin: 0px;
                 min-height: 44px;
             }
+
+            QListWidget::item:focus {
+                outline: none;
+                border: none;
+            }
             """
         )
 
