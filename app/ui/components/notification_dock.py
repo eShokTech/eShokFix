@@ -356,10 +356,9 @@ class NotificationDock(GlassCard):
         self.unread_count_changed.emit(get_unread_count())
 
     def _open_row(self, notification):
-        if not notification.read:
-            mark_read(notification.id)
-            notification.read = True
-            self.unread_count_changed.emit(get_unread_count())
+        mark_read(notification.id)
+        notification.read = True
+        self.unread_count_changed.emit(get_unread_count())
         self.notification_open_requested.emit(
             str(notification.destination or ""),
             {
