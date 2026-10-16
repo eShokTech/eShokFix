@@ -53,7 +53,7 @@ def test_inventory_alert_is_high_priority_when_any_item_is_out_of_stock(monkeypa
 
     assert len(result) == 1
     assert created[0][0] == notification_service.TYPE_INVENTORY_ATTENTION
-    assert created[0][1] == "HIGH"
+    assert created[0][1] == "CRITICAL"
     assert "Pantalla A (0)" in created[0][4]
     assert "Cable B (3)" in created[0][4]
     assert connection.closed
