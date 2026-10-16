@@ -1,5 +1,6 @@
 from PySide6.QtCore import Qt, QSettings
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QBrush, QPainter, QPalette
+from PySide6.QtWidgets import QStyledItemDelegate, QStyle, QStyleOptionViewItem
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QHeaderView,
@@ -27,6 +28,49 @@ from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.inventory_manager_dialog import InventoryCategoriesDialog, InventoryManagerDialog
 from app.views.inventory_detail_dialogs import InventoryItemEditDialog, InventoryMovementHistoryDialog
+
+
+class StockCellDelegate(QStyledItemDelegate):
+    """Mantiene el semáforo de existencias aunque la fila esté seleccionada."""
+
+    STOCK_ROLE = Qt.ItemDataRole.UserRole + 1
+    TRACKED_ROLE = Qt.ItemDataRole.UserRole + 2
+
+    def paint(self, painter, option, index):
+        stock = index.data(self.STOCK_ROLE)
+        tracked = bool(index.data(self.TRACKED_ROLE))
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+
+        if not tracked or stock is None:
+            super().paint(painter, option, index)
+            return
+
+        if float(stock) <= 0:
+            background, foreground = "#C6284B", "#FFFFFF"
+        elif float(stock) <= 5:
+            background, foreground = "#FFF0B3", "#795500"
+        elif selected:
+            background, foreground = "#E5D5F6", "#30263A"
+        else:
+            background, foreground = None, None
+
+        if background:
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(QColor(background)))
+            painter.drawRoundedRect(option.rect.adjusted(3, 2, -3, -2), 5, 5)
+            painter.restore()
+
+            option = QStyleOptionViewItem(option)
+            option.state &= ~QStyle.StateFlag.State_Selected
+            option.state &= ~QStyle.StateFlag.State_HasFocus
+            option.backgroundBrush = QBrush(Qt.BrushStyle.NoBrush)
+            color = QColor(foreground)
+            option.palette.setColor(QPalette.ColorRole.Text, color)
+            option.palette.setColor(QPalette.ColorRole.HighlightedText, color)
+
+        super().paint(painter, option, index)
 
 
 class InventoryMovementDialog(GlassDialog):
@@ -192,8 +236,6 @@ class InventoryView(QWidget):
     def __init__(self, parent=None, user=None):
         super().__init__(parent)
         self.user = user or getattr(parent, "user", None) or {}
-        self._low_stock_alerted = False
-        self._has_been_opened = False
         self._build_ui()
         self.refresh_data()
 
@@ -316,6 +358,7 @@ class InventoryView(QWidget):
             }
             QTableWidget::item:focus { outline:none; border:none; }
         """)
+        self.table.setItemDelegateForColumn(3, StockCellDelegate(self.table))
         table_layout.addWidget(self.table, 1)
         self.empty_label = QLabel("No hay productos que coincidan con la búsqueda.")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -358,20 +401,17 @@ class InventoryView(QWidget):
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo cargar el inventario", str(exc))
             self._items = []
-        low = [item for item in self._items if item.minimum_stock > 0 and item.stock <= item.minimum_stock]
+        low = [
+            item for item in self._items
+            if item.requires_inventory and (
+                item.stock <= 5
+                or (item.minimum_stock > 0 and item.stock <= item.minimum_stock)
+            )
+        ]
         self.total_value.setText(str(len(self._items)))
         self.low_value.setText(str(len(low)))
         self.units_value.setText(f"{sum(item.stock for item in self._items):,.3f}".rstrip("0").rstrip("."))
         self._render_rows()
-        show_alert = self.settings.value("inventory/low_stock_alert", True, type=bool)
-        if low and show_alert and self._has_been_opened and not self._low_stock_alerted:
-            self._low_stock_alerted = True
-            names = ", ".join(item.name for item in low[:5])
-            extra = f" y {len(low) - 5} más" if len(low) > 5 else ""
-            GlassMessageBox.information(
-                self, "Aviso de stock bajo",
-                f"{len(low)} producto(s) están en su mínimo o por debajo: {names}{extra}. Revisa el reporte de Inventario para ver el stock completo."
-            )
 
     @staticmethod
     def _stock_alert_font(cell):
@@ -389,7 +429,12 @@ class InventoryView(QWidget):
             if (not query or query in item.name.casefold()
                 or query in item.sku.casefold()
                 or query in item.category.casefold())
-            and (not low_only or (item.minimum_stock > 0 and item.stock <= item.minimum_stock))
+            and (not low_only or (
+                item.requires_inventory and (
+                    item.stock <= 5
+                    or (item.minimum_stock > 0 and item.stock <= item.minimum_stock)
+                )
+            ))
         ]
         self.table.setRowCount(0)
         for item in rows:
@@ -408,15 +453,11 @@ class InventoryView(QWidget):
                 cell = QTableWidgetItem(value)
                 if column in (3, 4, 5, 6):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                if column == 3 and item.requires_inventory:
-                    if item.stock <= 0:
-                        # La existencia en cero debe destacar incluso sin seleccionar la fila.
-                        cell.setBackground(QColor("#C6284B"))
-                        cell.setForeground(QColor("#FFFFFF"))
+                if column == 3:
+                    cell.setData(StockCellDelegate.STOCK_ROLE, float(item.stock))
+                    cell.setData(StockCellDelegate.TRACKED_ROLE, bool(item.requires_inventory))
+                    if item.requires_inventory and item.stock <= 0:
                         cell.setFont(self._stock_alert_font(cell))
-                    elif item.minimum_stock > 0 and item.stock <= item.minimum_stock:
-                        cell.setBackground(QColor("#FBE7ED"))
-                        cell.setForeground(QColor("#A51D43"))
                 self.table.setItem(row, column, cell)
             self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, item.id)
             action_host = QWidget()
