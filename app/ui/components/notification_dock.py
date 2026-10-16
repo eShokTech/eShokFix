@@ -1,6 +1,6 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, QSizePolicy, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
-from PySide6.QtWidgets import (
+from PySide6.QtWidgets import (, QSizePolicy
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
