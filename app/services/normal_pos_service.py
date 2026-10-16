@@ -106,9 +106,16 @@ def prepare_normal_sale(
             if quantity <= 0:
                 raise ValueError("La cantidad debe ser mayor que cero.")
 
+            inventory_columns = {
+                column[1]
+                for column in connection.execute("PRAGMA table_info(inventory_items)").fetchall()
+            }
+            has_inventory_flag = "requires_inventory" in inventory_columns
+            select_inventory_flag = ", requires_inventory" if has_inventory_flag else ""
             row = connection.execute(
-                """
+                f"""
                 SELECT id, sku, name, stock, unit_cost, sale_price, active
+                       {select_inventory_flag}
                 FROM inventory_items
                 WHERE id = ?
                 """,
@@ -116,7 +123,8 @@ def prepare_normal_sale(
             ).fetchone()
             if row is None or not row[6]:
                 raise ValueError("El producto seleccionado no existe o está inactivo.")
-            if float(row[3] or 0) < quantity:
+            requires_inventory = bool(row[7]) if has_inventory_flag else True
+            if requires_inventory and float(row[3] or 0) < quantity:
                 raise ValueError(
                     f"No hay existencia suficiente de '{row[2]}'."
                 )
@@ -134,6 +142,7 @@ def prepare_normal_sale(
                 "quantity": quantity,
                 "unit_price": sale_price,
                 "unit_cost": _money(row[4]),
+                "requires_inventory": requires_inventory,
                 "line_total": _money(sale_price * quantity),
             })
 
@@ -281,9 +290,16 @@ def finalize_normal_sale(
         now = __import__("datetime").datetime.now().isoformat(timespec="seconds")
 
         for item in draft.items:
+            inventory_columns = {
+                column[1]
+                for column in connection.execute("PRAGMA table_info(inventory_items)").fetchall()
+            }
+            has_inventory_flag = "requires_inventory" in inventory_columns
+            select_inventory_flag = ", requires_inventory" if has_inventory_flag else ""
             row = connection.execute(
-                """
+                f"""
                 SELECT stock, active, sku, name, unit_cost, sale_price
+                       {select_inventory_flag}
                 FROM inventory_items
                 WHERE id = ?
                 """,
@@ -291,38 +307,41 @@ def finalize_normal_sale(
             ).fetchone()
             if row is None or not row[1]:
                 raise ValueError("Un producto dejó de estar disponible.")
+            requires_inventory = bool(row[6]) if has_inventory_flag else True
             stock_before = float(row[0] or 0)
-            if stock_before < item["quantity"]:
-                raise ValueError(
-                    f"No hay existencia suficiente de '{item['product_name']}'."
+            stock_after = stock_before
+            if requires_inventory:
+                if stock_before < item["quantity"]:
+                    raise ValueError(
+                        f"No hay existencia suficiente de '{item['product_name']}'."
+                    )
+                stock_after = round(stock_before - item["quantity"], 3)
+                connection.execute(
+                    """
+                    UPDATE inventory_items
+                    SET stock = ?, updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (stock_after, now, item["inventory_item_id"]),
                 )
-            stock_after = round(stock_before - item["quantity"], 3)
+                connection.execute(
+                    """
+                    INSERT INTO inventory_movements
+                        (inventory_item_id, movement_type, quantity,
+                         stock_before, stock_after, reference, created_by, created_at)
+                    VALUES (?, 'SALIDA', ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["inventory_item_id"],
+                        item["quantity"],
+                        stock_before,
+                        stock_after,
+                        f"Venta POS {operation.operation_number}",
+                        changed_by,
+                        now,
+                    ),
+                )
 
-            connection.execute(
-                """
-                UPDATE inventory_items
-                SET stock = ?, updated_at = ?
-                WHERE id = ?
-                """,
-                (stock_after, now, item["inventory_item_id"]),
-            )
-            connection.execute(
-                """
-                INSERT INTO inventory_movements
-                    (inventory_item_id, movement_type, quantity,
-                     stock_before, stock_after, reference, created_by, created_at)
-                VALUES (?, 'SALIDA', ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    item["inventory_item_id"],
-                    item["quantity"],
-                    stock_before,
-                    stock_after,
-                    f"Venta POS {operation.operation_number}",
-                    changed_by,
-                    now,
-                ),
-            )
             connection.execute(
                 """
                 INSERT INTO normal_sale_items
