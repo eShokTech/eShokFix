@@ -101,7 +101,7 @@ class ReportsView(QWidget):
                     border:1px solid rgba(218,205,233,190);
                     border-radius:12px;
                     gridline-color:rgba(221,211,235,150);
-                    selection-background-color:rgba(164,116,219,55);
+                    selection-background-color:#E5D5F6;
                     selection-color:#30263A;
                 }
                 QHeaderView::section {
@@ -114,6 +114,8 @@ class ReportsView(QWidget):
                     font-weight:800;
                 }
                 QTableWidget::item { padding:5px; border:none; }
+                QTableWidget::item:selected { background:#E5D5F6; color:#30263A; border:1px solid #C6A8E8; }
+                QTableWidget::item:focus { outline:none; border:none; }
             """)
             table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
             table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
