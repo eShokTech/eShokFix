@@ -224,22 +224,11 @@ class GlassList(QListWidget):
         self._selection_animation.start()
 
         if selected:
-
-            self._reflection_row = selected_row
-
+            # La selección queda iluminada en lila, sin el barrido de reflejo
+            # que podía verse como pequeñas marcas grises/verdosa al seleccionar.
             self._reflection_animation.stop()
-
             self._reflection_progress = 0.0
-
-            self._reflection_animation.setStartValue(
-                0.0
-            )
-
-            self._reflection_animation.setEndValue(
-                1.0
-            )
-
-            self._reflection_animation.start()
+            self._reflection_row = -1
 
     def mouseMoveEvent(self, event):
 
@@ -300,7 +289,6 @@ class GlassList(QListWidget):
 
         self._paint_selection(painter)
         self._paint_glass_row(painter)
-        self._paint_reflection(painter)
 
         painter.end()
 
@@ -372,7 +360,7 @@ class GlassList(QListWidget):
                 139,
                 88,
                 199,
-                int(30 * progress),
+                int(92 * progress),
             ),
         )
 
@@ -397,7 +385,7 @@ class GlassList(QListWidget):
                 184,
                 145,
                 220,
-                int(12 * progress),
+                int(30 * progress),
             ),
         )
 
@@ -407,7 +395,7 @@ class GlassList(QListWidget):
                     139,
                     88,
                     199,
-                    int(80 * progress),
+                    int(175 * progress),
                 ),
                 0.9,
             )
