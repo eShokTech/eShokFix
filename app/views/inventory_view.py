@@ -83,10 +83,11 @@ class InventoryMovementDialog(GlassDialog):
         movement_options = QHBoxLayout()
         movement_options.setSpacing(10)
         self.movement_buttons = {}
+        self.movement_labels = {}
         for label, movement_type in (
-            ("＋ Agregar", MOVEMENT_IN),
-            ("⇄ Ajustar", MOVEMENT_ADJUSTMENT),
-            ("− Restar", MOVEMENT_OUT),
+            ("Agregar", MOVEMENT_IN),
+            ("Ajustar", MOVEMENT_ADJUSTMENT),
+            ("Restar", MOVEMENT_OUT),
         ):
             button = GlassButton(
                 label,
@@ -98,6 +99,7 @@ class InventoryMovementDialog(GlassDialog):
                 lambda _checked=False, kind=movement_type: self._set_movement_type(kind)
             )
             self.movement_buttons[movement_type] = button
+            self.movement_labels[movement_type] = label
             movement_options.addWidget(button, 1)
         root.addLayout(movement_options)
 
@@ -135,8 +137,10 @@ class InventoryMovementDialog(GlassDialog):
         self.selected_movement = movement_type
         for kind, button in self.movement_buttons.items():
             # El tipo queda visible como una acción directa, sin desplegable.
-            button.setEnabled(kind != movement_type)
-            button.setToolTip("Movimiento seleccionado" if kind == movement_type else "")
+            selected = kind == movement_type
+            button.setText(("✓ " if selected else "") + self.movement_labels[kind])
+            button.setEnabled(True)
+            button.setToolTip("Movimiento seleccionado" if selected else "")
         if movement_type == MOVEMENT_ADJUSTMENT:
             self.quantity.setValue(self.item.stock)
         else:
