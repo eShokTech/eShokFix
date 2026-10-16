@@ -108,7 +108,7 @@ class InventoryMovementDialog(GlassDialog):
         self.quantity.setDecimals(3)
         self.quantity.setValue(self.item.stock if self.selected_movement == MOVEMENT_ADJUSTMENT else 1)
         self.quantity.setToolTip(
-            "Para ajuste, escribe la existencia final, incluido cero. Para entrada o salida, escribe la cantidad del movimiento."
+            "Para modificar, escribe la existencia final, incluido cero. Para agregar o restar, escribe la cantidad del movimiento."
         )
         root.addWidget(self.quantity)
         self._set_movement_type(self.selected_movement)
@@ -151,7 +151,7 @@ class InventoryMovementDialog(GlassDialog):
         return {
             MOVEMENT_IN: "entrada de piezas",
             MOVEMENT_OUT: "salida de piezas",
-            MOVEMENT_ADJUSTMENT: "ajuste de existencia total",
+            MOVEMENT_ADJUSTMENT: "modificación de existencia total",
         }.get(self.selected_movement, "movimiento")
 
     def _save(self):
