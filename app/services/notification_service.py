@@ -224,7 +224,8 @@ def sync_warranty_notifications(today=None):
 
 
 # Política de avisos:
-# - HIGH: garantía vencida o producto agotado. Toast prioritario al detectar el estado.
+# - CRITICAL: producto agotado, aparece primero al iniciar.
+# - HIGH: garantía vencida.
 # - NORMAL: garantía por vencer o stock bajo. Toast al detectar el evento/estado.
 # - SERVICE_READY / WAITING_EXCEEDED / CASH_ATTENTION / SERVICE_STATUS /
 #   CLIENT_ATTENTION / SYSTEM: solo deben crearse cuando ocurra su condición real
@@ -264,7 +265,7 @@ def sync_inventory_notifications():
 
         out_of_stock = [item for item in low_items if item.stock <= 0]
         low_stock = [item for item in low_items if item.stock > 0]
-        priority = "HIGH" if out_of_stock else "NORMAL"
+        priority = "CRITICAL" if out_of_stock else "NORMAL"
         title = "Productos sin existencia" if out_of_stock else "Inventario bajo"
 
         summary = []
