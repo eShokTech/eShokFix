@@ -503,8 +503,37 @@ def create_app():
             background-color: rgba(124, 92, 230, 48);
         }
 
+        QAbstractItemView {
+            selection-background-color: #E5D5F6;
+            selection-color: #30263A;
+            outline: none;
+        }
+
         QAbstractItemView::item {
             min-height: 40px;
+        }
+
+        QAbstractItemView::item:selected,
+        QAbstractItemView::item:selected:active,
+        QAbstractItemView::item:selected:!active,
+        QListWidget::item:selected,
+        QListWidget::item:selected:!active,
+        QTableWidget::item:selected,
+        QTableWidget::item:selected:!active,
+        QTreeWidget::item:selected,
+        QTreeWidget::item:selected:!active {
+            background-color: #E5D5F6;
+            color: #30263A;
+            border: 1px solid #C6A8E8;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        QListWidget::item:focus,
+        QTableWidget::item:focus,
+        QTreeWidget::item:focus {
+            outline: none;
+            border: none;
         }
         """
     )
