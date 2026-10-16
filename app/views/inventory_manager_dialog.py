@@ -203,6 +203,8 @@ class InventoryManagerDialog(GlassDialog):
             self.category.addItem(category, category)
         if self.category.count() == 0:
             self.category.addItem("GENERAL", "GENERAL")
+        general_index = self.category.findData("GENERAL")
+        self.category.setCurrentIndex(general_index if general_index >= 0 else 0)
         self.sale_unit = GlassComboBox()
         self.sale_unit.setPlaceholderText("Unidad o paquete")
         self.sale_unit.addItem("Por unidad", "UNIDAD")
