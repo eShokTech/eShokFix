@@ -226,11 +226,13 @@ class MainWindow(QMainWindow):
 
     def _show_pending_notification_popups(self):
         try:
+            if any(popup.isVisible() for popup in self._notification_popups):
+                return
             pending = get_pending_popups()
             if not pending:
                 return
             notification = pending[0]
-            popup = NotificationPopup(notification, self)
+            popup = NotificationPopup(notification, self.centralWidget())
             popup.finished.connect(self._notification_popup_closed)
             popup.notification_open_requested.connect(
                 self._open_notification_destination
@@ -248,6 +250,7 @@ class MainWindow(QMainWindow):
         self.glass_header.notification_button.set_unread_count(
             get_unread_count()
         )
+        QTimer.singleShot(300, self._show_pending_notification_popups)
 
     def toggle_notifications(self):
         if self.notification_dock is None:
@@ -316,6 +319,10 @@ class MainWindow(QMainWindow):
                 self,
             )
             dialog.exec()
+            if self.notification_dock is not None:
+                self.notification_dock.hide()
+        elif destination == "INVENTARIO":
+            self.change_page(3)
             if self.notification_dock is not None:
                 self.notification_dock.hide()
 
