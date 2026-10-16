@@ -227,7 +227,7 @@ class InventoryManagerDialog(GlassDialog):
 
         self.initial_stock = QDoubleSpinBox()
         self.initial_stock.setRange(0, 999999999)
-        self.initial_stock.setDecimals(3)
+        self.initial_stock.setDecimals(0)
         self.initial_stock.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.initial_stock.setKeyboardTracking(False)
         self.initial_stock.setGroupSeparatorShown(False)
