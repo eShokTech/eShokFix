@@ -59,7 +59,6 @@ class StockCellDelegate(QStyledItemDelegate):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(QColor(background)))
-            painter.setBrush(QBrush(QColor(background)))
             painter.drawRect(option.rect.adjusted(0, 0, -1, -1))
             painter.restore()
 
