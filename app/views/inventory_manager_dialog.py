@@ -96,10 +96,6 @@ class InventoryCategoriesDialog(GlassDialog):
         self.categories = QListWidget()
         root.addWidget(self.categories, 1)
 
-        self.status_label = QLabel("")
-        self.status_label.setStyleSheet("color:#5D8A64;font-size:12px;font-weight:700;")
-        fl.addWidget(self.status_label)
-
         footer = QHBoxLayout()
         footer.addStretch()
         close = GlassButton("Cerrar", variant=GlassButton.SECONDARY)
@@ -253,6 +249,9 @@ class InventoryManagerDialog(GlassDialog):
         add.setDefault(False)
         add.clicked.connect(self._add_item)
         fl.addWidget(add, 0, Qt.AlignmentFlag.AlignRight)
+        self.status_label = QLabel("")
+        self.status_label.setStyleSheet("color:#5D8A64;font-size:12px;font-weight:700;")
+        fl.addWidget(self.status_label)
         root.addWidget(form, 1)
 
         footer = QHBoxLayout()
