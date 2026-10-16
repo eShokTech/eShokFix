@@ -46,9 +46,9 @@ class StockCellDelegate(QStyledItemDelegate):
             return
 
         if float(stock) <= 0:
-            background, foreground = "#E53935", "#FFFFFF"
+            background, foreground = "#D96D75", "#FFFFFF"
         elif float(stock) <= 5:
-            background, foreground = "#FFD54F", "#5D4300"
+            background, foreground = "#F0D98C", "#6D5925"
         elif selected:
             background, foreground = "#E5D5F6", "#30263A"
         else:
