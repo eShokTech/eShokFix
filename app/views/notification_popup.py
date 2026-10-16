@@ -1,5 +1,5 @@
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QFrame, QGraphicsOpacityEffect, QHBoxLayout, QLabel, QToolButton,
     QVBoxLayout,
@@ -23,6 +23,7 @@ class NotificationPopup(QFrame):
         self._animation = None
         self.setObjectName("notificationToast")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFixedWidth(390)
         self.setMinimumHeight(148)
         self.setMaximumHeight(230)
@@ -78,11 +79,7 @@ class NotificationPopup(QFrame):
         root.addLayout(footer)
 
         self.setStyleSheet("""
-            QFrame#notificationToast {
-                background:rgba(255,255,255,246);
-                border:1px solid rgba(190,164,220,220);
-                border-radius:17px;
-            }
+            QFrame#notificationToast { background:transparent; border:none; }
             QLabel#toastTitle { color:#30263A; font-size:14px; font-weight:800; background:transparent; }
             QLabel#toastMessage { color:#554B61; font-size:12px; background:transparent; }
             QLabel#toastHint { color:#8D8298; font-size:10px; background:transparent; }
@@ -94,6 +91,36 @@ class NotificationPopup(QFrame):
         self._duration = 7200 if str(notification.priority).upper() in {"HIGH", "CRITICAL"} else 5600
         self.adjustSize()
         self.resize(self.width(), min(self.maximumHeight(), max(self.minimumHeight(), self.sizeHint().height())))
+
+    def paintEvent(self, event):
+        del event
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+
+        rect = self.rect().adjusted(1, 1, -2, -2)
+        shape = QPainterPath()
+        shape.addRoundedRect(rect, 18, 18)
+
+        # GlassUI: cristal translúcido, tinte lila suave, brillo superior y doble borde.
+        gradient = QLinearGradient(0, rect.top(), 0, rect.bottom())
+        gradient.setColorAt(0.0, QColor(255, 255, 255, 226))
+        gradient.setColorAt(0.42, QColor(250, 247, 255, 208))
+        gradient.setColorAt(1.0, QColor(238, 230, 249, 194))
+        painter.fillPath(shape, gradient)
+
+        painter.setPen(QColor(255, 255, 255, 205))
+        painter.drawPath(shape)
+
+        inner = QPainterPath()
+        inner.addRoundedRect(rect.adjusted(2, 2, -2, -2), 16, 16)
+        painter.setPen(QColor(190, 164, 220, 115))
+        painter.drawPath(inner)
+
+        shine = QLinearGradient(0, rect.top(), 0, rect.top() + 34)
+        shine.setColorAt(0.0, QColor(255, 255, 255, 90))
+        shine.setColorAt(1.0, QColor(255, 255, 255, 0))
+        painter.fillPath(shape, shine)
+        painter.end()
 
     def showEvent(self, event):
         super().showEvent(event)
