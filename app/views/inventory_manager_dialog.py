@@ -58,7 +58,10 @@ class InventoryCategoriesDialog(GlassDialog):
             }
             QLineEdit:focus { border:1px solid #9568C9; }
             QListWidget::item { padding:8px 10px; border-radius:8px; }
-            QListWidget::item:selected { background:rgba(147,103,207,42); }
+            QListWidget::item:selected, QListWidget::item:selected:!active {
+                background:#E5D5F6; color:#30263A; border:1px solid #C6A8E8;
+            }
+            QListWidget::item:focus { outline:none; border:none; }
         """)
         self._build_ui()
         self.refresh_categories()
