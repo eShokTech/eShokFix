@@ -1,5 +1,5 @@
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, QSizePolicy, Qt, Signal
-from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
     QHBoxLayout,
@@ -64,12 +64,15 @@ class SwipeNotificationRow(QWidget):
         layout.setSpacing(4)
 
         title = QLabel(self._title_text())
+        self._title_label = title
+        title.setWordWrap(True)
         title.setStyleSheet(
             "color: #40384A; font-size: 12px; font-weight: 750; background: transparent; border: none;"
         )
         layout.addWidget(title)
 
         message = QLabel(notification.message)
+        self._message_label = message
         message.setWordWrap(True)
         message.setStyleSheet(
             "color: #6F6878; font-size: 10px; background: transparent; border: none;"
@@ -77,13 +80,16 @@ class SwipeNotificationRow(QWidget):
         layout.addWidget(message)
 
         created = QLabel(notification.created_at or "—")
+        self._created_label = created
         created.setStyleSheet(
             "color: #A198AA; font-size: 9px; background: transparent; border: none;"
         )
         layout.addWidget(created)
 
+        self._unread_label = None
         if not notification.read:
             unread = QLabel("NUEVA")
+            self._unread_label = unread
             unread.setStyleSheet(
                 "color: #7D4BB2; font-size: 8px; font-weight: 800; background: transparent; border: none;"
             )
@@ -91,6 +97,28 @@ class SwipeNotificationRow(QWidget):
 
     def _title_text(self):
         return ("• " if not self.notification.read else "") + self.notification.title
+
+    def height_for_width(self, width):
+        """Calcula el alto real según las líneas envueltas, sin recortar texto."""
+        text_width = max(180, width - 30)
+
+        def text_height(label):
+            metrics = QFontMetrics(label.font())
+            rect = metrics.boundingRect(
+                QRect(0, 0, text_width, 2000),
+                Qt.TextFlag.TextWordWrap,
+                label.text(),
+            )
+            return max(metrics.height(), rect.height())
+
+        total = 18  # márgenes verticales del contenido
+        total += text_height(self._title_label)
+        total += text_height(self._message_label)
+        total += text_height(self._created_label)
+        if self._unread_label is not None:
+            total += text_height(self._unread_label)
+        total += 4 * max(0, self.content.layout().count() - 1)
+        return total + 8
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -249,12 +277,9 @@ class NotificationDock(GlassCard):
             item = QListWidgetItem()
             row_width = max(250, self.list_widget.viewport().width() - 12)
             row = SwipeNotificationRow(notification)
-            row.setFixedWidth(row_width)
-            row.content.setGeometry(0, 0, row_width, row.height())
-            row.ensurePolished()
-            row.layout().activate()
-            row_height = max(92, row.sizeHint().height() + 8)
-            row.setMinimumHeight(row_height)
+            row_height = max(92, row.height_for_width(row_width))
+            row.setFixedSize(row_width, row_height)
+            row.content.setGeometry(0, 0, row_width, row_height)
             item.setSizeHint(QSize(row_width, row_height))
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row)
