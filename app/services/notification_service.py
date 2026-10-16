@@ -3,6 +3,7 @@ from datetime import date, datetime
 from app.database.database import get_connection
 from app.models.notification import Notification
 from app.services.service_order_service import get_service_order
+from app.services.inventory_service import get_inventory_items
 
 TYPE_WARRANTY_EXPIRING = "WARRANTY_EXPIRING"
 TYPE_WARRANTY_EXPIRED = "WARRANTY_EXPIRED"
@@ -112,7 +113,13 @@ def get_pending_popups():
             """SELECT id, notification_type, priority, event_key, title, message,
                created_at, read, closed, popup_shown, destination,
                destination_id, action FROM notifications
-               WHERE popup_shown = 0 AND closed = 0 ORDER BY id ASC"""
+               WHERE popup_shown = 0 AND closed = 0
+               ORDER BY CASE UPPER(priority)
+                   WHEN 'CRITICAL' THEN 0
+                   WHEN 'HIGH' THEN 1
+                   WHEN 'NORMAL' THEN 2
+                   ELSE 3
+               END, id ASC"""
         ).fetchall()
         return [_row_to_notification(row) for row in rows]
     finally:
@@ -216,5 +223,106 @@ def sync_warranty_notifications(today=None):
     return created
 
 
+def sync_inventory_notifications():
+    """Genera un único aviso persistente por existencias críticas o bajas.
+
+    Se evalúa al entrar al programa. El mismo registro se actualiza y vuelve a
+    mostrarse en cada inicio mientras exista el problema, sin duplicar avisos.
+    """
+    items = [
+        item for item in get_inventory_items(active_only=True)
+        if item.requires_inventory
+    ]
+    low_items = [
+        item for item in items
+        if item.stock <= 5
+        or (item.minimum_stock > 0 and item.stock <= item.minimum_stock)
+    ]
+    event_key = "inventory:attention:startup"
+
+    connection = get_connection()
+    try:
+        existing = connection.execute(
+            "SELECT id FROM notifications WHERE event_key = ? LIMIT 1",
+            (event_key,),
+        ).fetchone()
+
+        if not low_items:
+            connection.execute(
+                """UPDATE notifications
+                   SET closed = 1, read = 1, popup_shown = 1
+                   WHERE event_key = ? AND closed = 0""",
+                (event_key,),
+            )
+            connection.commit()
+            return []
+
+        out_of_stock = [item for item in low_items if item.stock <= 0]
+        low_stock = [item for item in low_items if item.stock > 0]
+        priority = "HIGH" if out_of_stock else "NORMAL"
+        title = "Productos sin existencia" if out_of_stock else "Inventario bajo"
+
+        summary = []
+        if out_of_stock:
+            summary.append(f"{len(out_of_stock)} sin existencia")
+        if low_stock:
+            summary.append(f"{len(low_stock)} con stock bajo")
+        names = [
+            f"{item.name} ({item.stock:g})"
+            for item in low_items[:5]
+        ]
+        extra = f" y {len(low_items) - 5} más" if len(low_items) > 5 else ""
+        message = (
+            f"{'; '.join(summary)}. Revisa: {', '.join(names)}{extra}. "
+            "El aviso seguirá disponible en Notificaciones."
+        )
+        now = datetime.now().isoformat(timespec="seconds")
+
+        if existing:
+            notification_id = int(existing[0])
+            connection.execute(
+                """UPDATE notifications
+                   SET priority = ?, title = ?, message = ?, created_at = ?,
+                       read = 0, closed = 0, popup_shown = 0,
+                       destination = ?, destination_id = NULL, action = ?
+                   WHERE id = ?""",
+                (
+                    priority, title, message, now, DEST_INVENTARIO,
+                    ACTION_OPEN_INVENTARIO, notification_id,
+                ),
+            )
+            connection.commit()
+            row = connection.execute(
+                """SELECT id, notification_type, priority, event_key, title, message,
+                   created_at, read, closed, popup_shown, destination,
+                   destination_id, action FROM notifications WHERE id = ?""",
+                (notification_id,),
+            ).fetchone()
+            return [_row_to_notification(row)] if row else []
+
+        connection.close()
+        notification, _created = create_notification(
+            TYPE_INVENTORY_ATTENTION,
+            priority,
+            event_key,
+            title,
+            message,
+            DEST_INVENTARIO,
+            None,
+            ACTION_OPEN_INVENTARIO,
+        )
+        return [notification]
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        try:
+            connection.close()
+        except Exception:
+            pass
+
+
 def sync_system_notifications(today=None):
-    return sync_warranty_notifications(today)
+    created = sync_warranty_notifications(today)
+    created.extend(sync_inventory_notifications())
+    return created
