@@ -1,6 +1,6 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
+    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QFormLayout, QGraphicsOpacityEffect, QHBoxLayout,
     QLabel, QLineEdit, QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
     QWidget,
 )
@@ -90,6 +90,16 @@ class InventoryItemEditDialog(GlassDialog):
         self.minimum.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.minimum.setKeyboardTracking(False)
         self.minimum.setValue(self.item.minimum_stock)
+        self.minimum_label = QLabel("Stock mínimo")
+        self.minimum_label_opacity = QGraphicsOpacityEffect(self.minimum_label)
+        self.minimum_label_opacity.setOpacity(1.0)
+        self.minimum_label.setGraphicsEffect(self.minimum_label_opacity)
+        self.minimum_opacity = QGraphicsOpacityEffect(self.minimum)
+        self.minimum_opacity.setOpacity(1.0)
+        self.minimum.setGraphicsEffect(self.minimum_opacity)
+        self.minimum.setEnabled(self.requires_inventory.isChecked())
+        self.minimum_label.setEnabled(self.requires_inventory.isChecked())
+        self.requires_inventory.toggled.connect(self._set_inventory_controls_enabled)
         self.cost = QDoubleSpinBox()
         _money_field(self.cost)
         self.cost.setValue(self.item.unit_cost)
@@ -105,7 +115,7 @@ class InventoryItemEditDialog(GlassDialog):
         form.addRow("Categoría", self.category)
         form.addRow("Se vende por", self.sale_unit)
         form.addRow("", self.requires_inventory)
-        form.addRow("Stock mínimo", self.minimum)
+        form.addRow(self.minimum_label, self.minimum)
         form.addRow("Precio de costo ($)", self.cost)
         form.addRow("Precio de venta ($)", self.sale)
         form.addRow("Motivo del cambio *", self.reason)
@@ -122,6 +132,15 @@ class InventoryItemEditDialog(GlassDialog):
         buttons.addWidget(cancel)
         buttons.addWidget(save)
         root.addLayout(buttons)
+        self._set_inventory_controls_enabled(self.requires_inventory.isChecked())
+
+    def _set_inventory_controls_enabled(self, enabled):
+        enabled = bool(enabled)
+        self.minimum.setEnabled(enabled)
+        self.minimum_label.setEnabled(enabled)
+        opacity = 1.0 if enabled else 0.38
+        self.minimum_opacity.setOpacity(opacity)
+        self.minimum_label_opacity.setOpacity(opacity)
 
     def _save(self):
         reason = self.reason.text().strip()
