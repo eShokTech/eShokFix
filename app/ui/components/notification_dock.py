@@ -1,8 +1,7 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QSizePolicy,
-    QApplication,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -43,10 +42,6 @@ class SwipeNotificationRow(QWidget):
         self._dragging = False
         self._revealed = False
         self._max_reveal = 86
-        self._click_timer = QTimer(self)
-        self._click_timer.setSingleShot(True)
-        self._click_timer.setInterval(QApplication.doubleClickInterval())
-        self._click_timer.timeout.connect(self._handle_single_click)
         self._hover_animation = None
 
         self.delete_button = QPushButton("Borrar")
@@ -176,22 +171,18 @@ class SwipeNotificationRow(QWidget):
             self._press_x = None
             return
         self._press_x = None
-        if event.button() == Qt.MouseButton.LeftButton:
-            self._click_timer.start()
+        if event.button() == Qt.MouseButton.LeftButton and not self._dragging:
+            if not self.notification.read:
+                self._set_read_state()
+                self.read_requested.emit(self.notification)
 
     def mouseDoubleClickEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton and not self._dragging:
-            self._click_timer.stop()
             self._set_read_state()
             self.open_requested.emit(self.notification)
             event.accept()
             return
         super().mouseDoubleClickEvent(event)
-
-    def _handle_single_click(self):
-        if not self.notification.read:
-            self._set_read_state()
-            self.read_requested.emit(self.notification)
 
     def _set_read_state(self):
         if self.notification.read:
