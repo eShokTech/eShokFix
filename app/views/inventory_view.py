@@ -46,9 +46,9 @@ class StockCellDelegate(QStyledItemDelegate):
             return
 
         if float(stock) <= 0:
-            background, foreground = "#C6284B", "#FFFFFF"
+            background, foreground = "#E53935", "#FFFFFF"
         elif float(stock) <= 5:
-            background, foreground = "#FFF0B3", "#795500"
+            background, foreground = "#FFD54F", "#5D4300"
         elif selected:
             background, foreground = "#E5D5F6", "#30263A"
         else:
@@ -59,7 +59,8 @@ class StockCellDelegate(QStyledItemDelegate):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             painter.setPen(Qt.PenStyle.NoPen)
             painter.setBrush(QBrush(QColor(background)))
-            painter.drawRoundedRect(option.rect.adjusted(3, 2, -3, -2), 5, 5)
+            painter.setBrush(QBrush(QColor(background)))
+            painter.drawRect(option.rect.adjusted(0, 0, -1, -1))
             painter.restore()
 
             option = QStyleOptionViewItem(option)
