@@ -105,7 +105,7 @@ class ProductSearchDialog(GlassDialog):
                 item.sku or "—",
                 item.name,
                 f"$ {item.sale_price:,.2f}",
-                f"{item.stock:g}",
+                f"{item.stock:g}" if item.requires_inventory else "—",
             ]
             for col, value in enumerate(values):
                 cell = QTableWidgetItem(value)
@@ -872,7 +872,11 @@ class NormalPOSView(QWidget):
             return
         for line in self.cart:
             if line["inventory_item_id"] == item.id:
-                if line["quantity"] + 1 > item.stock:
+                if item.requires_inventory and line["quantity"] + 1 > item.stock:
+                    GlassMessageBox.information(
+                        self, "Existencia insuficiente",
+                        f"No hay suficientes unidades de '{item.name}' en inventario."
+                    )
                     return
                 line["quantity"] += 1
                 self.refresh_cart()
@@ -899,12 +903,12 @@ class NormalPOSView(QWidget):
             row = self.cart_table.rowCount()
             self.cart_table.insertRow(row)
             values = [
-                item.barcode or "—",
+                item.sku or "—",
                 item.name,
                 f"$ {item.sale_price:,.2f}",
                 f"{line['quantity']:g}",
                 f"$ {amount:,.2f}",
-                f"{item.stock:g}",
+                f"{item.stock:g}" if item.requires_inventory else "—",
             ]
             for col, value in enumerate(values):
                 cell = QTableWidgetItem(value)
@@ -939,7 +943,7 @@ class NormalPOSView(QWidget):
         new_qty = line["quantity"] + delta
         if new_qty <= 0:
             self.cart.pop(row)
-        elif new_qty <= item.stock:
+        elif not item.requires_inventory or new_qty <= item.stock:
             line["quantity"] = new_qty
         self.refresh_cart()
 
