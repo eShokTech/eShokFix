@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QVBoxLayout, QWidget,
+    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QGraphicsOpacityEffect,
+    QHBoxLayout, QLabel, QLineEdit, QListWidget, QVBoxLayout, QWidget,
 )
 
 from app.services.inventory_service import (
@@ -219,23 +219,48 @@ class InventoryManagerDialog(GlassDialog):
         self.requires_inventory.setToolTip("Desmárcalo para servicios o conceptos que se venden sin descontar existencias.")
         fl.addWidget(self.requires_inventory)
 
-        prices = QHBoxLayout()
-        prices.setSpacing(12)
+        stock_options = QHBoxLayout()
+        stock_options.setSpacing(12)
+
+        self.initial_stock = QDoubleSpinBox()
+        self.initial_stock.setRange(0, 999999999)
+        self.initial_stock.setDecimals(3)
+        self.initial_stock.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.initial_stock.setKeyboardTracking(False)
+        self.initial_stock.setGroupSeparatorShown(False)
+        self.initial_stock.setAlignment(Qt.AlignmentFlag.AlignLeft)
+        self.stock_field = _field("EXISTENCIA INICIAL", self.initial_stock)
+
         self.minimum = QDoubleSpinBox()
         self.minimum.setRange(0, 999999)
         self.minimum.setDecimals(0)
         self.minimum.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.minimum.setKeyboardTracking(False)
-        self.minimum.setEnabled(self.requires_inventory.isChecked())
-        self.requires_inventory.toggled.connect(self.minimum.setEnabled)
+        self.minimum_field = _field("STOCK MÍNIMO", self.minimum)
+
+        self.stock_opacity = QGraphicsOpacityEffect(self.stock_field)
+        self.stock_opacity.setOpacity(1.0)
+        self.stock_field.setGraphicsEffect(self.stock_opacity)
+        self.minimum_opacity = QGraphicsOpacityEffect(self.minimum_field)
+        self.minimum_opacity.setOpacity(1.0)
+        self.minimum_field.setGraphicsEffect(self.minimum_opacity)
+
+        stock_options.addWidget(self.stock_field, 1)
+        stock_options.addWidget(self.minimum_field, 1)
+        fl.addLayout(stock_options)
+
+        prices = QHBoxLayout()
+        prices.setSpacing(12)
         self.cost = QDoubleSpinBox()
         _prepare_money_field(self.cost)
         self.sale_price = QDoubleSpinBox()
         _prepare_money_field(self.sale_price)
-        prices.addWidget(_field("STOCK MÍNIMO", self.minimum), 1)
         prices.addWidget(_field("PRECIO DE COSTO ($)", self.cost), 1)
         prices.addWidget(_field("PRECIO DE VENTA ($)", self.sale_price), 1)
         fl.addLayout(prices)
+
+        self.requires_inventory.toggled.connect(self._set_inventory_controls_enabled)
+        self._set_inventory_controls_enabled(self.requires_inventory.isChecked())
 
         price_hint = QLabel("Los importes no llevan prefijos dentro del campo: selecciona el número completo y escribe el nuevo valor para reemplazarlo normalmente.")
         price_hint.setWordWrap(True)
@@ -266,6 +291,13 @@ class InventoryManagerDialog(GlassDialog):
         root.addLayout(footer)
         self.sku.setFocus()
 
+    def _set_inventory_controls_enabled(self, enabled):
+        enabled = bool(enabled)
+        for widget in (self.stock_field, self.minimum_field):
+            widget.setEnabled(enabled)
+        self.stock_opacity.setOpacity(1.0 if enabled else 0.38)
+        self.minimum_opacity.setOpacity(1.0 if enabled else 0.38)
+
     def _add_item(self):
         try:
             category = self.category.currentData() or self.category.currentText() or "GENERAL"
@@ -276,7 +308,7 @@ class InventoryManagerDialog(GlassDialog):
                 category=category,
                 sale_unit=self.sale_unit.currentData() or "UNIDAD",
                 requires_inventory=self.requires_inventory.isChecked(),
-                stock=0,
+                stock=self.initial_stock.value() if self.requires_inventory.isChecked() else 0,
                 minimum_stock=self.minimum.value() if self.requires_inventory.isChecked() else 0,
                 unit_cost=self.cost.value(),
                 sale_price=self.sale_price.value(),
@@ -289,6 +321,7 @@ class InventoryManagerDialog(GlassDialog):
         self.sku.clear()
         self.name.clear()
         self.description.clear()
+        self.initial_stock.setValue(0)
         self.minimum.setValue(0)
         self.cost.setValue(0)
         self.sale_price.setValue(0)
