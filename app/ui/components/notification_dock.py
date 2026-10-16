@@ -1,7 +1,8 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QSizePolicy,
+    QApplication,
     QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
@@ -15,13 +16,14 @@ from PySide6.QtWidgets import (
 from PySide6.QtWidgets import QMessageBox
 
 from app.models.notification import Notification
-from app.services.notification_service import delete_notification, get_notifications, mark_read
+from app.services.notification_service import delete_notification, get_notifications, get_unread_count, mark_read
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
 class SwipeNotificationRow(QWidget):
     open_requested = Signal(object)
+    read_requested = Signal(object)
     delete_requested = Signal(object)
 
     def __init__(self, notification, parent=None):
@@ -41,6 +43,11 @@ class SwipeNotificationRow(QWidget):
         self._dragging = False
         self._revealed = False
         self._max_reveal = 86
+        self._click_timer = QTimer(self)
+        self._click_timer.setSingleShot(True)
+        self._click_timer.setInterval(QApplication.doubleClickInterval())
+        self._click_timer.timeout.connect(self._handle_single_click)
+        self._hover_animation = None
 
         self.delete_button = QPushButton("Borrar")
         self.delete_button.setFixedWidth(self._max_reveal)
@@ -55,10 +62,18 @@ class SwipeNotificationRow(QWidget):
         self.content.setGeometry(0, 0, self.width(), self.height())
         # El contenido es visual. Los gestos de arrastre los recibe la fila.
         self.content.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-        self.content.setStyleSheet(
+        self._normal_content_style = (
             "background: rgba(255,255,255,205); border: 1px solid rgba(255,255,255,185);"
             "border-radius: 13px;"
         )
+        self._hover_content_style = (
+            "background: rgba(229,213,246,238); border: 1px solid rgba(190,158,224,220);"
+            "border-radius: 13px;"
+        )
+        self.content.setStyleSheet(self._normal_content_style)
+        self._hover_effect = QGraphicsOpacityEffect(self.content)
+        self._hover_effect.setOpacity(0.97)
+        self.content.setGraphicsEffect(self._hover_effect)
 
         layout = QVBoxLayout(self.content)
         layout.setContentsMargins(13, 9, 13, 9)
@@ -161,7 +176,54 @@ class SwipeNotificationRow(QWidget):
             self._press_x = None
             return
         self._press_x = None
-        self.open_requested.emit(self.notification)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._click_timer.start()
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and not self._dragging:
+            self._click_timer.stop()
+            self._set_read_state()
+            self.open_requested.emit(self.notification)
+            event.accept()
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def _handle_single_click(self):
+        if not self.notification.read:
+            self._set_read_state()
+            self.read_requested.emit(self.notification)
+
+    def _set_read_state(self):
+        if self.notification.read:
+            return
+        self.notification.read = True
+        self._title_label.setText(self.notification.title)
+        if self._unread_label is not None:
+            self.content.layout().removeWidget(self._unread_label)
+            self._unread_label.deleteLater()
+            self._unread_label = None
+        self.updateGeometry()
+
+    def enterEvent(self, event):
+        super().enterEvent(event)
+        self.content.setStyleSheet(self._hover_content_style)
+        self._animate_hover_opacity(1.0)
+
+    def leaveEvent(self, event):
+        super().leaveEvent(event)
+        self.content.setStyleSheet(self._normal_content_style)
+        self._animate_hover_opacity(0.97)
+
+    def _animate_hover_opacity(self, opacity):
+        if self._hover_animation is not None:
+            self._hover_animation.stop()
+        animation = QPropertyAnimation(self._hover_effect, b"opacity", self)
+        animation.setDuration(160)
+        animation.setStartValue(self._hover_effect.opacity())
+        animation.setEndValue(opacity)
+        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+        animation.start()
+        self._hover_animation = animation
 
     def _reveal(self):
         self._revealed = True
@@ -202,6 +264,7 @@ class SwipeNotificationRow(QWidget):
 
 class NotificationDock(GlassCard):
     notification_open_requested = Signal(str, object)
+    unread_count_changed = Signal(int)
     closed = Signal()
 
     def __init__(self, parent=None):
@@ -285,18 +348,27 @@ class NotificationDock(GlassCard):
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row)
             row.open_requested.connect(self._open_row)
+            row.read_requested.connect(self._mark_row_read)
             row.delete_requested.connect(self._delete_row)
 
-    def _open_row(self, notification):
+    def _mark_row_read(self, notification):
         mark_read(notification.id)
+        self.unread_count_changed.emit(get_unread_count())
+
+    def _open_row(self, notification):
+        if not notification.read:
+            mark_read(notification.id)
+            notification.read = True
+            self.unread_count_changed.emit(get_unread_count())
         self.notification_open_requested.emit(
             str(notification.destination or ""),
             {
                 "destination_id": notification.destination_id,
                 "action": notification.action,
+                "title": notification.title,
+                "message": notification.message,
             },
         )
-        self.refresh()
 
     def _delete_row(self, notification):
         delete_notification(notification.id)
