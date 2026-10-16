@@ -1,4 +1,4 @@
-from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, QSizePolicy, Qt, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QGraphicsOpacityEffect,
@@ -26,10 +26,13 @@ class SwipeNotificationRow(QWidget):
     def __init__(self, notification, parent=None):
         super().__init__(parent)
         self.notification = notification
-        self.setFixedHeight(74)
+        # La altura debe crecer con el texto. Un alto fijo cortaba el mensaje
+        # y hacía parecer que dos notificaciones se montaban una sobre otra.
+        self.setMinimumHeight(92)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(
-            "background: rgba(255,255,255,115); border: 1px solid rgba(205,190,221,85);"
+            "background: rgba(255,255,255,176); border: 1px solid rgba(205,190,221,125);"
             "border-radius: 14px;"
         )
 
@@ -52,12 +55,13 @@ class SwipeNotificationRow(QWidget):
         # El contenido es visual. Los gestos de arrastre los recibe la fila.
         self.content.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.content.setStyleSheet(
-            "background: rgba(255,255,255,235); border-radius: 13px;"
+            "background: rgba(255,255,255,205); border: 1px solid rgba(255,255,255,185);"
+            "border-radius: 13px;"
         )
 
         layout = QVBoxLayout(self.content)
-        layout.setContentsMargins(13, 9, 13, 8)
-        layout.setSpacing(1)
+        layout.setContentsMargins(13, 9, 13, 9)
+        layout.setSpacing(4)
 
         title = QLabel(self._title_text())
         title.setStyleSheet(
@@ -213,6 +217,9 @@ class NotificationDock(GlassCard):
         self.list_widget.setObjectName("dockList")
         self.list_widget.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list_widget.setSpacing(7)
+        self.list_widget.setUniformItemSizes(False)
+        self.list_widget.setWordWrap(True)
         self.list_widget.setStyleSheet(
             "QListWidget#dockList { background:transparent; border:none; padding:2px; }"
             "QListWidget#dockList::item { background:transparent; border:none; padding:3px; }"
@@ -240,9 +247,15 @@ class NotificationDock(GlassCard):
 
         for notification in notifications:
             item = QListWidgetItem()
-            item.setSizeHint(self.list_widget.sizeHint())
+            row_width = max(250, self.list_widget.viewport().width() - 12)
             row = SwipeNotificationRow(notification)
-            item.setSizeHint(row.sizeHint())
+            row.setFixedWidth(row_width)
+            row.content.setGeometry(0, 0, row_width, row.height())
+            row.ensurePolished()
+            row.layout().activate()
+            row_height = max(92, row.sizeHint().height() + 8)
+            row.setMinimumHeight(row_height)
+            item.setSizeHint(QSize(row_width, row_height))
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row)
             row.open_requested.connect(self._open_row)
