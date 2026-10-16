@@ -418,6 +418,10 @@ class InventoryView(QWidget):
             movement.setMinimumHeight(40)
             movement.setMinimumWidth(100)
             movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
+            if not item.requires_inventory:
+                movement.setText("Sin stock")
+                movement.setEnabled(False)
+                movement.setToolTip("Este producto se vende sin controlar existencias.")
             action_layout.addWidget(edit)
             action_layout.addWidget(history)
             action_layout.addWidget(movement)
@@ -478,6 +482,13 @@ class InventoryView(QWidget):
         InventoryMovementHistoryDialog(item, parent=self).exec()
 
     def _open_movement(self, item):
+        if not item.requires_inventory:
+            GlassMessageBox.information(
+                self, "Sin control de inventario",
+                "Este producto está configurado para venderse sin descontar existencias."
+            )
+            return
+        # TODO AUDITORÍA DE USUARIOS: AJUSTAR y RESTAR serán solo para ADMIN.
         dialog = InventoryMovementDialog(item, user=self.user, parent=self)
         if dialog.exec():
             self.refresh_data()
