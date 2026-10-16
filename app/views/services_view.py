@@ -1813,7 +1813,7 @@ class ServicesView(QWidget):
                 border-radius: 14px;
                 color: #4F4A56;
                 font-size: 13px;
-                selection-background-color: #F0EAF8;
+                selection-background-color: #E5D5F6;
                 selection-color: #292631;
             }
 
@@ -1833,7 +1833,7 @@ class ServicesView(QWidget):
             }
 
             #servicesTable QTableWidget::item:selected {
-                background-color: #F0EAF8;
+                background-color: #E5D5F6;
                 color: #292631;
             }
 
