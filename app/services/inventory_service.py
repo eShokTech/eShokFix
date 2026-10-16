@@ -316,6 +316,8 @@ def adjust_inventory_stock(
     reference: str = "",
     created_by: int | None = None,
 ) -> InventoryItem:
+    # TODO AUDITORÍA DE USUARIOS: validar autorización en el servicio.
+    # ENTRADA puede tener permiso distinto; AJUSTE y SALIDA deben ser exclusivos de ADMIN.
     quantity = _qty(quantity)
     movement_type = (movement_type or "").strip().upper()
     if movement_type not in {MOVEMENT_IN, MOVEMENT_OUT, MOVEMENT_ADJUSTMENT}:
@@ -406,6 +408,7 @@ def update_inventory_item(
     reason: str = "",
 ) -> InventoryItem:
     """Actualiza datos comerciales sin alterar existencias ni movimientos históricos."""
+    # TODO AUDITORÍA DE USUARIOS: esta operación debe rechazar usuarios no ADMIN.
     name = (name or "").strip()
     sku = (sku or "").strip().upper()
     category = (category or "GENERAL").strip() or "GENERAL"
@@ -442,16 +445,17 @@ def update_inventory_item(
         if not row[active_index]:
             raise ValueError("No se puede editar un producto inactivo.")
 
+        previous_item = get_inventory_item(item_id, connection)
         old_value = {
-            "sku": row[0] or "",
-            "name": row[1] or "",
-            "category": row[2] or "GENERAL",
-            "minimum_stock": float(row[3] or 0),
-            "unit_cost": _money(row[4]),
-            "sale_price": _money(row[5]) if has_sale_price else 0,
-            "description": "",
-            "sale_unit": "UNIDAD",
-            "requires_inventory": True,
+            "sku": previous_item.sku if previous_item else (row[0] or ""),
+            "name": previous_item.name if previous_item else (row[1] or ""),
+            "category": previous_item.category if previous_item else (row[2] or "GENERAL"),
+            "minimum_stock": previous_item.minimum_stock if previous_item else float(row[3] or 0),
+            "unit_cost": previous_item.unit_cost if previous_item else _money(row[4]),
+            "sale_price": previous_item.sale_price if previous_item else (_money(row[5]) if has_sale_price else 0),
+            "description": previous_item.description if previous_item else "",
+            "sale_unit": previous_item.sale_unit if previous_item else "UNIDAD",
+            "requires_inventory": previous_item.requires_inventory if previous_item else True,
         }
         now = datetime.now().isoformat(timespec="seconds")
         update_fields = [
