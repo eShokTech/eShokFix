@@ -96,6 +96,10 @@ class InventoryCategoriesDialog(GlassDialog):
         self.categories = QListWidget()
         root.addWidget(self.categories, 1)
 
+        self.status_label = QLabel("")
+        self.status_label.setStyleSheet("color:#5D8A64;font-size:12px;font-weight:700;")
+        fl.addWidget(self.status_label)
+
         footer = QHBoxLayout()
         footer.addStretch()
         close = GlassButton("Cerrar", variant=GlassButton.SECONDARY)
@@ -261,6 +265,7 @@ class InventoryManagerDialog(GlassDialog):
         close.clicked.connect(self.accept)
         footer.addWidget(close)
         root.addLayout(footer)
+        self.sku.setFocus()
 
     def _add_item(self):
         try:
@@ -288,5 +293,5 @@ class InventoryManagerDialog(GlassDialog):
         self.minimum.setValue(0)
         self.cost.setValue(0)
         self.sale_price.setValue(0)
+        self.status_label.setText("Producto agregado. Puedes escanear el siguiente SKU.")
         self.sku.setFocus()
-        GlassMessageBox.information(self, "Producto agregado", "El producto quedó registrado en el catálogo.")
