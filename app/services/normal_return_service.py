@@ -222,31 +222,39 @@ def finalize_normal_return(
         return_id = return_row.lastrowid
 
         for item in clean:
+            inventory_columns = {
+                column[1]
+                for column in connection.execute("PRAGMA table_info(inventory_items)").fetchall()
+            }
+            has_inventory_flag = "requires_inventory" in inventory_columns
+            select_inventory_flag = ", requires_inventory" if has_inventory_flag else ""
             row = connection.execute(
-                "SELECT stock, active FROM inventory_items WHERE id = ?",
+                f"SELECT stock, active{select_inventory_flag} FROM inventory_items WHERE id = ?",
                 (item["inventory_item_id"],),
             ).fetchone()
             if row is None:
                 raise ValueError(f"El producto '{item['product_name']}' ya no existe en inventario.")
 
-            before = _qty(row[0])
-            after = _qty(before + item["quantity"])
-            connection.execute(
-                "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
-                (after, now, item["inventory_item_id"]),
-            )
-            connection.execute(
-                """
-                INSERT INTO inventory_movements
-                    (inventory_item_id, movement_type, quantity,
-                     stock_before, stock_after, reference, created_by, created_at)
-                VALUES (?, 'ENTRADA', ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    item["inventory_item_id"], item["quantity"], before, after,
-                    f"Devolución POS {sale['operation_number']}", changed_by, now,
-                ),
-            )
+            requires_inventory = bool(row[2]) if has_inventory_flag else True
+            if requires_inventory:
+                before = _qty(row[0])
+                after = _qty(before + item["quantity"])
+                connection.execute(
+                    "UPDATE inventory_items SET stock = ?, updated_at = ? WHERE id = ?",
+                    (after, now, item["inventory_item_id"]),
+                )
+                connection.execute(
+                    """
+                    INSERT INTO inventory_movements
+                        (inventory_item_id, movement_type, quantity,
+                         stock_before, stock_after, reference, created_by, created_at)
+                    VALUES (?, 'ENTRADA', ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        item["inventory_item_id"], item["quantity"], before, after,
+                        f"Devolución POS {sale['operation_number']}", changed_by, now,
+                    ),
+                )
             connection.execute(
                 """
                 INSERT INTO normal_sale_return_items
