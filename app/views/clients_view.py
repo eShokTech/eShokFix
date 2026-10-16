@@ -470,11 +470,14 @@ class ClientsView(QWidget):
                 background: transparent;
                 border: none;
                 color: #4F4A58;
-                selection-background-color: rgba(139, 88, 199, 45);
+                selection-background-color: #E5D5F6;
                 selection-color: #292631;
                 font-size: 13px;
                 outline: none;
             }
+
+            #clientsTable::item:selected { background-color:#E5D5F6; color:#30263A; border:1px solid #C6A8E8; }
+            #clientsTable::item:focus { outline:none; border:none; }
 
             #clientsTable::item {
                 padding: 10px 8px;
