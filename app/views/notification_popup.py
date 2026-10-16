@@ -1,3 +1,9 @@
+import math
+import os
+import struct
+import tempfile
+import wave
+
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
@@ -8,6 +14,53 @@ from PySide6.QtWidgets import (
 from app.models.notification import Notification
 from app.services.notification_service import mark_popup_shown, mark_read
 from app.ui.components.glass_button import GlassButton
+
+
+
+
+def _play_notification_sound():
+    """Genera y reproduce un tono breve tipo cristal, sin depender de archivos externos."""
+    try:
+        import winsound
+
+        sound_path = os.path.join(
+            tempfile.gettempdir(),
+            "eshokfix_notification_chime.wav",
+        )
+        if not os.path.exists(sound_path):
+            sample_rate = 44100
+            duration = 0.42
+            frame_count = int(sample_rate * duration)
+            frames = bytearray()
+            for index in range(frame_count):
+                t = index / sample_rate
+                attack = min(1.0, t / 0.012)
+                envelope = attack * math.exp(-6.2 * t)
+                bell = (
+                    0.48 * math.sin(2 * math.pi * 523.25 * t)
+                    + 0.30 * math.sin(2 * math.pi * 783.99 * t)
+                    + 0.16 * math.sin(2 * math.pi * 261.63 * t)
+                )
+                sample = int(max(-1.0, min(1.0, bell * envelope)) * 32767)
+                frames.extend(struct.pack("<h", sample))
+
+            with wave.open(sound_path, "wb") as wav_file:
+                wav_file.setnchannels(1)
+                wav_file.setsampwidth(2)
+                wav_file.setframerate(sample_rate)
+                wav_file.writeframes(bytes(frames))
+
+        winsound.PlaySound(
+            sound_path,
+            winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
+        )
+    except Exception:
+        # En plataformas sin winsound, usa el aviso estándar del sistema.
+        try:
+            from PySide6.QtWidgets import QApplication
+            QApplication.beep()
+        except Exception:
+            pass
 
 
 class NotificationPopup(QFrame):
@@ -124,6 +177,9 @@ class NotificationPopup(QFrame):
 
     def showEvent(self, event):
         super().showEvent(event)
+        if not getattr(self, "_sound_played", False):
+            _play_notification_sound()
+            self._sound_played = True
         mark_popup_shown(self.notification.id)
         parent = self.parentWidget()
         if parent is None:
@@ -157,6 +213,8 @@ class NotificationPopup(QFrame):
             {
                 "destination_id": self.notification.destination_id,
                 "action": self.notification.action,
+                "title": self.notification.title,
+                "message": self.notification.message,
             },
         )
         self.dismiss()
