@@ -2,7 +2,6 @@ from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, S
 from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QSizePolicy,
-    QGraphicsOpacityEffect,
     QHBoxLayout,
     QLabel,
     QListWidget,
@@ -66,10 +65,6 @@ class SwipeNotificationRow(QWidget):
             "border-radius: 13px;"
         )
         self.content.setStyleSheet(self._normal_content_style)
-        self._hover_effect = QGraphicsOpacityEffect(self.content)
-        self._hover_effect.setOpacity(0.97)
-        self.content.setGraphicsEffect(self._hover_effect)
-
         layout = QVBoxLayout(self.content)
         layout.setContentsMargins(13, 9, 13, 9)
         layout.setSpacing(4)
@@ -198,23 +193,10 @@ class SwipeNotificationRow(QWidget):
     def enterEvent(self, event):
         super().enterEvent(event)
         self.content.setStyleSheet(self._hover_content_style)
-        self._animate_hover_opacity(1.0)
 
     def leaveEvent(self, event):
         super().leaveEvent(event)
         self.content.setStyleSheet(self._normal_content_style)
-        self._animate_hover_opacity(0.97)
-
-    def _animate_hover_opacity(self, opacity):
-        if self._hover_animation is not None:
-            self._hover_animation.stop()
-        animation = QPropertyAnimation(self._hover_effect, b"opacity", self)
-        animation.setDuration(160)
-        animation.setStartValue(self._hover_effect.opacity())
-        animation.setEndValue(opacity)
-        animation.setEasingCurve(QEasingCurve.Type.OutCubic)
-        animation.start()
-        self._hover_animation = animation
 
     def _reveal(self):
         self._revealed = True
@@ -264,10 +246,6 @@ class NotificationDock(GlassCard):
         self.setFixedSize(365, 520)
         self._anchor_rect = QRect()
         self._animation = None
-        self._opacity_effect = QGraphicsOpacityEffect(self)
-        self._opacity_effect.setOpacity(1.0)
-        self.setGraphicsEffect(self._opacity_effect)
-
         root = QVBoxLayout(self)
         root.setContentsMargins(16, 24, 16, 16)
         root.setSpacing(10)
@@ -408,7 +386,6 @@ class NotificationDock(GlassCard):
     def open_animated(self, target_rect, anchor_rect):
         self.set_anchor_rect(anchor_rect)
         self.raise_()
-        self._opacity_effect.setOpacity(1.0)
 
         anchor_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
