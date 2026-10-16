@@ -224,6 +224,8 @@ class InventoryManagerDialog(GlassDialog):
         self.minimum.setDecimals(0)
         self.minimum.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
         self.minimum.setKeyboardTracking(False)
+        self.minimum.setEnabled(self.requires_inventory.isChecked())
+        self.requires_inventory.toggled.connect(self.minimum.setEnabled)
         self.cost = QDoubleSpinBox()
         _prepare_money_field(self.cost)
         self.sale_price = QDoubleSpinBox()
