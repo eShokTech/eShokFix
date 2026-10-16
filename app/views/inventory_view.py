@@ -111,6 +111,7 @@ class InventoryMovementDialog(GlassDialog):
             "Para ajuste, escribe la existencia final, incluido cero. Para entrada o salida, escribe la cantidad del movimiento."
         )
         root.addWidget(self.quantity)
+        self._set_movement_type(self.selected_movement)
 
         self.reference = QLineEdit()
         self.reference.setPlaceholderText("Motivo o referencia del movimiento (obligatorio)")
