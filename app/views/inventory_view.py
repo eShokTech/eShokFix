@@ -299,7 +299,7 @@ class InventoryView(QWidget):
             QTableWidget {
                 background:rgba(255,255,255,150); color:#342B3D;
                 border:1px solid rgba(218,205,233,190); border-radius:12px;
-                gridline-color:rgba(221,211,235,150); selection-background-color:rgba(164,116,219,45);
+                gridline-color:rgba(221,211,235,150); selection-background-color:#E5D5F6;
                 selection-color:#30263A;
             }
             QHeaderView::section {
@@ -308,6 +308,13 @@ class InventoryView(QWidget):
                 padding:9px 6px; font-size:11px; font-weight:800;
             }
             QTableWidget::item { padding:6px; border:none; }
+            QTableWidget::item:selected {
+                background-color:#E5D5F6;
+                color:#30263A;
+                border:1px solid #C6A8E8;
+                border-radius:5px;
+            }
+            QTableWidget::item:focus { outline:none; border:none; }
         """)
         table_layout.addWidget(self.table, 1)
         self.empty_label = QLabel("No hay productos que coincidan con la búsqueda.")
@@ -366,6 +373,12 @@ class InventoryView(QWidget):
                 f"{len(low)} producto(s) están en su mínimo o por debajo: {names}{extra}. Revisa el reporte de Inventario para ver el stock completo."
             )
 
+    @staticmethod
+    def _stock_alert_font(cell):
+        font = cell.font()
+        font.setBold(True)
+        return font
+
     def _render_rows(self, *_args):
         if not hasattr(self, "table"):
             return
@@ -386,8 +399,8 @@ class InventoryView(QWidget):
                 item.sku or "—",
                 item.name,
                 item.category or "GENERAL",
-                f"{item.stock:g}",
-                f"{item.minimum_stock:g}",
+                f"{item.stock:g}" if item.requires_inventory else "—",
+                f"{item.minimum_stock:g}" if item.requires_inventory else "—",
                 f"${item.unit_cost:,.2f}",
                 f"${item.sale_price:,.2f}",
             ]
@@ -395,8 +408,15 @@ class InventoryView(QWidget):
                 cell = QTableWidgetItem(value)
                 if column in (3, 4, 5, 6):
                     cell.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-                if column == 3 and item.minimum_stock > 0 and item.stock <= item.minimum_stock:
-                    cell.setForeground(QColor('#B4234B'))
+                if column == 3 and item.requires_inventory:
+                    if item.stock <= 0:
+                        # La existencia en cero debe destacar incluso sin seleccionar la fila.
+                        cell.setBackground(QColor("#C6284B"))
+                        cell.setForeground(QColor("#FFFFFF"))
+                        cell.setFont(self._stock_alert_font(cell))
+                    elif item.minimum_stock > 0 and item.stock <= item.minimum_stock:
+                        cell.setBackground(QColor("#FBE7ED"))
+                        cell.setForeground(QColor("#A51D43"))
                 self.table.setItem(row, column, cell)
             self.table.item(row, 0).setData(Qt.ItemDataRole.UserRole, item.id)
             action_host = QWidget()
