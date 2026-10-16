@@ -1,13 +1,25 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
-    QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QAbstractSpinBox, QCheckBox, QDoubleSpinBox, QFormLayout, QHBoxLayout,
+    QLabel, QLineEdit, QHeaderView, QTableWidget, QTableWidgetItem, QVBoxLayout,
+    QWidget,
 )
 
-from app.services.inventory_service import get_inventory_movements, update_inventory_item
+from app.services.inventory_service import (
+    get_inventory_categories, get_inventory_movements, update_inventory_item,
+)
 from app.ui.components.glass_button import GlassButton
+from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
+
+
+def _money_field(field):
+    field.setRange(0, 999999999)
+    field.setDecimals(2)
+    field.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+    field.setKeyboardTracking(False)
+    field.setGroupSeparatorShown(False)
 
 
 class InventoryItemEditDialog(GlassDialog):
@@ -17,18 +29,22 @@ class InventoryItemEditDialog(GlassDialog):
         super().__init__(parent, "Editar producto")
         self.item = item
         self.user = user or {}
-        self.setMinimumWidth(480)
-        self.resize(520, 570)
+        self.setMinimumSize(620, 650)
+        self.resize(700, 720)
         self.setStyleSheet("""
             QLabel { color:#292532; font-family:"Segoe UI"; }
             QLineEdit, QDoubleSpinBox {
-                background:rgba(255,255,255,210); color:#292532;
-                border:1px solid rgba(210,195,229,225); border-radius:11px;
-                padding:7px 10px; min-height:34px;
+                background:rgba(255,255,255,218); color:#292532;
+                border:1px solid rgba(210,195,229,225); border-radius:12px;
+                padding:8px 11px; min-height:36px; selection-background-color:#8B58C7;
             }
             QLineEdit:focus, QDoubleSpinBox:focus {
                 border:1px solid #9568C9; background:rgba(255,255,255,245);
             }
+            QCheckBox { color:#463753; font-size:12px; font-weight:650; spacing:9px; }
+            QCheckBox::indicator { width:20px; height:20px; }
+            QCheckBox::indicator:unchecked { border:1px solid #BBAACF; border-radius:6px; background:white; }
+            QCheckBox::indicator:checked { border:1px solid #8B58C7; border-radius:6px; background:#8B58C7; }
         """)
         self._build_ui()
 
@@ -37,49 +53,71 @@ class InventoryItemEditDialog(GlassDialog):
         root.setContentsMargins(28, 24, 28, 24)
         root.setSpacing(12)
         title = QLabel("Editar producto")
-        title.setStyleSheet("font-size:20px;font-weight:800;color:#30263A;")
+        title.setStyleSheet("font-size:22px;font-weight:800;color:#30263A;")
+        subtitle = QLabel("Los cambios comerciales quedan registrados. Las existencias solo cambian mediante un movimiento de inventario.")
+        subtitle.setWordWrap(True)
+        subtitle.setStyleSheet("color:#81748E;font-size:12px;")
         root.addWidget(title)
+        root.addWidget(subtitle)
 
         form = QFormLayout()
         form.setSpacing(10)
-        self.name = QLineEdit(self.item.name)
         self.sku = QLineEdit(self.item.sku)
-        self.category = QLineEdit(self.item.category)
+        self.name = QLineEdit(self.item.name)
+        self.description = QLineEdit(getattr(self.item, "description", ""))
+        self.category = GlassComboBox()
+        self.category.setPlaceholderText("Seleccionar categoría")
+        categories = get_inventory_categories()
+        current_category = self.item.category or "GENERAL"
+        if current_category and current_category not in categories:
+            categories.append(current_category)
+            categories.sort(key=str.casefold)
+        for category in categories:
+            self.category.addItem(category, category)
+        self.category.setCurrentText(current_category)
+
+        self.sale_unit = GlassComboBox()
+        self.sale_unit.addItem("Por unidad", "UNIDAD")
+        self.sale_unit.addItem("Por paquete", "PAQUETE")
+        self.sale_unit.setCurrentIndex(1 if getattr(self.item, "sale_unit", "UNIDAD") == "PAQUETE" else 0)
+
+        self.requires_inventory = QCheckBox("Este producto requiere control de inventario")
+        self.requires_inventory.setChecked(bool(getattr(self.item, "requires_inventory", True)))
+
         self.minimum = QDoubleSpinBox()
         self.minimum.setRange(0, 999999999)
-        self.minimum.setDecimals(3)
+        self.minimum.setDecimals(0)
+        self.minimum.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.minimum.setKeyboardTracking(False)
         self.minimum.setValue(self.item.minimum_stock)
         self.cost = QDoubleSpinBox()
-        self.cost.setRange(0, 999999999)
-        self.cost.setDecimals(2)
-        self.cost.setPrefix("$ ")
+        _money_field(self.cost)
         self.cost.setValue(self.item.unit_cost)
         self.sale = QDoubleSpinBox()
-        self.sale.setRange(0, 999999999)
-        self.sale.setDecimals(2)
-        self.sale.setPrefix("$ ")
+        _money_field(self.sale)
         self.sale.setValue(self.item.sale_price)
         self.reason = QLineEdit()
         self.reason.setPlaceholderText("Motivo obligatorio para auditoría")
+
+        form.addRow("SKU / Código", self.sku)
         form.addRow("Nombre *", self.name)
-        form.addRow("SKU", self.sku)
+        form.addRow("Descripción", self.description)
         form.addRow("Categoría", self.category)
+        form.addRow("Se vende por", self.sale_unit)
+        form.addRow("", self.requires_inventory)
         form.addRow("Stock mínimo", self.minimum)
-        form.addRow("Costo unitario", self.cost)
-        form.addRow("Precio de venta", self.sale)
+        form.addRow("Precio de costo ($)", self.cost)
+        form.addRow("Precio de venta ($)", self.sale)
         form.addRow("Motivo del cambio *", self.reason)
-        root.addLayout(form)
-        note = QLabel("La existencia solo cambia mediante un movimiento registrado.")
-        note.setWordWrap(True)
-        note.setStyleSheet("color:#81748E;font-size:11px;")
-        root.addWidget(note)
-        root.addStretch()
+        root.addLayout(form, 1)
 
         buttons = QHBoxLayout()
         buttons.addStretch()
         cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.setMinimumHeight(42)
         cancel.clicked.connect(self.reject)
         save = GlassButton("Guardar cambios", variant=GlassButton.PRIMARY)
+        save.setMinimumHeight(42)
         save.clicked.connect(self._save)
         buttons.addWidget(cancel)
         buttons.addWidget(save)
@@ -95,10 +133,18 @@ class InventoryItemEditDialog(GlassDialog):
         try:
             user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
             update_inventory_item(
-                self.item.id, name=self.name.text(), sku=self.sku.text(),
-                category=self.category.text(), minimum_stock=self.minimum.value(),
-                unit_cost=self.cost.value(), sale_price=self.sale.value(),
-                changed_by=user_id, reason=reason,
+                self.item.id,
+                name=self.name.text(),
+                sku=self.sku.text(),
+                category=self.category.currentData() or self.category.currentText(),
+                description=self.description.text(),
+                sale_unit=self.sale_unit.currentData() or "UNIDAD",
+                requires_inventory=self.requires_inventory.isChecked(),
+                minimum_stock=self.minimum.value() if self.requires_inventory.isChecked() else 0,
+                unit_cost=self.cost.value(),
+                sale_price=self.sale.value(),
+                changed_by=user_id,
+                reason=reason,
             )
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
