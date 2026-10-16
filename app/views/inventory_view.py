@@ -86,7 +86,7 @@ class InventoryMovementDialog(GlassDialog):
         self.movement_labels = {}
         for label, movement_type in (
             ("Agregar", MOVEMENT_IN),
-            ("Ajustar", MOVEMENT_ADJUSTMENT),
+            ("Modificar", MOVEMENT_ADJUSTMENT),
             ("Restar", MOVEMENT_OUT),
         ):
             button = GlassButton(
@@ -118,7 +118,7 @@ class InventoryMovementDialog(GlassDialog):
         root.addWidget(self.reference)
 
         hint = QLabel(
-            "Agregar suma unidades, Restar las descuenta y Ajustar fija la existencia final. Para Ajustar, la cantidad representa el nuevo total, no la diferencia."
+            "Agregar suma unidades, Restar las descuenta y Modificar fija la existencia final. Para Modificar, la cantidad representa el nuevo total, no la diferencia."
         )
         hint.setWordWrap(True)
         hint.setStyleSheet("color:#81748E;font-size:11px;")
