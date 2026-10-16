@@ -223,12 +223,17 @@ def sync_warranty_notifications(today=None):
     return created
 
 
-def sync_inventory_notifications():
-    """Genera un único aviso persistente por existencias críticas o bajas.
+# Política de avisos:
+# - HIGH: garantía vencida o producto agotado. Toast prioritario al detectar el estado.
+# - NORMAL: garantía por vencer o stock bajo. Toast al detectar el evento/estado.
+# - SERVICE_READY / WAITING_EXCEEDED / CASH_ATTENTION / SERVICE_STATUS /
+#   CLIENT_ATTENTION / SYSTEM: solo deben crearse cuando ocurra su condición real
+#   (cambio de estado, umbral excedido o error accionable), nunca por cada refresco.
+# Los toasts se ordenan por prioridad; todos quedan guardados en el centro.
 
-    Se evalúa al entrar al programa. El mismo registro se actualiza y vuelve a
-    mostrarse en cada inicio mientras exista el problema, sin duplicar avisos.
-    """
+
+def sync_inventory_notifications():
+    """Actualiza un único aviso persistente de inventario en cada inicio."""
     items = [
         item for item in get_inventory_items(active_only=True)
         if item.requires_inventory
@@ -267,10 +272,7 @@ def sync_inventory_notifications():
             summary.append(f"{len(out_of_stock)} sin existencia")
         if low_stock:
             summary.append(f"{len(low_stock)} con stock bajo")
-        names = [
-            f"{item.name} ({item.stock:g})"
-            for item in low_items[:5]
-        ]
+        names = [f"{item.name} ({item.stock:g})" for item in low_items[:5]]
         extra = f" y {len(low_items) - 5} más" if len(low_items) > 5 else ""
         message = (
             f"{'; '.join(summary)}. Revisa: {', '.join(names)}{extra}. "
@@ -299,28 +301,23 @@ def sync_inventory_notifications():
                 (notification_id,),
             ).fetchone()
             return [_row_to_notification(row)] if row else []
-
-        connection.close()
-        notification, _created = create_notification(
-            TYPE_INVENTORY_ATTENTION,
-            priority,
-            event_key,
-            title,
-            message,
-            DEST_INVENTARIO,
-            None,
-            ACTION_OPEN_INVENTARIO,
-        )
-        return [notification]
     except Exception:
         connection.rollback()
         raise
     finally:
-        try:
-            connection.close()
-        except Exception:
-            pass
+        connection.close()
 
+    notification, _created = create_notification(
+        TYPE_INVENTORY_ATTENTION,
+        priority,
+        event_key,
+        title,
+        message,
+        DEST_INVENTARIO,
+        None,
+        ACTION_OPEN_INVENTARIO,
+    )
+    return [notification]
 
 def sync_system_notifications(today=None):
     created = sync_warranty_notifications(today)
