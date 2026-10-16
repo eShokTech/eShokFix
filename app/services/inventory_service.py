@@ -23,26 +23,99 @@ def _qty(value: float) -> float:
     return round(float(value or 0), 3)
 
 
-def _row_to_item(row) -> InventoryItem:
-    has_sale_price = len(row) >= 11
-    sale_price = float(row[7] or 0) if has_sale_price else 0.0
-    active_index = 8 if has_sale_price else 7
-    created_index = 9 if has_sale_price else 8
-    updated_index = 10 if has_sale_price else 9
+def _has_column(connection, table: str, column: str) -> bool:
+    return any(
+        row[1] == column
+        for row in connection.execute(f"PRAGMA table_info({table})").fetchall()
+    )
+
+
+def _inventory_columns(connection):
+    columns = [
+        "id", "sku", "name", "category", "stock",
+        "minimum_stock", "unit_cost",
+    ]
+    for column in ("sale_price", "description", "sale_unit", "requires_inventory"):
+        if _has_column(connection, "inventory_items", column):
+            columns.append(column)
+    columns.extend(["active", "created_at", "updated_at"])
+    return columns
+
+
+def _row_to_item(row, columns) -> InventoryItem:
+    values = dict(zip(columns, row))
     return InventoryItem(
-        id=row[0], sku=row[1] or "", name=row[2] or "",
-        category=row[3] or "GENERAL", stock=float(row[4] or 0),
-        minimum_stock=float(row[5] or 0), unit_cost=float(row[6] or 0),
-        sale_price=sale_price, active=bool(row[active_index]),
-        created_at=row[created_index] or "", updated_at=row[updated_index] or "",
+        id=values.get("id"),
+        sku=values.get("sku") or "",
+        name=values.get("name") or "",
+        category=values.get("category") or "GENERAL",
+        stock=float(values.get("stock") or 0),
+        minimum_stock=float(values.get("minimum_stock") or 0),
+        unit_cost=float(values.get("unit_cost") or 0),
+        sale_price=float(values.get("sale_price") or 0),
+        description=values.get("description") or "",
+        sale_unit=values.get("sale_unit") or "UNIDAD",
+        requires_inventory=bool(values.get("requires_inventory", 1)),
+        active=bool(values.get("active")),
+        created_at=values.get("created_at") or "",
+        updated_at=values.get("updated_at") or "",
     )
 
 
 def _has_sale_price_column(connection):
-    return any(
-        row[1] == "sale_price"
-        for row in connection.execute("PRAGMA table_info(inventory_items)").fetchall()
-    )
+    return _has_column(connection, "inventory_items", "sale_price")
+
+
+def get_inventory_categories(connection=None, active_only: bool = True) -> list[str]:
+    owns = connection is None
+    if owns:
+        connection = get_connection()
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_categories'"
+        ).fetchone()
+        if not exists:
+            legacy = connection.execute(
+                "SELECT DISTINCT TRIM(category) FROM inventory_items "
+                "WHERE TRIM(COALESCE(category, '')) <> '' ORDER BY 1 COLLATE NOCASE"
+            ).fetchall()
+            return [row[0] for row in legacy] or ["GENERAL"]
+        where = "WHERE active = 1" if active_only else ""
+        rows = connection.execute(
+            f"SELECT name FROM inventory_categories {where} ORDER BY name COLLATE NOCASE"
+        ).fetchall()
+        return [row[0] for row in rows]
+    finally:
+        if owns:
+            connection.close()
+
+
+def create_inventory_category(name: str, created_by: int | None = None) -> str:
+    name = " ".join((name or "").strip().split())
+    if not name:
+        raise ValueError("Escribe el nombre de la categoría.")
+    if len(name) > 60:
+        raise ValueError("La categoría no puede superar 60 caracteres.")
+    connection = get_connection()
+    try:
+        exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='inventory_categories'"
+        ).fetchone()
+        if not exists:
+            raise RuntimeError("La tabla de categorías no está disponible. Reinicia eShokFix para aplicar las migraciones.")
+        connection.execute(
+            "INSERT INTO inventory_categories (name, created_by) VALUES (?, ?)",
+            (name, created_by),
+        )
+        connection.commit()
+        return name
+    except Exception as exc:
+        connection.rollback()
+        if "UNIQUE" in str(exc).upper():
+            raise ValueError("Ya existe una categoría con ese nombre.") from exc
+        raise
+    finally:
+        connection.close()
 
 
 def get_inventory_items(active_only: bool = True, connection=None) -> list[InventoryItem]:
@@ -51,17 +124,12 @@ def get_inventory_items(active_only: bool = True, connection=None) -> list[Inven
         connection = get_connection()
     try:
         where = "WHERE active = 1" if active_only else ""
-        sale_column = ", sale_price" if _has_sale_price_column(connection) else ""
+        columns = _inventory_columns(connection)
         rows = connection.execute(
-            f"""
-            SELECT id, sku, name, category, stock, minimum_stock, unit_cost
-                   {sale_column}, active, created_at, updated_at
-            FROM inventory_items
-            {where}
-            ORDER BY name COLLATE NOCASE, id
-            """
+            f"SELECT {', '.join(columns)} FROM inventory_items {where} "
+            "ORDER BY name COLLATE NOCASE, id"
         ).fetchall()
-        return [_row_to_item(row) for row in rows]
+        return [_row_to_item(row, columns) for row in rows]
     finally:
         if owns:
             connection.close()
@@ -72,15 +140,12 @@ def get_inventory_item(item_id: int, connection=None) -> InventoryItem | None:
     if owns:
         connection = get_connection()
     try:
-        sale_column = ", sale_price" if _has_sale_price_column(connection) else ""
+        columns = _inventory_columns(connection)
         row = connection.execute(
-            f"""
-            SELECT id, sku, name, category, stock, minimum_stock, unit_cost
-                   {sale_column}, active, created_at, updated_at
-            FROM inventory_items WHERE id = ?
-            """, (item_id,)
+            f"SELECT {', '.join(columns)} FROM inventory_items WHERE id = ?",
+            (item_id,),
         ).fetchone()
-        return _row_to_item(row) if row else None
+        return _row_to_item(row, columns) if row else None
     finally:
         if owns:
             connection.close()
@@ -94,12 +159,19 @@ def create_inventory_item(
     minimum_stock: float = 0,
     unit_cost: float = 0,
     sale_price: float = 0,
+    description: str = "",
+    sale_unit: str = "UNIDAD",
+    requires_inventory: bool = True,
     changed_by: int | None = None,
     connection=None,
 ) -> InventoryItem:
     name = (name or "").strip()
     sku = (sku or "").strip().upper()
     category = (category or "GENERAL").strip() or "GENERAL"
+    description = (description or "").strip()
+    sale_unit = (sale_unit or "UNIDAD").strip().upper()
+    if sale_unit not in {"UNIDAD", "PAQUETE"}:
+        raise ValueError("Selecciona si el producto se vende por unidad o paquete.")
     stock = _qty(stock)
     minimum_stock = _qty(minimum_stock)
     unit_cost = _money(unit_cost)
@@ -114,25 +186,29 @@ def create_inventory_item(
         connection = get_connection()
     try:
         now = datetime.now().isoformat(timespec="seconds")
-        has_sale_price = _has_sale_price_column(connection)
-        if has_sale_price:
-            cursor = connection.execute(
-                """
-                INSERT INTO inventory_items
-                    (sku, name, category, stock, minimum_stock, unit_cost, sale_price, active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-                """,
-                (sku, name, category, stock, minimum_stock, unit_cost, sale_price, now, now),
-            )
-        else:
-            cursor = connection.execute(
-                """
-                INSERT INTO inventory_items
-                    (sku, name, category, stock, minimum_stock, unit_cost, active, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
-                """,
-                (sku, name, category, stock, minimum_stock, unit_cost, now, now),
-            )
+        columns = [
+            "sku", "name", "category", "stock", "minimum_stock", "unit_cost",
+        ]
+        values = [sku, name, category, stock, minimum_stock, unit_cost]
+        if _has_column(connection, "inventory_items", "sale_price"):
+            columns.append("sale_price")
+            values.append(sale_price)
+        if _has_column(connection, "inventory_items", "description"):
+            columns.append("description")
+            values.append(description)
+        if _has_column(connection, "inventory_items", "sale_unit"):
+            columns.append("sale_unit")
+            values.append(sale_unit)
+        if _has_column(connection, "inventory_items", "requires_inventory"):
+            columns.append("requires_inventory")
+            values.append(1 if requires_inventory else 0)
+        columns.extend(["active", "created_at", "updated_at"])
+        values.extend([1, now, now])
+        placeholders = ", ".join("?" for _ in values)
+        cursor = connection.execute(
+            f"INSERT INTO inventory_items ({', '.join(columns)}) VALUES ({placeholders})",
+            values,
+        )
         item_id = cursor.lastrowid
         if stock > 0:
             connection.execute(
@@ -158,6 +234,8 @@ def create_inventory_item(
                     "sku": sku, "name": name, "category": category,
                     "stock": stock, "minimum_stock": minimum_stock,
                     "unit_cost": unit_cost, "sale_price": sale_price,
+                    "description": description, "sale_unit": sale_unit,
+                    "requires_inventory": bool(requires_inventory),
                 },
                 reference="Alta de inventario",
                 connection=connection,
@@ -321,6 +399,9 @@ def update_inventory_item(
     minimum_stock: float = 0,
     unit_cost: float = 0,
     sale_price: float = 0,
+    description: str = "",
+    sale_unit: str = "UNIDAD",
+    requires_inventory: bool = True,
     changed_by: int | None = None,
     reason: str = "",
 ) -> InventoryItem:
@@ -328,6 +409,10 @@ def update_inventory_item(
     name = (name or "").strip()
     sku = (sku or "").strip().upper()
     category = (category or "GENERAL").strip() or "GENERAL"
+    description = (description or "").strip()
+    sale_unit = (sale_unit or "UNIDAD").strip().upper()
+    if sale_unit not in {"UNIDAD", "PAQUETE"}:
+        raise ValueError("Selecciona si el producto se vende por unidad o paquete.")
     minimum_stock = _qty(minimum_stock)
     unit_cost = _money(unit_cost)
     sale_price = _money(sale_price)
@@ -364,18 +449,30 @@ def update_inventory_item(
             "minimum_stock": float(row[3] or 0),
             "unit_cost": _money(row[4]),
             "sale_price": _money(row[5]) if has_sale_price else 0,
+            "description": "",
+            "sale_unit": "UNIDAD",
+            "requires_inventory": True,
         }
         now = datetime.now().isoformat(timespec="seconds")
+        update_fields = [
+            ("sku", sku), ("name", name), ("category", category),
+            ("minimum_stock", minimum_stock), ("unit_cost", unit_cost),
+        ]
+        if _has_column(connection, "inventory_items", "description"):
+            update_fields.append(("description", description))
+        if _has_column(connection, "inventory_items", "sale_unit"):
+            update_fields.append(("sale_unit", sale_unit))
+        if _has_column(connection, "inventory_items", "requires_inventory"):
+            update_fields.append(("requires_inventory", 1 if requires_inventory else 0))
+        assignments = ", ".join(f"{column} = ?" for column, _value in update_fields)
+        parameters = [value for _column, value in update_fields]
+        assignments += ", updated_at = ?"
+        parameters.extend([now, item_id])
         connection.execute(
-            """
-            UPDATE inventory_items
-            SET sku = ?, name = ?, category = ?, minimum_stock = ?,
-                unit_cost = ?, updated_at = ?
-            WHERE id = ?
-            """,
-            (sku, name, category, minimum_stock, unit_cost, now, item_id),
+            f"UPDATE inventory_items SET {assignments} WHERE id = ?",
+            parameters,
         )
-        if has_sale_price:
+        if _has_sale_price_column(connection):
             set_inventory_sale_price(
                 item_id, sale_price, changed_by=changed_by,
                 reason=reason, connection=connection,
@@ -388,6 +485,9 @@ def update_inventory_item(
             "sku": sku, "name": name, "category": category,
             "minimum_stock": minimum_stock, "unit_cost": unit_cost,
             "sale_price": sale_price,
+            "description": description,
+            "sale_unit": sale_unit,
+            "requires_inventory": bool(requires_inventory),
         }
         if audit_table:
             from app.services import audit_service
