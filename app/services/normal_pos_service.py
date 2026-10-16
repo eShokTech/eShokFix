@@ -53,7 +53,7 @@ def _clean_items(items):
         item = get_inventory_item(int(item_id))
         if item is None or not item.active:
             raise ValueError("El producto seleccionado no existe o está inactivo.")
-        if item.stock < quantity:
+        if item.requires_inventory and item.stock < quantity:
             raise ValueError(
                 f"No hay existencia suficiente de '{item.name}'."
             )
@@ -71,6 +71,7 @@ def _clean_items(items):
             "quantity": quantity,
             "unit_price": sale_price,
             "unit_cost": _money(item.unit_cost),
+            "requires_inventory": bool(item.requires_inventory),
             "line_total": _money(sale_price * quantity),
         })
 
