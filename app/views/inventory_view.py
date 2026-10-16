@@ -1,7 +1,6 @@
 from PySide6.QtCore import Qt, QSettings
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
-    QComboBox,
     QDoubleSpinBox,
     QHeaderView,
     QHBoxLayout,
@@ -24,6 +23,7 @@ from app.services.inventory_service import (
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
+from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.views.inventory_manager_dialog import InventoryCategoriesDialog, InventoryManagerDialog
 from app.views.inventory_detail_dialogs import InventoryItemEditDialog, InventoryMovementHistoryDialog
@@ -42,7 +42,7 @@ class InventoryMovementDialog(GlassDialog):
         self.resize(660, 430)
         self.setStyleSheet("""
             QLabel { color:#292532; font-family:"Segoe UI"; }
-            QLineEdit, QDoubleSpinBox, QComboBox {
+            QLineEdit, QDoubleSpinBox {
                 background:rgba(255,255,255,210);
                 color:#292532;
                 border:1px solid rgba(210,195,229,225);
@@ -51,15 +51,9 @@ class InventoryMovementDialog(GlassDialog):
                 min-height:34px;
                 selection-background-color:#8B58C7;
             }
-            QLineEdit:focus, QDoubleSpinBox:focus, QComboBox:focus {
+            QLineEdit:focus, QDoubleSpinBox:focus {
                 border:1px solid #9568C9;
                 background:rgba(255,255,255,245);
-            }
-            QComboBox QAbstractItemView {
-                background:#FFFFFF;
-                color:#292532;
-                selection-background-color:#EDE3F8;
-                border:1px solid #D8C8EA;
             }
         """)
         self._build_ui()
@@ -270,17 +264,11 @@ class InventoryView(QWidget):
             QLineEdit:focus { border:1px solid #9568C9; }
         """)
         self.search_input.textChanged.connect(self._render_rows)
-        self.low_only = QComboBox()
+        self.low_only = GlassComboBox()
         self.low_only.addItem("Todos los productos", False)
         self.low_only.addItem("Solo stock bajo", True)
-        self.low_only.setStyleSheet("""
-            QComboBox {
-                background:rgba(255,255,255,210); color:#30263A;
-                border:1px solid rgba(215,201,231,220); border-radius:10px;
-                padding:6px 10px; min-height:34px; min-width:145px;
-            }
-            QComboBox QAbstractItemView { background:white; color:#30263A; selection-background-color:#EDE3F8; }
-        """)
+        self.low_only.setCurrentIndex(0)
+        self.low_only.setMinimumWidth(175)
         self.low_only.currentIndexChanged.connect(self._render_rows)
         filters_layout.addWidget(self.search_input, 1)
         filters_layout.addWidget(self.low_only)
