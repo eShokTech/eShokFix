@@ -415,12 +415,12 @@ class NotificationDock(GlassCard):
         self.set_anchor_rect(anchor_rect)
         self.raise_()
 
-        anchor_x = anchor_rect.center().x()
         anchor_bottom = anchor_rect.bottom()
-        target_x = anchor_x - target_rect.width() // 2
 
-        # La superficie nace literalmente debajo de la campana:
-        # misma X final, ancho fijo, altura cero y despliegue hacia abajo.
+        # Respetamos la posición ya calculada según los límites de la ventana.
+        # La animación conserva esa X, en lugar de recentrar el panel sobre la
+        # campana y desplazarlo fuera del espacio que se acaba de medir.
+        target_x = target_rect.x()
         start_rect = QRect(
             target_x,
             anchor_bottom - 2,
@@ -429,7 +429,7 @@ class NotificationDock(GlassCard):
         )
         end_rect = QRect(
             target_x,
-            anchor_bottom + 2,
+            target_rect.y(),
             target_rect.width(),
             target_rect.height(),
         )
