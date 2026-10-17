@@ -128,7 +128,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         title = QLabel("POS Técnico")
         title.setObjectName("Title")
         subtitle = QLabel(
-            "Costos internos de la reparación. No se muestran al cliente."
+            "Resumen interno del taller. Esta información no aparece en el ticket del cliente."
         )
         subtitle.setObjectName("Subtitle")
         subtitle.setWordWrap(True)
@@ -456,7 +456,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         layout.setContentsMargins(16, 14, 16, 14)
         layout.setSpacing(8)
 
-        title = QLabel("CÁLCULO DE RESULTADO")
+        title = QLabel("RESUMEN DE GANANCIA")
         title.setObjectName("SectionTitle")
         layout.addWidget(title)
 
@@ -651,6 +651,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._qty = qty
         row._cost = cost
         row._repair_item_id = self.repair_items[0]["id"] if self.repair_items else None
+        row._last_source = "INVENTORY"
 
         source.currentIndexChanged.connect(lambda _=0, r=row: self._refresh_part_row(r))
         self.part_rows.append(row)
@@ -745,7 +746,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._refresh_totals()
 
     def _refresh_part_row(self, row):
-        inventory_source = row._source.currentData() == "INVENTORY"
+        source_type = row._source.currentData()
+        inventory_source = source_type == "INVENTORY"
+        if source_type != row._last_source:
+            if source_type == "SUPPLIER":
+                row._name.clear()
+                row._provider.clear()
+                row._cost.setValue(0)
+            row._last_source = source_type
         row._inventory_panel.setVisible(inventory_source)
         row._details_panel.setVisible(inventory_source)
         row._supplier_panel.setVisible(not inventory_source)
