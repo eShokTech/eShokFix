@@ -437,6 +437,21 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.calculated_hint.setWordWrap(True)
         layout.addWidget(self.calculated_hint)
 
+        notes_title = QLabel("NOTA INTERNA (OPCIONAL)")
+        notes_title.setObjectName("SectionHint")
+        notes_title.setStyleSheet("font-weight:700;")
+        layout.addWidget(notes_title)
+
+        self.notes_input = QLineEdit()
+        self.notes_input.setPlaceholderText(
+            "Ej. pieza reutilizada, detalle técnico o incidencia"
+        )
+        self.notes_input.setMaxLength(500)
+        self.notes_input.setToolTip(
+            "Nota interna del taller. No se muestra al cliente."
+        )
+        layout.addWidget(self.notes_input)
+
         self._refresh_totals()
         return card
 
@@ -847,7 +862,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 pricing_method=self.pricing_method,
                 profit_value=self.pricing_value,
                 costs=costs,
-                notes="",
+                notes=self.notes_input.text().strip(),
                 created_by=(self.user or {}).get("id"),
                 close=True,
                 part_usages=parts,
