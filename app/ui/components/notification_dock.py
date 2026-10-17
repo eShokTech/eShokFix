@@ -29,7 +29,9 @@ class SwipeNotificationRow(QWidget):
         # La altura debe crecer con el texto. Un alto fijo cortaba el mensaje
         # y hacía parecer que dos notificaciones se montaban una sobre otra.
         self.setMinimumHeight(92)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        row_policy = QSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Minimum)
+        row_policy.setHeightForWidth(True)
+        self.setSizePolicy(row_policy)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(
             "background: rgba(255,255,255,176); border: 1px solid rgba(205,190,221,125);"
@@ -106,6 +108,12 @@ class SwipeNotificationRow(QWidget):
 
     def _title_text(self):
         return ("• " if not self.notification.read else "") + self.notification.title
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, width):
+        return self.height_for_width(width)
 
     def height_for_width(self, width):
         """Calcula el alto real según las líneas envueltas, sin recortar texto."""
