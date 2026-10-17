@@ -846,57 +846,40 @@ class RepairTechnicalPOSDialog(GlassDialog):
         )
         return round(part_cost + cost_total, 2)
 
+    def _sale_amount(self):
+        operation_id = (self.checkout_result or {}).get("financial_operation_id")
+        if operation_id is not None:
+            connection = get_connection()
+            try:
+                row = connection.execute(
+                    "SELECT total FROM financial_operations WHERE id = ?",
+                    (operation_id,),
+                ).fetchone()
+                if row is not None:
+                    return float(row[0] or 0)
+            except Exception:
+                # Si se abre desde Corte sin una operación comercial asociada,
+                # se conserva el precio registrado en el expediente.
+                pass
+            finally:
+                connection.close()
+        return float(self.order.price or 0)
+
     def _refresh_totals(self):
         if not hasattr(self, "pricing_rule_label"):
             return
 
-        direct = self._direct_cost_preview()
-        sale = float(self.order.price or 0)
-        method = self.pricing_method
-        value = self.pricing_value
+        costs = self._direct_cost_preview()
+        sale = self._sale_amount()
+        profit = sale - costs
 
-        self.cost_metric.setText("$ {:,.2f}".format(direct))
+        self.cost_metric.setText("$ {:,.2f}".format(costs))
         self.sale_metric.setText("$ {:,.2f}".format(sale))
-        result = sale - direct
-        self.result_metric.setText("$ {:,.2f}".format(result))
-
-        if method == PRICING_FIXED_PROFIT:
-            self.pricing_rule_label.setText(
-                "Regla configurada: costo + ganancia fija de $ {:,.2f}.".format(value)
-            )
-            suggested = direct + value
-            self.calculated_hint.setText(
-                "El sistema calcularía una venta de $ {:,.2f} con esa regla. "
-                "El precio ya cobrado permanece histórico.".format(suggested)
-            )
-        elif method == PRICING_PERCENTAGE_PROFIT:
-            self.pricing_rule_label.setText(
-                "Regla configurada: costo + {}% de ganancia.".format(value)
-            )
-            suggested = direct * (1 + value / 100)
-            self.calculated_hint.setText(
-                "El sistema calcularía una venta de $ {:,.2f} con esa regla. "
-                "El precio ya cobrado permanece histórico.".format(suggested)
-            )
-        elif method == PRICING_PERCENTAGE_SALE:
-            self.pricing_rule_label.setText(
-                "Regla configurada: {}% de margen sobre la venta.".format(value)
-            )
-            if value >= 100:
-                suggested = 0
-            else:
-                suggested = direct / (1 - value / 100)
-            self.calculated_hint.setText(
-                "El sistema calcularía una venta de $ {:,.2f} con ese margen. "
-                "El precio ya cobrado permanece histórico.".format(suggested)
-            )
-        else:
-            self.pricing_rule_label.setText(
-                "Regla configurada: costos directos y resultado real."
-            )
-            self.calculated_hint.setText(
-                "Resultado real = venta - costos directos. Puede ser positivo o negativo."
-            )
+        self.result_metric.setText("$ {:,.2f}".format(profit))
+        self.calculated_hint.setText(
+            "Ganancia estimada: total cobrado menos costo de piezas y gastos extra. "
+            "La mano de obra se registra como ganancia del negocio."
+        )
 
     def _finalize(self):
         evidence_count = get_service_order_evidence_count(self.order_id)
