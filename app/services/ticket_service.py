@@ -240,13 +240,19 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
                             "PRAGMA table_info(service_order_warranties)"
                         ).fetchall()
                     }
-                    warranty_column = (
-                        "labor_warranty_days"
-                        if "labor_warranty_days" in warranty_columns
-                        else "warranty_days"
-                    )
+                    if (
+                        "labor_warranty_days" in warranty_columns
+                        and "warranty_days" in warranty_columns
+                    ):
+                        warranty_expression = (
+                            "COALESCE(NULLIF(labor_warranty_days, 0), warranty_days, 0)"
+                        )
+                    elif "labor_warranty_days" in warranty_columns:
+                        warranty_expression = "COALESCE(labor_warranty_days, 0)"
+                    else:
+                        warranty_expression = "COALESCE(warranty_days, 0)"
                     warranty_row = connection.execute(
-                        "SELECT COALESCE(" + warranty_column + ", 0) "
+                        "SELECT " + warranty_expression + " "
                         "FROM service_order_warranties "
                         "WHERE service_order_id = ? ORDER BY id DESC LIMIT 1",
                         (row[12],),
