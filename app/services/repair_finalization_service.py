@@ -451,15 +451,13 @@ def finalize_repair(
             labor_warranty_days = warranty_days
             piece_warranty_days = warranty_days
             if piece_source == PART_EXTERNAL:
-                from app.services.warranty_service import get_external_piece_warranty_days
-                piece_warranty_days = get_external_piece_warranty_days()
+                # La pieza del cliente no recibe garantía de pieza del taller.
+                # La garantía de mano de obra se mantiene según la regla aplicada.
+                piece_warranty_days = 0
                 warranty_notes += (
-                    "\n\nPieza proporcionada por el cliente: "
-                    + (
-                        f"garantía de pieza {piece_warranty_days} días."
-                        if piece_warranty_days > 0
-                        else "garantía de pieza N/A."
-                    )
+                    "\n\nPieza proporcionada por el cliente. "
+                    "La garantía, si aplica, cubre únicamente la mano de obra. "
+                    "El cliente asume la responsabilidad por defectos de fábrica de la pieza."
                 )
 
             warranty = apply_final_warranty(
@@ -484,6 +482,20 @@ def finalize_repair(
             """,
             (warranty_days if warranty_applies else 0, service_order_id),
         )
+
+        # Conserva esta selección incluso si el servicio no tiene garantía,
+        # porque la advertencia también debe aparecer en el ticket.
+        order_columns = {
+            column[1]
+            for column in connection.execute(
+                "PRAGMA table_info(service_orders)"
+            ).fetchall()
+        }
+        if "customer_provided_piece" in order_columns:
+            connection.execute(
+                "UPDATE service_orders SET customer_provided_piece = ? WHERE id = ?",
+                (1 if piece_source == PART_EXTERNAL else 0, service_order_id),
+            )
 
         closed_operation = financial_service.close_operation(
             operation.id,
