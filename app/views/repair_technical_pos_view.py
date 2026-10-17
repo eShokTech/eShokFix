@@ -661,8 +661,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._repair_item_id = self.repair_items[0]["id"] if self.repair_items else None
         row._last_source = "INVENTORY"
 
-        source_inventory.clicked.connect(lambda r=row: self._set_part_source(r, "INVENTORY"))
-        source_supplier.clicked.connect(lambda r=row: self._set_part_source(r, "SUPPLIER"))
+        source_inventory.clicked.connect(lambda _checked=False, r=row: self._set_part_source(r, "INVENTORY"))
+        source_supplier.clicked.connect(lambda _checked=False, r=row: self._set_part_source(r, "SUPPLIER"))
         self.part_rows.append(row)
         self.parts_container.addWidget(row)
         self._refresh_part_search(row)
