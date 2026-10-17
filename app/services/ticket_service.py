@@ -53,6 +53,7 @@ class TicketData:
     service_order_folio: str = ""
     device_description: str = ""
     customer_provided_piece: bool = False
+    labor_warranty_days: int = 0
 
 
 def get_ticket_width() -> str:
@@ -173,6 +174,7 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
         service_folio = ""
         device_description = ""
         customer_provided_piece = False
+        labor_warranty_days = 0
 
         if operation_type == "VENTA":
             rows = connection.execute(
@@ -201,19 +203,19 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
                     "PRAGMA table_info(service_orders)"
                 ).fetchall()
             }
-            has_customer_piece_flag = "customer_provided_piece" in service_columns
-            customer_piece_sql = (
-                ", COALESCE(so.customer_provided_piece, 0)"
-                if has_customer_piece_flag else ""
-            )
+            extra_columns = []
+            if "warranty_days" in service_columns:
+                extra_columns.append("COALESCE(so.warranty_days, 0)")
+            if "customer_provided_piece" in service_columns:
+                extra_columns.append("COALESCE(so.customer_provided_piece, 0)")
+            extra_sql = ", " + ", ".join(extra_columns) if extra_columns else ""
             service = connection.execute(
                 """
-                SELECT so.folio, d.brand, d.model
-                {customer_piece_sql}
+                SELECT so.folio, d.brand, d.model{extra_sql}
                 FROM service_orders so
                 LEFT JOIN devices d ON d.id = so.device_id
                 WHERE so.id = ?
-                """.format(customer_piece_sql=customer_piece_sql),
+                """.format(extra_sql=extra_sql),
                 (row[12],),
             ).fetchone()
             if service:
@@ -221,8 +223,36 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
                 device_description = " ".join(
                     part for part in (service[1], service[2]) if part
                 )
-                if has_customer_piece_flag and len(service) > 3:
-                    customer_provided_piece = bool(service[3])
+                extra_index = 3
+                if "warranty_days" in service_columns:
+                    labor_warranty_days = max(int(service[extra_index] or 0), 0)
+                    extra_index += 1
+                if "customer_provided_piece" in service_columns:
+                    customer_provided_piece = bool(service[extra_index])
+                # La garantía oficial, cuando existe, es la fuente principal.
+                warranty_table = connection.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='service_order_warranties'"
+                ).fetchone()
+                if warranty_table:
+                    warranty_columns = {
+                        column[1]
+                        for column in connection.execute(
+                            "PRAGMA table_info(service_order_warranties)"
+                        ).fetchall()
+                    }
+                    warranty_column = (
+                        "labor_warranty_days"
+                        if "labor_warranty_days" in warranty_columns
+                        else "warranty_days"
+                    )
+                    warranty_row = connection.execute(
+                        "SELECT COALESCE(" + warranty_column + ", 0) "
+                        "FROM service_order_warranties "
+                        "WHERE service_order_id = ? ORDER BY id DESC LIMIT 1",
+                        (row[12],),
+                    ).fetchone()
+                    if warranty_row:
+                        labor_warranty_days = max(int(warranty_row[0] or 0), 0)
             items = [
                 TicketItem(
                     name="Reparación",
@@ -249,6 +279,7 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
             service_order_folio=service_folio,
             device_description=device_description,
             customer_provided_piece=customer_provided_piece,
+            labor_warranty_days=labor_warranty_days,
         )
     finally:
         if owns_connection:
@@ -287,6 +318,13 @@ def render_ticket_html(
         html.append(f'<div><b>Tel:</b> {escape(ticket.client_phone)}</div>')
     if ticket.device_description:
         html.append(f'<div><b>Equipo:</b> {escape(ticket.device_description)}</div>')
+    if ticket.labor_warranty_days > 0:
+        html.append(
+            '<div style="margin-top:6px;padding:4px;border:1px solid #999;font-size:8.5pt;">'
+            '<b>GARANTÍA DE MANO DE OBRA: '
+            + str(ticket.labor_warranty_days)
+            + ' días</b></div>'
+        )
     if ticket.customer_provided_piece:
         html.append(
             '<div style="margin-top:6px;padding:4px;border:1px solid #555;font-size:8.5pt;">'
