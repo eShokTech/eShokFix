@@ -243,6 +243,7 @@ class NotificationDock(GlassCard):
     def __init__(self, parent=None):
         super().__init__(parent, radius=24, shadow=True, tint="soft")
         self.setObjectName("notificationDock")
+        # El tamaño definitivo se adapta al espacio real disponible en la ventana.
         self.setFixedSize(365, 520)
         self._anchor_rect = QRect()
         self._animation = None
@@ -315,30 +316,32 @@ class NotificationDock(GlassCard):
             self.list_widget.addItem(item)
             return
 
+        # Medimos el viewport real, no el ancho total del panel ni un ancho
+        # previo a que Qt termine de aplicar márgenes y barra de desplazamiento.
+        viewport_width = max(1, self.list_widget.viewport().width())
+        side_margin = 12
+        card_width = max(1, viewport_width - (side_margin * 2))
+
         for notification in notifications:
             item = QListWidgetItem()
-            # Dejamos margen simétrico para que las tarjetas no queden
-            # pegadas a un costado ni parezcan desplazadas a la derecha.
-            viewport_width = max(0, self.list_widget.viewport().width())
-            row_width = max(220, viewport_width - 24)
             row = SwipeNotificationRow(notification)
-            row_height = max(92, row.height_for_width(row_width))
+            row.setFixedWidth(card_width)
+            row_height = max(92, row.height_for_width(card_width))
             row.setFixedHeight(row_height)
-            row.setMinimumWidth(0)
             row.setSizePolicy(
-                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed,
                 QSizePolicy.Policy.Fixed,
             )
 
-            # QListWidget coloca el widget personalizado desde el borde
-            # izquierdo del item. El contenedor agrega exactamente el mismo
-            # margen a ambos lados y mantiene la tarjeta centrada.
+            # El widget contenedor ocupa todo el item; la tarjeta tiene un
+            # ancho calculado y se centra explícitamente, sin depender del
+            # tamaño que QListWidget decida asignar al widget personalizado.
             row_container = QWidget()
             row_layout = QHBoxLayout(row_container)
-            row_layout.setContentsMargins(12, 0, 12, 0)
+            row_layout.setContentsMargins(side_margin, 0, side_margin, 0)
             row_layout.setSpacing(0)
-            row_layout.addWidget(row, 1)
-            item.setSizeHint(QSize(viewport_width, row_height))
+            row_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
+            item.setSizeHint(QSize(viewport_width, row_height + 6))
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row_container)
             row.open_requested.connect(self._open_row)
