@@ -79,7 +79,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._build_ui()
         if not self.customer_provided_piece:
             self._add_part_row()
-        self._add_cost_row("Ganancia por mano de obra")
         if self.part_rows:
             # Muchos lectores de código de barras escriben como teclado:
             # dejamos listo el buscador al abrir el POS Técnico.
@@ -183,7 +182,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
         body_layout.addWidget(self.details_host)
 
         body_layout.addWidget(self._build_parts_card())
-        body_layout.addWidget(self._build_costs_card())
         body_layout.addWidget(self._build_calculation_card())
         body_layout.addStretch()
 
@@ -474,14 +472,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         rule.hide()
 
         metrics = QHBoxLayout()
-        self.cost_metric = self._metric(metrics, "PIEZAS Y GASTOS")
+        self.cost_metric = self._metric(metrics, "COSTO DE PIEZAS")
         self.sale_metric = self._metric(metrics, "TOTAL COBRADO")
-        self.result_metric = self._metric(metrics, "GANANCIA ESTIMADA")
+        self.result_metric = self._metric(metrics, "TU GANANCIA")
         layout.addLayout(metrics)
 
         self.calculated_hint = QLabel(
-            "Ganancia estimada = total cobrado − costo de piezas − gastos extra. "
-            "La mano de obra se registra como ganancia del negocio."
+            "Tu ganancia se calcula restando únicamente el costo de las piezas utilizadas. "
+            "No necesitas registrar pegamento, cinta ni consumibles habituales."
         )
         self.calculated_hint.setObjectName("SectionHint")
         self.calculated_hint.setWordWrap(True)
@@ -877,33 +875,17 @@ class RepairTechnicalPOSDialog(GlassDialog):
         return usages
 
     def _collect_costs(self):
-        costs = []
-        for row in self.cost_rows:
-            label = row._label.text().strip()
-            amount = float(row._amount.value())
-            if not label and amount <= 0:
-                continue
-            if not label:
-                raise ValueError("Cada costo directo requiere un concepto.")
-            costs.append({
-                "concept_type": row._concept_type,
-                "label": label,
-                "amount": amount,
-                "repair_item_id": row._repair.currentData(),
-            })
-        return costs
+        # El POS Técnico no pide capturar consumibles ni gastos cotidianos.
+        # Solo se registran piezas reales mediante _collect_parts().
+        return []
 
     def _direct_cost_preview(self):
         part_cost = 0.0
         for row in self.part_rows:
             qty = row._qty.value()
             part_cost += qty * row._cost.value()
-        cost_total = sum(
-            row._amount.value()
-            for row in self.cost_rows
-            if row._concept_type != "LABOR"
-        )
-        return round(part_cost + cost_total, 2)
+        # Consumibles habituales están incluidos en el precio del trabajo.
+        return round(part_cost, 2)
 
     def _sale_amount(self):
         operation_id = (self.checkout_result or {}).get("financial_operation_id")
@@ -936,8 +918,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.sale_metric.setText("$ {:,.2f}".format(sale))
         self.result_metric.setText("$ {:,.2f}".format(profit))
         self.calculated_hint.setText(
-            "Ganancia estimada: total cobrado menos costo de piezas y gastos extra. "
-            "La mano de obra se registra como ganancia del negocio."
+            "Total cobrado menos costo de las piezas utilizadas. "
+            "Los consumibles habituales no se registran por separado."
         )
 
     def _finalize(self):
@@ -985,8 +967,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         message = (
             "{} fue completada en POS Técnico.\n"
-            "Costo directo: $ {:,.2f}\n"
-            "Resultado real: $ {:,.2f}\n\n"
+            "Costo de piezas: $ {:,.2f}\n"
+            "Ganancia del técnico/taller: $ {:,.2f}\n\n"
             "La venta y la garantía ya estaban cerradas en POS Reparación."
         ).format(
             self.order.folio,
