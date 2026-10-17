@@ -1,6 +1,7 @@
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QComboBox, QSpinBox,
-    QDoubleSpinBox, QCheckBox, QWidget, QScrollArea, QFrame
+    QDoubleSpinBox, QCheckBox, QWidget, QScrollArea, QFrame,
+    QListWidget, QListWidgetItem
 )
 from PySide6.QtCore import Qt
 
@@ -59,7 +60,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._apply_style()
         self._build_ui()
         self._add_part_row()
-        self._add_cost_row("Mano de obra")
+        self._add_cost_row("Ganancia por mano de obra")
 
     def _apply_style(self):
         self.setStyleSheet("""
@@ -359,7 +360,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         title = QLabel("PIEZAS Y MATERIALES")
         title.setObjectName("SectionTitle")
         hint = QLabel(
-            "Inventario compartido con POS Normal. Consumo y merma se descuentan únicamente al finalizar."
+            "Busca por código de barras, código de pieza, nombre o categoría. "
+            "El costo se carga automáticamente desde el inventario."
         )
         hint.setObjectName("SectionHint")
         title_box.addWidget(title)
@@ -385,10 +387,11 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         head = QHBoxLayout()
         title_box = QVBoxLayout()
-        title = QLabel("MANO DE OBRA Y OTROS COSTOS")
+        title = QLabel("GANANCIA POR MANO DE OBRA Y GASTOS")
         title.setObjectName("SectionTitle")
         hint = QLabel(
-            "La mano de obra es ingreso del negocio. Aquí solo se registran además los costos directos reales de esta reparación."
+            "Registra cuánto ganas por la mano de obra. Agrega únicamente gastos extra, "
+            "como envío o consumibles. La mano de obra no se resta de la ganancia."
         )
         hint.setObjectName("SectionHint")
         hint.setWordWrap(True)
@@ -424,15 +427,19 @@ class RepairTechnicalPOSDialog(GlassDialog):
         rule.setObjectName("SectionHint")
         rule.setWordWrap(True)
         self.pricing_rule_label = rule
-        layout.addWidget(rule)
+        # La regla interna se conserva en el registro técnico, pero no se muestra al cajero.
+        rule.hide()
 
         metrics = QHBoxLayout()
-        self.cost_metric = self._metric(metrics, "COSTO DIRECTO")
-        self.sale_metric = self._metric(metrics, "VENTA")
-        self.result_metric = self._metric(metrics, "RESULTADO")
+        self.cost_metric = self._metric(metrics, "PIEZAS Y GASTOS")
+        self.sale_metric = self._metric(metrics, "TOTAL COBRADO")
+        self.result_metric = self._metric(metrics, "GANANCIA ESTIMADA")
         layout.addLayout(metrics)
 
-        self.calculated_hint = QLabel("")
+        self.calculated_hint = QLabel(
+            "Ganancia estimada = total cobrado − costo de piezas − gastos extra. "
+            "La mano de obra se registra como ganancia del negocio."
+        )
         self.calculated_hint.setObjectName("SectionHint")
         self.calculated_hint.setWordWrap(True)
         layout.addWidget(self.calculated_hint)
@@ -468,188 +475,244 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
     def _add_part_row(self):
         row = QWidget()
-        layout = QHBoxLayout(row)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(6)
+        row_layout = QVBoxLayout(row)
+        row_layout.setContentsMargins(0, 0, 0, 0)
+        row_layout.setSpacing(7)
 
+        header = QHBoxLayout()
         source = GlassComboBox()
-        source.addItem("Inventario", "INVENTORY")
-        source.addItem("Merma / daño", "SHRINKAGE")
-        source.addItem("Pieza externa", "EXTERNAL")
+        source.addItem("Pieza de inventario", "INVENTORY")
         source.addItem("Pieza de proveedor", "SUPPLIER")
-        source.currentIndexChanged.connect(
-            lambda _=0, r=row: self._refresh_part_row(r)
-        )
-        layout.addWidget(source, 1)
+        source.setMinimumWidth(190)
+        header.addWidget(source, 2)
 
-        repair_combo = GlassComboBox()
-        self._fill_repair_combo(repair_combo)
-        repair_combo.currentIndexChanged.connect(
-            lambda _=0, r=row: self._refresh_part_search(r)
-        )
-        layout.addWidget(repair_combo, 2)
-
-        search = QLineEdit()
-        search.setPlaceholderText("Buscar pieza por nombre / SKU")
-        search.textChanged.connect(
-            lambda _text, r=row: self._refresh_part_search(r)
-        )
-        layout.addWidget(search, 2)
-
-        item = GlassComboBox()
-        layout.addWidget(item, 2)
-
-        name = QLineEdit()
-        name.setPlaceholderText("Nombre de pieza externa")
-        name.hide()
-        layout.addWidget(name, 2)
-
-        provider = QLineEdit()
-        provider.setPlaceholderText("Proveedor")
-        provider.hide()
-        layout.addWidget(provider, 1)
-
+        qty_label = QLabel("Cantidad")
         qty = QSpinBox()
         qty.setRange(1, 999)
         qty.setValue(1)
+        qty.setToolTip("Cantidad de piezas utilizadas")
         qty.valueChanged.connect(lambda _=0: self._refresh_totals())
-        layout.addWidget(qty)
+        header.addWidget(qty_label)
+        header.addWidget(qty)
 
+        cost_box = QVBoxLayout()
+        cost_label = QLabel("Costo por pieza")
+        cost_label.setObjectName("SectionHint")
         cost = QDoubleSpinBox()
         cost.setRange(0, 100000000)
         cost.setDecimals(2)
         cost.setPrefix("$ ")
         cost.setValue(0)
+        cost.setToolTip("Costo que pagó el taller por cada pieza")
         cost.valueChanged.connect(lambda _=0: self._refresh_totals())
-        layout.addWidget(cost)
+        cost_box.addWidget(cost_label)
+        cost_box.addWidget(cost)
+        header.addLayout(cost_box)
 
         remove = GlassButton("×", variant=GlassButton.SECONDARY)
         remove.setMinimumWidth(34)
+        remove.setToolTip("Quitar esta pieza")
         remove.clicked.connect(lambda _=False, r=row: self._remove_part_row(r))
-        layout.addWidget(remove)
+        header.addWidget(remove)
+        row_layout.addLayout(header)
+
+        body = QHBoxLayout()
+        body.setSpacing(10)
+
+        inventory_panel = QWidget()
+        inventory_layout = QVBoxLayout(inventory_panel)
+        inventory_layout.setContentsMargins(0, 0, 0, 0)
+        inventory_layout.setSpacing(5)
+        search = QLineEdit()
+        search.setPlaceholderText("Escanea o escribe código, nombre o categoría")
+        search.setClearButtonEnabled(True)
+        search.setToolTip("Puedes escanear el código de barras directamente aquí.")
+        search.textChanged.connect(lambda _text, r=row: self._refresh_part_search(r))
+        search.returnPressed.connect(lambda r=row: self._select_first_matching_inventory(r))
+        inventory_layout.addWidget(search)
+
+        results = QListWidget()
+        results.setObjectName("InventorySearchResults")
+        results.setSelectionMode(QListWidget.SelectionMode.SingleSelection)
+        results.setUniformItemSizes(True)
+        results.setMaximumHeight(5 * 34 + 8)
+        results.setMinimumHeight(5 * 30)
+        results.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        results.setStyleSheet(
+            "QListWidget#InventorySearchResults { background:rgba(255,255,255,175); "
+            "border:1px solid rgba(220,207,234,225); border-radius:10px; "
+            "padding:3px; color:#2A2233; }"
+            "QListWidget#InventorySearchResults::item { padding:6px; border-radius:6px; }"
+            "QListWidget#InventorySearchResults::item:selected { "
+            "background:#EDE2FA; color:#4C2D70; }"
+        )
+        results.currentItemChanged.connect(
+            lambda current, _previous, r=row: self._inventory_selection_changed(r, current)
+        )
+        inventory_layout.addWidget(results)
+        body.addWidget(inventory_panel, 3)
+
+        details = QFrame()
+        details.setObjectName("SelectedPieceDetails")
+        details.setStyleSheet(
+            "QFrame#SelectedPieceDetails { background:rgba(246,241,252,170); "
+            "border:1px solid rgba(202,180,228,190); border-radius:12px; }"
+            "QLabel { background:transparent; border:none; }"
+        )
+        details_layout = QVBoxLayout(details)
+        details_layout.setContentsMargins(12, 10, 12, 10)
+        details_layout.setSpacing(5)
+        details_heading = QLabel("PIEZA SELECCIONADA")
+        details_heading.setObjectName("SectionHint")
+        details_heading.setStyleSheet("font-weight:700;")
+        selected_name = QLabel("Busca y selecciona una pieza")
+        selected_name.setWordWrap(True)
+        selected_name.setStyleSheet("color:#352644;font-size:13px;font-weight:700;")
+        selected_stock = QLabel("")
+        selected_stock.setObjectName("SectionHint")
+        selected_cost = QLabel("")
+        selected_cost.setStyleSheet("color:#6C4AB6;font-size:17px;font-weight:800;")
+        details_layout.addWidget(details_heading)
+        details_layout.addWidget(selected_name)
+        details_layout.addWidget(selected_stock)
+        details_layout.addWidget(selected_cost)
+        details_layout.addStretch()
+        body.addWidget(details, 2)
+
+        supplier_panel = QWidget()
+        supplier_layout = QVBoxLayout(supplier_panel)
+        supplier_layout.setContentsMargins(0, 0, 0, 0)
+        supplier_layout.setSpacing(7)
+        name = QLineEdit()
+        name.setPlaceholderText("Nombre de la pieza que se va a pedir")
+        provider = QLineEdit()
+        provider.setPlaceholderText("Nombre del proveedor")
+        supplier_layout.addWidget(name)
+        supplier_layout.addWidget(provider)
+        supplier_note = QLabel(
+            "Captura el costo que pagará el taller. Esta pieza no se descuenta del inventario."
+        )
+        supplier_note.setObjectName("SectionHint")
+        supplier_note.setWordWrap(True)
+        supplier_layout.addWidget(supplier_note)
+        body.addWidget(supplier_panel, 3)
 
         row._source = source
-        row._repair = repair_combo
         row._search = search
-        row._item = item
+        row._results = results
+        row._inventory_panel = inventory_panel
+        row._details_panel = details
+        row._selected_name = selected_name
+        row._selected_stock = selected_stock
+        row._selected_cost = selected_cost
+        row._supplier_panel = supplier_panel
         row._name = name
         row._provider = provider
         row._qty = qty
         row._cost = cost
+        row._repair_item_id = self.repair_items[0]["id"] if self.repair_items else None
 
+        source.currentIndexChanged.connect(lambda _=0, r=row: self._refresh_part_row(r))
         self.part_rows.append(row)
         self.parts_container.addWidget(row)
-        self._populate_inventory(row)
+        self._refresh_part_search(row)
         self._refresh_part_row(row)
         self._refresh_totals()
 
-    def _populate_inventory(self, row):
-        row._item.clear()
-        for inv in self.inventory:
-            row._item.addItem(
-                "[{}] {} · {} pzas".format(
-                    inv.sku or "SIN SKU",
-                    inv.name,
-                    int(inv.stock) if inv.stock.is_integer() else inv.stock,
-                ),
-                inv.id,
-            )
-
-    def _repair_inventory_keywords(self, row=None):
-        item_id = row._repair.currentData() if row is not None else self.repair_items[0]["id"]
-        repair_item = next(
-            (item for item in self.repair_items if item["id"] == item_id),
-            self.repair_items[0],
-        )
-        repair = (
-            get_repair_type(repair_item["repair_type_id"])
-            if repair_item["repair_type_id"] else None
-        )
-        if repair is None:
-            text = repair_item["description"] or ""
-        else:
-            text = "{} {}".format(repair.code or "", repair.name or "").upper()
-            if repair_item["repair_variant_id"]:
-                variant = next(
-                    (x for x in repair.variants if x.id == repair_item["repair_variant_id"]),
-                    None,
-                )
-                if variant:
-                    text += " " + (variant.code or "") + " " + variant.name
-        if any(x in text for x in ("PANTALL", "DISPLAY", "LCD", "OLED")):
-            return ("PANTALL", "DISPLAY", "LCD", "OLED")
-
-        if any(x in text for x in ("CENTRO_CARGA", "CENTRO DE CARGA", "CARGA")):
-            # La variante de centro de carga restringe la búsqueda cuando existe.
-            if "TIPO C" in text or "TYPE C" in text:
-                return ("CARGA", "USB-C", "TYPE C", "TIPO C")
-            if "V8" in text:
-                return ("CARGA", "V8", "MICRO USB")
-            if "PIN" in text:
-                return ("CARGA", "PIN")
-            if "PIEZA COMPLETA" in text or "COMPLETA" in text:
-                return ("CENTRO", "CARGA", "COMPLETA")
-            return ("CENTRO", "CARGA", "USB", "TYPE C", "TIPO C", "V8", "PIN")
-
-        if any(x in text for x in ("BATER",)):
-            return ("BATER",)
-
-        if any(x in text for x in ("SOFTWARE", "SOFT")):
-            return ("SOFTWARE", "SOFT")
-
-        return ()
-
     def _refresh_part_search(self, row):
-        if row._source.currentData() not in {"INVENTORY", "SHRINKAGE"}:
-            return
-        query = row._search.text().strip().upper()
-        keywords = self._repair_inventory_keywords(row)
-        current = row._item.currentData()
-
-        row._item.blockSignals(True)
-        row._item.clear()
+        query = row._search.text().strip().casefold()
+        current_id = (
+            row._results.currentItem().data(Qt.ItemDataRole.UserRole)
+            if row._results.currentItem() else None
+        )
+        row._results.blockSignals(True)
+        row._results.clear()
+        matches = []
         for inv in self.inventory:
             haystack = " ".join(
-                str(x or "") for x in (inv.sku, inv.name, inv.category)
-            ).upper()
-            if keywords and not any(k in haystack for k in keywords):
-                continue
+                str(value or "") for value in (
+                    inv.sku, inv.name, inv.category, inv.description
+                )
+            ).casefold()
             if query and query not in haystack:
                 continue
-            row._item.addItem(
-                "{} · {} pzas".format(
-                    inv.name,
-                    int(inv.stock) if inv.stock.is_integer() else inv.stock,
-                ),
-                inv.id,
+            matches.append(inv)
+
+        exact_sku = next(
+            (inv for inv in matches if query and inv.sku.casefold() == query),
+            None,
+        )
+        for inv in matches:
+            stock = int(inv.stock) if float(inv.stock).is_integer() else inv.stock
+            label = "{}  ·  {} pzas".format(inv.name, stock)
+            if inv.sku:
+                label = "{}  |  {}".format(inv.sku, label)
+            item = QListWidgetItem(label)
+            item.setData(Qt.ItemDataRole.UserRole, inv.id)
+            item.setToolTip(
+                "{}\nCategoría: {}\nCódigo: {}\nExistencia: {}\nCosto: $ {:,.2f}".format(
+                    inv.name, inv.category or "General", inv.sku or "Sin código",
+                    stock, float(inv.unit_cost or 0),
+                )
             )
-        index = row._item.findData(current)
-        if index >= 0:
-            row._item.setCurrentIndex(index)
-        row._item.blockSignals(False)
+            row._results.addItem(item)
+
+        selected_index = -1
+        wanted_id = exact_sku.id if exact_sku else current_id
+        if wanted_id is not None:
+            for i in range(row._results.count()):
+                if row._results.item(i).data(Qt.ItemDataRole.UserRole) == wanted_id:
+                    selected_index = i
+                    break
+        if selected_index < 0 and row._results.count() == 1:
+            selected_index = 0
+        if selected_index >= 0:
+            row._results.setCurrentRow(selected_index)
+        row._results.blockSignals(False)
+        self._inventory_selection_changed(row, row._results.currentItem())
+        self._refresh_totals()
+
+    def _select_first_matching_inventory(self, row):
+        current = row._results.currentItem()
+        if current is None and row._results.count():
+            row._results.setCurrentRow(0)
+            current = row._results.currentItem()
+        if current is not None:
+            self._inventory_selection_changed(row, current)
+
+    def _inventory_selection_changed(self, row, item):
+        if item is None:
+            row._selected_name.setText("No hay piezas que coincidan")
+            row._selected_stock.setText("Prueba con otro código, nombre o categoría.")
+            row._selected_cost.setText("")
+            row._cost.setValue(0)
+            return
+        item_id = item.data(Qt.ItemDataRole.UserRole)
+        inv = next((entry for entry in self.inventory if entry.id == item_id), None)
+        if inv is None:
+            return
+        stock = int(inv.stock) if float(inv.stock).is_integer() else inv.stock
+        row._selected_name.setText(inv.name)
+        row._selected_stock.setText(
+            "Categoría: {}\nExistencia: {} pzas\nCódigo: {}".format(
+                inv.category or "General", stock, inv.sku or "Sin código"
+            )
+        )
+        row._selected_cost.setText("Costo: $ {:,.2f}".format(float(inv.unit_cost or 0)))
+        row._cost.blockSignals(True)
+        row._cost.setValue(float(inv.unit_cost or 0))
+        row._cost.blockSignals(False)
         self._refresh_totals()
 
     def _refresh_part_row(self, row):
-        source_type = row._source.currentData()
-        external = source_type in {"EXTERNAL", "SUPPLIER"}
-        row._search.setVisible(not external)
-        row._item.setVisible(not external)
-        row._name.setVisible(external)
-        row._provider.setVisible(external)
-
-        if external:
-            row._name.setPlaceholderText(
-                "Nombre de pieza externa" if source_type == "EXTERNAL"
-                else "Nombre de pieza de proveedor"
-            )
-            row._provider.setPlaceholderText("Proveedor")
-            row._cost.setEnabled(True)
-        else:
-            selected = row._item.currentData()
-            inv = next((x for x in self.inventory if x.id == selected), None)
-            row._cost.setEnabled(False)
-            row._cost.setValue(float(inv.unit_cost) if inv else 0)
-
+        inventory_source = row._source.currentData() == "INVENTORY"
+        row._inventory_panel.setVisible(inventory_source)
+        row._details_panel.setVisible(inventory_source)
+        row._supplier_panel.setVisible(not inventory_source)
+        row._cost.setEnabled(not inventory_source)
+        if inventory_source:
+            self._inventory_selection_changed(row, row._results.currentItem())
         self._refresh_totals()
 
     def _remove_part_row(self, row):
@@ -677,7 +740,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         layout.addWidget(repair_combo, 2)
 
         label = QLineEdit()
-        label.setPlaceholderText("Concepto, por ejemplo: Mano de obra")
+        label.setPlaceholderText("Concepto del gasto, por ejemplo: Envío")
         label.setText(default_label)
         amount = QDoubleSpinBox()
         amount.setRange(0, 100000000)
@@ -715,13 +778,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         for row in self.part_rows:
             source = row._source.currentData()
             qty = int(row._qty.value())
-            if source in {"INVENTORY", "SHRINKAGE"}:
-                item_id = row._item.currentData()
+            if source == "INVENTORY":
+                item = row._results.currentItem()
+                item_id = item.data(Qt.ItemDataRole.UserRole) if item else None
                 if item_id is None:
-                    continue
+                    raise ValueError("Busca y selecciona una pieza del inventario.")
                 inv = next((x for x in self.inventory if x.id == item_id), None)
                 if inv is None:
-                    raise ValueError("Una pieza de inventario seleccionada ya no existe.")
+                    raise ValueError("La pieza seleccionada ya no existe en el inventario.")
                 usages.append({
                     "source_type": "INVENTORY",
                     "inventory_item_id": int(item_id),
@@ -729,25 +793,27 @@ class RepairTechnicalPOSDialog(GlassDialog):
                     "provider_name": "",
                     "piece_name": inv.name,
                     "unit_cost": float(inv.unit_cost),
-                    "repair_item_id": row._repair.currentData(),
-                    "usage_type": "SHRINKAGE" if source == "SHRINKAGE" else "PART",
+                    "repair_item_id": row._repair_item_id,
+                    "usage_type": "PART",
                 })
             else:
                 name = row._name.text().strip()
                 provider = row._provider.text().strip()
                 cost = float(row._cost.value())
                 if not name:
-                    raise ValueError("La pieza externa requiere nombre.")
+                    raise ValueError("Escribe el nombre de la pieza que se va a pedir.")
                 if not provider:
-                    raise ValueError("La pieza externa requiere proveedor.")
+                    raise ValueError("Escribe el nombre del proveedor.")
+                if cost <= 0:
+                    raise ValueError("Captura el costo de la pieza del proveedor.")
                 usages.append({
-                    "source_type": source,
+                    "source_type": "SUPPLIER",
                     "inventory_item_id": None,
                     "quantity": qty,
                     "provider_name": provider,
                     "piece_name": name,
                     "unit_cost": cost,
-                    "repair_item_id": row._repair.currentData(),
+                    "repair_item_id": row._repair_item_id,
                 })
         return usages
 
@@ -776,7 +842,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         cost_total = sum(
             row._amount.value()
             for row in self.cost_rows
-            if row._label.text().strip().casefold() != "mano de obra"
+            if row._concept_type != "LABOR"
         )
         return round(part_cost + cost_total, 2)
 
