@@ -44,6 +44,24 @@ class RepairTechnicalPOSDialog(GlassDialog):
         # No volvemos a bloquear por el estado visual del expediente aquí,
         # porque el cierre comercial y el cierre técnico son operaciones distintas.
 
+        self.customer_provided_piece = False
+        connection = get_connection()
+        try:
+            order_columns = {
+                column[1]
+                for column in connection.execute(
+                    "PRAGMA table_info(service_orders)"
+                ).fetchall()
+            }
+            if "customer_provided_piece" in order_columns:
+                piece_row = connection.execute(
+                    "SELECT customer_provided_piece FROM service_orders WHERE id = ?",
+                    (order_id,),
+                ).fetchone()
+                self.customer_provided_piece = bool(piece_row and piece_row[0])
+        finally:
+            connection.close()
+
         self.inventory = get_inventory_items()
         self.repair_items = get_repair_items(order_id)
         if not self.repair_items:
@@ -59,7 +77,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         self._apply_style()
         self._build_ui()
-        self._add_part_row()
+        if not self.customer_provided_piece:
+            self._add_part_row()
         self._add_cost_row("Ganancia por mano de obra")
 
     def _apply_style(self):
@@ -357,26 +376,46 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         head = QHBoxLayout()
         title_box = QVBoxLayout()
-        title = QLabel("PIEZAS Y MATERIALES")
+        title = QLabel(
+            "PIEZA PROPORCIONADA POR EL CLIENTE"
+            if self.customer_provided_piece else "PIEZAS Y MATERIALES"
+        )
         title.setObjectName("SectionTitle")
         hint = QLabel(
-            "Busca por código de barras, código de pieza, nombre o categoría. "
-            "El costo se carga automáticamente desde el inventario."
+            "La pieza la proporciona el cliente. No se registra como costo ni se descuenta del inventario."
+            if self.customer_provided_piece
+            else "Busca por código de barras, código de pieza, nombre o categoría. "
+                 "El costo se carga automáticamente desde el inventario."
         )
         hint.setObjectName("SectionHint")
+        hint.setWordWrap(True)
         title_box.addWidget(title)
         title_box.addWidget(hint)
         head.addLayout(title_box)
         head.addStretch()
-        add = GlassButton("+ Agregar pieza", variant=GlassButton.SECONDARY)
-        add.setMinimumWidth(125)
-        add.clicked.connect(self._add_part_row)
-        head.addWidget(add)
+        if not self.customer_provided_piece:
+            add = GlassButton("+ Agregar pieza", variant=GlassButton.SECONDARY)
+            add.setMinimumWidth(125)
+            add.clicked.connect(self._add_part_row)
+            head.addWidget(add)
         layout.addLayout(head)
 
         self.parts_container = QVBoxLayout()
         self.parts_container.setSpacing(7)
-        layout.addLayout(self.parts_container)
+        if self.customer_provided_piece:
+            customer_note = QLabel(
+                "Pieza proporcionada por el cliente\n"
+                "La garantía del taller, si aplica, corresponde únicamente a la mano de obra. "
+                "El cliente asume la responsabilidad por defectos de fábrica de la pieza."
+            )
+            customer_note.setWordWrap(True)
+            customer_note.setStyleSheet(
+                "color:#6A4A2F;background:rgba(255,244,225,180);"
+                "border:1px solid rgba(222,183,125,180);border-radius:10px;padding:10px;"
+            )
+            layout.addWidget(customer_note)
+        else:
+            layout.addLayout(self.parts_container)
         return card
 
     def _build_costs_card(self):
