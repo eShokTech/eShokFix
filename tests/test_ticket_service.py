@@ -232,3 +232,48 @@ def test_ticket_history_does_not_return_open_operations(monkeypatch, connection)
     monkeypatch.setattr(ticket_history_service, "get_connection", lambda: connection)
 
     assert ticket_history_service.search_ticket_history(folio="V-300") == []
+
+def test_repair_ticket_shows_labor_warranty_and_customer_piece_disclaimer(monkeypatch):
+    ticket = ticket_service.TicketData(
+        operation_id=7,
+        operation_number="R-007",
+        operation_type="REPARACION",
+        created_at="2026-10-17 10:00:00",
+        closed_at="2026-10-17 10:30:00",
+        client_name="Cliente",
+        client_phone="899",
+        currency_code="MXN",
+        subtotal=500,
+        discount=0,
+        total=500,
+        payments=[],
+        items=[
+            ticket_service.TicketItem(
+                name="Reparación",
+                quantity=1,
+                unit_price=500,
+                line_total=500,
+            )
+        ],
+        service_order_folio="R-007",
+        device_description="Motorola G",
+        customer_provided_piece=True,
+        labor_warranty_days=30,
+    )
+    monkeypatch.setattr(
+        ticket_service,
+        "get_setting",
+        lambda key, default="": default,
+    )
+
+    html = ticket_service.render_ticket_html(
+        ticket,
+        width_mm=58,
+        footer_text="",
+    )
+
+    assert "GARANTÍA DE MANO DE OBRA: 30 días" in html
+    assert "PIEZA PROPORCIONADA POR EL CLIENTE" in html
+    assert "defectos de fábrica" in html
+    assert "únicamente la mano de obra" in html
+
