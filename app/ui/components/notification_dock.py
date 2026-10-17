@@ -251,16 +251,25 @@ class NotificationDock(GlassCard):
         root.setSpacing(10)
 
         header = QHBoxLayout()
+        header.setSpacing(0)
+
+        # Reserva a la izquierda el mismo ancho que ocupa el botón de cierre
+        # a la derecha, para centrar el título respecto al panel completo.
+        left_balance = QWidget()
+        left_balance.setFixedWidth(32)
+        header.addWidget(left_balance)
+
         title_box = QVBoxLayout()
         title_box.setSpacing(1)
         title = QLabel("Notificaciones")
+        title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet("color:#292532; font-size:18px; font-weight:700;")
         subtitle = QLabel("Tus últimos avisos del taller")
+        subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
         subtitle.setStyleSheet("color:#958E9F; font-size:10px;")
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
-        header.addLayout(title_box)
-        header.addStretch()
+        header.addLayout(title_box, 1)
 
         close = QToolButton()
         close.setText("×")
@@ -282,8 +291,8 @@ class NotificationDock(GlassCard):
         self.list_widget.setUniformItemSizes(False)
         self.list_widget.setWordWrap(True)
         self.list_widget.setStyleSheet(
-            "QListWidget#dockList { background:transparent; border:none; padding:2px; }"
-            "QListWidget#dockList::item { background:transparent; border:none; padding:3px; }"
+            "QListWidget#dockList { background:transparent; border:none; padding:0px; }"
+            "QListWidget#dockList::item { background:transparent; border:none; padding:3px 0px; }"
             "QScrollBar:vertical { background:transparent; width:7px; margin:4px 0; }"
             "QScrollBar::handle:vertical { background:rgba(143,105,184,105); border-radius:3px; min-height:35px; }"
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0px; }"
@@ -308,12 +317,15 @@ class NotificationDock(GlassCard):
 
         for notification in notifications:
             item = QListWidgetItem()
-            row_width = max(250, self.list_widget.viewport().width() - 12)
+            # Dejamos margen simétrico para que las tarjetas no queden
+            # pegadas a un costado ni parezcan desplazadas a la derecha.
+            viewport_width = self.list_widget.viewport().width()
+            row_width = max(220, viewport_width - 24)
             row = SwipeNotificationRow(notification)
             row_height = max(92, row.height_for_width(row_width))
             row.setFixedSize(row_width, row_height)
             row.content.setGeometry(0, 0, row_width, row_height)
-            item.setSizeHint(QSize(row_width, row_height))
+            item.setSizeHint(QSize(viewport_width, row_height))
             self.list_widget.addItem(item)
             self.list_widget.setItemWidget(item, row)
             row.open_requested.connect(self._open_row)
