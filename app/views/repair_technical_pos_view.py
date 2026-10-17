@@ -521,11 +521,15 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row_layout.setSpacing(7)
 
         header = QHBoxLayout()
-        source = GlassComboBox()
-        source.addItem("Pieza de inventario", "INVENTORY")
-        source.addItem("Pieza de proveedor", "SUPPLIER")
-        source.setMinimumWidth(190)
-        header.addWidget(source, 2)
+        source_inventory = GlassButton("Inventario", variant=GlassButton.PRIMARY)
+        source_supplier = GlassButton("Pieza de proveedor", variant=GlassButton.SECONDARY)
+        for source_button in (source_inventory, source_supplier):
+            source_button.setCheckable(True)
+            source_button.setAutoExclusive(True)
+            source_button.setMinimumWidth(130)
+        source_inventory.setChecked(True)
+        header.addWidget(source_inventory, 2)
+        header.addWidget(source_supplier, 2)
 
         qty_label = QLabel("Cantidad")
         qty = QSpinBox()
@@ -639,7 +643,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
         supplier_layout.addWidget(supplier_note)
         body.addWidget(supplier_panel, 3)
 
-        row._source = source
+        row._source_inventory = source_inventory
+        row._source_supplier = source_supplier
+        row._source_type = "INVENTORY"
         row._search = search
         row._results = results
         row._inventory_panel = inventory_panel
@@ -655,7 +661,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._repair_item_id = self.repair_items[0]["id"] if self.repair_items else None
         row._last_source = "INVENTORY"
 
-        source.currentIndexChanged.connect(lambda _=0, r=row: self._refresh_part_row(r))
+        source_inventory.clicked.connect(lambda r=row: self._set_part_source(r, "INVENTORY"))
+        source_supplier.clicked.connect(lambda r=row: self._set_part_source(r, "SUPPLIER"))
         self.part_rows.append(row)
         self.parts_container.addWidget(row)
         self._refresh_part_search(row)
@@ -755,8 +762,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._cost.blockSignals(False)
         self._refresh_totals()
 
+    def _set_part_source(self, row, source_type):
+        row._source_type = source_type
+        row._source_inventory.setChecked(source_type == "INVENTORY")
+        row._source_supplier.setChecked(source_type == "SUPPLIER")
+        self._refresh_part_row(row)
+
     def _refresh_part_row(self, row):
-        source_type = row._source.currentData()
+        source_type = row._source_type
         inventory_source = source_type == "INVENTORY"
         if source_type != row._last_source:
             if source_type == "SUPPLIER":
@@ -774,7 +787,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
     def _remove_part_row(self, row):
         if len(self.part_rows) <= 1:
-            row._source.setCurrentIndex(0)
+            self._set_part_source(row, "INVENTORY")
             row._search.clear()
             row._name.clear()
             row._provider.clear()
@@ -833,7 +846,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
     def _collect_parts(self):
         usages = []
         for row in self.part_rows:
-            source = row._source.currentData()
+            source = row._source_type
             qty = int(row._qty.value())
             if source == "INVENTORY":
                 item = row._results.currentItem()
