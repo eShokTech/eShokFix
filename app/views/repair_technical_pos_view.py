@@ -3,7 +3,7 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox, QCheckBox, QWidget, QScrollArea, QFrame,
     QListWidget, QListWidgetItem
 )
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 from app.database.database import get_connection
 from app.services.repair_type_service import get_repair_type
@@ -80,6 +80,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
         if not self.customer_provided_piece:
             self._add_part_row()
         self._add_cost_row("Ganancia por mano de obra")
+        if self.part_rows:
+            # Muchos lectores de código de barras escriben como teclado:
+            # dejamos listo el buscador al abrir el POS Técnico.
+            QTimer.singleShot(0, self.part_rows[0]._search.setFocus)
 
     def _apply_style(self):
         self.setStyleSheet("""
