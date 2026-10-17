@@ -319,15 +319,28 @@ class NotificationDock(GlassCard):
             item = QListWidgetItem()
             # Dejamos margen simétrico para que las tarjetas no queden
             # pegadas a un costado ni parezcan desplazadas a la derecha.
-            viewport_width = self.list_widget.viewport().width()
+            viewport_width = max(0, self.list_widget.viewport().width())
             row_width = max(220, viewport_width - 24)
             row = SwipeNotificationRow(notification)
             row_height = max(92, row.height_for_width(row_width))
-            row.setFixedSize(row_width, row_height)
-            row.content.setGeometry(0, 0, row_width, row_height)
+            row.setFixedHeight(row_height)
+            row.setMinimumWidth(0)
+            row.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Fixed,
+            )
+
+            # QListWidget coloca el widget personalizado desde el borde
+            # izquierdo del item. El contenedor agrega exactamente el mismo
+            # margen a ambos lados y mantiene la tarjeta centrada.
+            row_container = QWidget()
+            row_layout = QHBoxLayout(row_container)
+            row_layout.setContentsMargins(12, 0, 12, 0)
+            row_layout.setSpacing(0)
+            row_layout.addWidget(row, 1)
             item.setSizeHint(QSize(viewport_width, row_height))
             self.list_widget.addItem(item)
-            self.list_widget.setItemWidget(item, row)
+            self.list_widget.setItemWidget(item, row_container)
             row.open_requested.connect(self._open_row)
             row.read_requested.connect(self._mark_row_read)
             row.delete_requested.connect(self._delete_row)
