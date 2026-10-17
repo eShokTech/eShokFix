@@ -1588,7 +1588,7 @@ class RepairPOSDialog(GlassDialog):
             if self.external_piece_checkbox.isChecked():
                 self.warranty_detail.setText(
                     self.warranty_detail.text()
-                    + "\\nPieza proporcionada por el cliente. "
+                    + "\nPieza proporcionada por el cliente. "
                     "El cliente asume la responsabilidad por defectos de fábrica de la pieza."
                 )
         except Exception:
@@ -1601,7 +1601,7 @@ class RepairPOSDialog(GlassDialog):
             if self.external_piece_checkbox.isChecked():
                 self.warranty_detail.setText(
                     self.warranty_detail.text()
-                    + "\\nPieza del cliente: la garantía, si aplica, cubre solo la mano de obra."
+                    + "\nPieza del cliente: la garantía, si aplica, cubre solo la mano de obra."
                 )
 
     def refresh_payment_totals(self):
