@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QComboBox, QSpinBox,
     QDoubleSpinBox, QCheckBox, QWidget, QScrollArea, QFrame,
-    QListWidget, QListWidgetItem
+    QListWidget, QListWidgetItem, QStackedWidget
 )
 from PySide6.QtCore import Qt, QTimer
 
@@ -561,8 +561,21 @@ class RepairTechnicalPOSDialog(GlassDialog):
         header.addWidget(remove)
         row_layout.addLayout(header)
 
-        body = QHBoxLayout()
-        body.setSpacing(10)
+        # Un solo espacio de contenido: cambia de página dentro de la misma fila,
+        # sin abrir ventanas ni dejar paneles paralelos ocultos.
+        body = QVBoxLayout()
+        body.setContentsMargins(0, 0, 0, 0)
+        mode_stack = QStackedWidget()
+        mode_stack.setObjectName("PartSourceStack")
+        mode_stack.setStyleSheet(
+            "QStackedWidget#PartSourceStack { background:transparent; border:none; }"
+        )
+        body.addWidget(mode_stack)
+
+        inventory_page = QWidget()
+        inventory_page_layout = QHBoxLayout(inventory_page)
+        inventory_page_layout.setContentsMargins(0, 0, 0, 0)
+        inventory_page_layout.setSpacing(10)
 
         inventory_panel = QWidget()
         inventory_layout = QVBoxLayout(inventory_panel)
@@ -596,7 +609,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             lambda current, _previous, r=row: self._inventory_selection_changed(r, current)
         )
         inventory_layout.addWidget(results)
-        body.addWidget(inventory_panel, 3)
+        inventory_page_layout.addWidget(inventory_panel, 3)
 
         details = QFrame()
         details.setObjectName("SelectedPieceDetails")
@@ -623,7 +636,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
         details_layout.addWidget(selected_stock)
         details_layout.addWidget(selected_cost)
         details_layout.addStretch()
-        body.addWidget(details, 2)
+        inventory_page_layout.addWidget(details, 2)
+        mode_stack.addWidget(inventory_page)
 
         supplier_panel = QWidget()
         supplier_layout = QVBoxLayout(supplier_panel)
@@ -641,8 +655,11 @@ class RepairTechnicalPOSDialog(GlassDialog):
         supplier_note.setObjectName("SectionHint")
         supplier_note.setWordWrap(True)
         supplier_layout.addWidget(supplier_note)
-        body.addWidget(supplier_panel, 3)
+        supplier_layout.addStretch()
+        mode_stack.addWidget(supplier_panel)
 
+        row._mode_stack = mode_stack
+        row._inventory_page = inventory_page
         row._source_inventory = source_inventory
         row._source_supplier = source_supplier
         row._source_type = "INVENTORY"
@@ -783,9 +800,11 @@ class RepairTechnicalPOSDialog(GlassDialog):
                 row._provider.clear()
                 row._cost.setValue(0)
             row._last_source = source_type
-        row._inventory_panel.setVisible(inventory_source)
-        row._details_panel.setVisible(inventory_source)
-        row._supplier_panel.setVisible(not inventory_source)
+        # Ambas opciones ocupan exactamente el mismo espacio visual.
+        # Solo cambia la página activa del panel, nunca se crea una ventana.
+        row._mode_stack.setCurrentWidget(
+            row._inventory_page if inventory_source else row._supplier_panel
+        )
         row._cost.setEnabled(not inventory_source)
         if inventory_source:
             self._inventory_selection_changed(row, row._results.currentItem())
