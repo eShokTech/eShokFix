@@ -1,7 +1,7 @@
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QLabel, QFrame,
     QDoubleSpinBox, QLineEdit, QWidget, QSizePolicy, QApplication,
-    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox, QInputDialog,
+    QSpinBox, QGraphicsOpacityEffect, QMessageBox, QComboBox, QCheckBox,
 )
 from PySide6.QtCore import QTimer, Qt, QPropertyAnimation, QEasingCurve, QEvent, Signal
 from PySide6.QtGui import QGuiApplication
@@ -18,7 +18,6 @@ from app.services.repair_pos_service import (
 )
 from app.services.repair_finalization_service import finalize_repair
 from app.services.inventory_service import PART_EXTERNAL
-from app.services.warranty_service import get_external_piece_warranty_days, set_external_piece_warranty_days
 from app.services.service_order_service import get_service_order
 from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence_count
