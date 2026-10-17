@@ -723,8 +723,16 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
     def _inventory_selection_changed(self, row, item):
         if item is None:
-            row._selected_name.setText("No hay piezas que coincidan")
-            row._selected_stock.setText("Prueba con otro código, nombre o categoría.")
+            if row._results.count():
+                row._selected_name.setText("Selecciona una pieza")
+                row._selected_stock.setText(
+                    "Elige un resultado de la lista para cargar su costo."
+                )
+            else:
+                row._selected_name.setText("No hay piezas que coincidan")
+                row._selected_stock.setText(
+                    "Prueba con otro código, nombre o categoría."
+                )
             row._selected_cost.setText("")
             row._cost.setValue(0)
             return
