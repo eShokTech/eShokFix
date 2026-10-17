@@ -18,29 +18,36 @@ from app.ui.components.glass_button import GlassButton
 
 
 def _play_notification_sound():
-    """Genera y reproduce un tono breve tipo cristal, sin depender de archivos externos."""
+    """Reproduce un aviso suave de dos notas, sin golpe agudo ni graves bruscos."""
     try:
         import winsound
 
+        # Nombre versionado para no reutilizar el WAV estridente de versiones previas.
         sound_path = os.path.join(
             tempfile.gettempdir(),
-            "eshokfix_notification_chime.wav",
+            "eshokfix_notification_chime_soft_v2.wav",
         )
         if not os.path.exists(sound_path):
-            sample_rate = 44100
-            duration = 0.42
+            sample_rate = 22050
+            duration = 0.38
             frame_count = int(sample_rate * duration)
             frames = bytearray()
+
             for index in range(frame_count):
                 t = index / sample_rate
-                attack = min(1.0, t / 0.012)
-                envelope = attack * math.exp(-6.2 * t)
-                bell = (
-                    0.48 * math.sin(2 * math.pi * 523.25 * t)
-                    + 0.30 * math.sin(2 * math.pi * 783.99 * t)
-                    + 0.16 * math.sin(2 * math.pi * 261.63 * t)
+                # Dos notas cálidas con entradas progresivas y caída suave.
+                first = min(1.0, t / 0.045) * math.exp(-8.0 * t)
+                second_t = t - 0.105
+                second = (
+                    min(1.0, second_t / 0.045) * math.exp(-8.5 * second_t)
+                    if second_t > 0 else 0.0
                 )
-                sample = int(max(-1.0, min(1.0, bell * envelope)) * 32767)
+                tone = (
+                    0.68 * math.sin(2 * math.pi * 659.25 * t) * first
+                    + 0.32 * math.sin(2 * math.pi * 783.99 * second_t) * second
+                )
+                # Amplitud deliberadamente baja para que no sobresalte.
+                sample = int(max(-1.0, min(1.0, tone * 0.105)) * 32767)
                 frames.extend(struct.pack("<h", sample))
 
             with wave.open(sound_path, "wb") as wav_file:
@@ -54,12 +61,9 @@ def _play_notification_sound():
             winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT,
         )
     except Exception:
-        # En plataformas sin winsound, usa el aviso estándar del sistema.
-        try:
-            from PySide6.QtWidgets import QApplication
-            QApplication.beep()
-        except Exception:
-            pass
+        # Si no está disponible winsound, evitar un beep del sistema que puede
+        # ser más estridente que el aviso diseñado para la aplicación.
+        pass
 
 
 class NotificationPopup(QFrame):
