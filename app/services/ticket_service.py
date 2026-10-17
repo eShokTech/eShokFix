@@ -52,6 +52,7 @@ class TicketData:
     items: list[TicketItem]
     service_order_folio: str = ""
     device_description: str = ""
+    customer_provided_piece: bool = False
 
 
 def get_ticket_width() -> str:
@@ -171,6 +172,7 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
         items: list[TicketItem] = []
         service_folio = ""
         device_description = ""
+        customer_provided_piece = False
 
         if operation_type == "VENTA":
             rows = connection.execute(
@@ -193,13 +195,25 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
                 for item in rows
             ]
         else:
+            service_columns = {
+                column[1]
+                for column in connection.execute(
+                    "PRAGMA table_info(service_orders)"
+                ).fetchall()
+            }
+            has_customer_piece_flag = "customer_provided_piece" in service_columns
+            customer_piece_sql = (
+                ", COALESCE(so.customer_provided_piece, 0)"
+                if has_customer_piece_flag else ""
+            )
             service = connection.execute(
                 """
                 SELECT so.folio, d.brand, d.model
+                {customer_piece_sql}
                 FROM service_orders so
                 LEFT JOIN devices d ON d.id = so.device_id
                 WHERE so.id = ?
-                """,
+                """.format(customer_piece_sql=customer_piece_sql),
                 (row[12],),
             ).fetchone()
             if service:
@@ -207,6 +221,8 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
                 device_description = " ".join(
                     part for part in (service[1], service[2]) if part
                 )
+                if has_customer_piece_flag and len(service) > 3:
+                    customer_provided_piece = bool(service[3])
             items = [
                 TicketItem(
                     name="Reparación",
@@ -232,6 +248,7 @@ def get_ticket_data(operation_id: int, connection=None) -> TicketData:
             items=items,
             service_order_folio=service_folio,
             device_description=device_description,
+            customer_provided_piece=customer_provided_piece,
         )
     finally:
         if owns_connection:
@@ -270,6 +287,14 @@ def render_ticket_html(
         html.append(f'<div><b>Tel:</b> {escape(ticket.client_phone)}</div>')
     if ticket.device_description:
         html.append(f'<div><b>Equipo:</b> {escape(ticket.device_description)}</div>')
+    if ticket.customer_provided_piece:
+        html.append(
+            '<div style="margin-top:6px;padding:4px;border:1px solid #555;font-size:8.5pt;">'
+            '<b>PIEZA PROPORCIONADA POR EL CLIENTE</b><br>'
+            'El cliente asume la responsabilidad por defectos de fábrica de esta pieza. '
+            'La garantía del taller, si aplica, cubre únicamente la mano de obra.'
+            '</div>'
+        )
 
     html.append('<hr>')
     for item in ticket.items:
