@@ -287,18 +287,23 @@ class MainWindow(QMainWindow):
             button.size(),
         )
 
-        # El borde derecho queda anclado a la campana. La superficie
-        # se despliega hacia abajo y hacia la izquierda desde ese punto.
-        x = anchor_rect.right() - self.notification_dock.width() + 8
-        x = max(12, x)
-        y = anchor_rect.bottom() + 2
+        # Calculamos el panel con las dimensiones reales del área central.
+        # Así no se desborda por la derecha ni por la parte inferior en ventanas
+        # pequeñas, y conserva un margen visible alrededor.
+        margin = 12
+        y = min(central.height() - margin - 1, anchor_rect.bottom() + 2)
+        available_width = max(1, central.width() - margin * 2)
+        available_height = max(1, central.height() - y - margin)
+        dock_width = min(365, available_width)
+        dock_height = min(520, available_height)
+        self.notification_dock.setFixedSize(dock_width, dock_height)
 
-        target_rect = QRect(
-            x,
-            y,
-            self.notification_dock.width(),
-            self.notification_dock.height(),
-        )
+        # Conserva el anclaje visual a la campana, pero limita la posición al
+        # área central de la ventana.
+        x = anchor_rect.right() - dock_width + 8
+        x = max(margin, min(x, central.width() - dock_width - margin))
+
+        target_rect = QRect(x, y, dock_width, dock_height)
         return target_rect, anchor_rect
 
     def _position_notification_dock(self):
