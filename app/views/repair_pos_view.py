@@ -1539,20 +1539,8 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_discount_state()
 
     def _external_piece_toggled(self, checked):
-        if not checked:
-            self._refresh_warranty_preview()
-            return
-        if get_external_piece_warranty_days() <= 0:
-            result = GlassMessageBox._show(
-                self,
-                "Garantía de pieza externa",
-                "Aún no tienes configurada la garantía de piezas externas.\n\nPuedes configurarla ahora o dejar esta reparación con garantía de pieza N/A. La garantía de mano de obra se conserva.",
-                ["Configurar", "Garantía N/A"],
-            )
-            if result == "Configurar":
-                days, accepted = QInputDialog.getInt(self, "Garantía de pieza externa", "Días de garantía:", 0, 0, 3650)
-                if accepted:
-                    set_external_piece_warranty_days(days)
+        # La pieza del cliente nunca genera garantía de pieza del taller.
+        # La garantía de mano de obra se calcula de forma independiente.
         self._refresh_warranty_preview()
 
     def _refresh_warranty_preview(self):
@@ -1595,7 +1583,13 @@ class RepairPOSDialog(GlassDialog):
                     "GARANTÍA: NO APLICA"
                 )
                 self.warranty_detail.setText(
-                    "Este servicio no generará una garantía al entregarse."
+                    "Este servicio no generará una garantía de mano de obra."
+                )
+            if self.external_piece_checkbox.isChecked():
+                self.warranty_detail.setText(
+                    self.warranty_detail.text()
+                    + "\\nPieza proporcionada por el cliente. "
+                    "El cliente asume la responsabilidad por defectos de fábrica de la pieza."
                 )
         except Exception:
             self.warranty_status.setText(
@@ -1604,6 +1598,11 @@ class RepairPOSDialog(GlassDialog):
             self.warranty_detail.setText(
                 "La garantía definitiva se resolverá al cerrar el expediente."
             )
+            if self.external_piece_checkbox.isChecked():
+                self.warranty_detail.setText(
+                    self.warranty_detail.text()
+                    + "\\nPieza del cliente: la garantía, si aplica, cubre solo la mano de obra."
+                )
 
     def refresh_payment_totals(self):
         try:
@@ -1782,11 +1781,10 @@ class RepairPOSDialog(GlassDialog):
                 else "Garantía de mano de obra: NO APLICA."
             )
             if self.external_piece_checkbox.isChecked():
-                piece_days = get_external_piece_warranty_days()
                 warranty_text += (
-                    "\nGarantía de pieza: {} días.".format(piece_days)
-                    if piece_days > 0
-                    else "\nGarantía de pieza: N/A."
+                    "\nPieza proporcionada por el cliente. "
+                    "La garantía, si aplica, cubre únicamente la mano de obra. "
+                    "El cliente asume la responsabilidad por defectos de fábrica de la pieza."
                 )
 
             action = show_repair_close_success(
