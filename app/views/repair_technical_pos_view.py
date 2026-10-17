@@ -766,6 +766,12 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._source_type = source_type
         row._source_inventory.setChecked(source_type == "INVENTORY")
         row._source_supplier.setChecked(source_type == "SUPPLIER")
+        row._source_inventory.set_variant(
+            GlassButton.PRIMARY if source_type == "INVENTORY" else GlassButton.SECONDARY
+        )
+        row._source_supplier.set_variant(
+            GlassButton.PRIMARY if source_type == "SUPPLIER" else GlassButton.SECONDARY
+        )
         self._refresh_part_row(row)
 
     def _refresh_part_row(self, row):
