@@ -262,9 +262,10 @@ class MainWindow(QMainWindow):
             self.notification_dock.close_dock()
             return
 
-        self.notification_dock.refresh()
-
+        # Primero fijamos la geometría con el espacio real de la ventana;
+        # después construimos las filas usando el ancho ya definitivo del panel.
         target_rect, anchor_rect = self._notification_dock_geometry()
+        self.notification_dock.refresh()
         self.notification_dock.set_pointer_x(
             anchor_rect.center().x()
         )
