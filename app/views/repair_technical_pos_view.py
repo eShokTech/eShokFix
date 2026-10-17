@@ -571,6 +571,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             "QStackedWidget#PartSourceStack { background:transparent; border:none; }"
         )
         body.addWidget(mode_stack)
+        row_layout.addLayout(body)
 
         inventory_page = QWidget()
         inventory_page_layout = QHBoxLayout(inventory_page)
