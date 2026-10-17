@@ -1,11 +1,10 @@
 from PySide6.QtCore import QEasingCurve, QPropertyAnimation, QRect, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QLinearGradient, QPainter, QPainterPath
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QLinearGradient, QPainter, QPainterPath
 from PySide6.QtWidgets import (
     QSizePolicy,
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
+    QScrollArea,
     QPushButton,
     QToolButton,
     QVBoxLayout,
@@ -71,6 +70,7 @@ class SwipeNotificationRow(QWidget):
 
         title = QLabel(self._title_text())
         self._title_label = title
+        title.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
         title.setWordWrap(True)
         title.setStyleSheet(
             "color: #40384A; font-size: 12px; font-weight: 750; background: transparent; border: none;"
@@ -79,6 +79,7 @@ class SwipeNotificationRow(QWidget):
 
         message = QLabel(notification.message)
         self._message_label = message
+        message.setFont(QFont("Segoe UI", 10))
         message.setWordWrap(True)
         message.setStyleSheet(
             "color: #6F6878; font-size: 10px; background: transparent; border: none;"
@@ -87,6 +88,7 @@ class SwipeNotificationRow(QWidget):
 
         created = QLabel(notification.created_at or "—")
         self._created_label = created
+        created.setFont(QFont("Segoe UI", 9))
         created.setStyleSheet(
             "color: #A198AA; font-size: 9px; background: transparent; border: none;"
         )
@@ -96,6 +98,7 @@ class SwipeNotificationRow(QWidget):
         if not notification.read:
             unread = QLabel("NUEVA")
             self._unread_label = unread
+            unread.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
             unread.setStyleSheet(
                 "color: #7D4BB2; font-size: 8px; font-weight: 800; background: transparent; border: none;"
             )
@@ -284,22 +287,28 @@ class NotificationDock(GlassCard):
         header.addWidget(close)
         root.addLayout(header)
 
-        self.list_widget = QListWidget()
-        self.list_widget.setObjectName("dockList")
-        self.list_widget.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
-        self.list_widget.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list_widget.setSpacing(7)
-        self.list_widget.setUniformItemSizes(False)
-        self.list_widget.setWordWrap(True)
-        self.list_widget.setStyleSheet(
-            "QListWidget#dockList { background:transparent; border:none; padding:0px; }"
-            "QListWidget#dockList::item { background:transparent; border:none; padding:3px 0px; }"
+        self.list_scroll = QScrollArea()
+        self.list_scroll.setObjectName("dockScroll")
+        self.list_scroll.setWidgetResizable(True)
+        self.list_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.list_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.list_scroll.setStyleSheet(
+            "QScrollArea#dockScroll { background:transparent; border:none; }"
+            "QScrollArea#dockScroll QWidget#dockRows { background:transparent; }"
             "QScrollBar:vertical { background:transparent; width:7px; margin:4px 0; }"
             "QScrollBar::handle:vertical { background:rgba(143,105,184,105); border-radius:3px; min-height:35px; }"
             "QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height:0px; }"
             "QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background:transparent; }"
         )
-        root.addWidget(self.list_widget, 1)
+        self.rows_widget = QWidget()
+        self.rows_widget.setObjectName("dockRows")
+        self.rows_layout = QVBoxLayout(self.rows_widget)
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
+        self.rows_layout.setSpacing(7)
+        self.rows_layout.addStretch(1)
+        self.list_scroll.setWidget(self.rows_widget)
+        root.addWidget(self.list_scroll, 1)
 
         hint = QLabel("Desliza una notificación a la izquierda para eliminarla")
         hint.setStyleSheet("color:#9A92A2; font-size:9px;")
@@ -307,46 +316,47 @@ class NotificationDock(GlassCard):
         root.addWidget(hint)
 
     def refresh(self):
-        self.list_widget.clear()
-        notifications = get_notifications(include_closed=False)
+        while self.rows_layout.count():
+            item = self.rows_layout.takeAt(0)
+            widget = item.widget()
+            if widget is not None:
+                widget.deleteLater()
 
+        notifications = get_notifications(include_closed=False)
         if not notifications:
-            item = QListWidgetItem("No tienes notificaciones.")
-            item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.list_widget.addItem(item)
+            empty = QLabel("No tienes notificaciones.")
+            empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            empty.setFont(QFont("Segoe UI", 10))
+            empty.setStyleSheet("color:#81778D; background:transparent;")
+            self.rows_layout.addStretch(1)
+            self.rows_layout.addWidget(empty, 0, Qt.AlignmentFlag.AlignHCenter)
+            self.rows_layout.addStretch(1)
             return
 
-        # Medimos el viewport real, no el ancho total del panel ni un ancho
-        # previo a que Qt termine de aplicar márgenes y barra de desplazamiento.
-        viewport_width = max(1, self.list_widget.viewport().width())
-        side_margin = 12
-        card_width = max(1, viewport_width - (side_margin * 2))
-
+        # El scroll area calcula su ancho después de colocar el panel en pantalla.
+        # Cada fila usa un layout con márgenes simétricos, no el ancho de QListWidget.
+        self.rows_layout.setContentsMargins(0, 0, 0, 0)
         for notification in notifications:
-            item = QListWidgetItem()
             row = SwipeNotificationRow(notification)
-            row.setFixedWidth(card_width)
-            row_height = max(92, row.height_for_width(card_width))
-            row.setFixedHeight(row_height)
             row.setSizePolicy(
-                QSizePolicy.Policy.Fixed,
-                QSizePolicy.Policy.Fixed,
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Minimum,
             )
-
-            # El widget contenedor ocupa todo el item; la tarjeta tiene un
-            # ancho calculado y se centra explícitamente, sin depender del
-            # tamaño que QListWidget decida asignar al widget personalizado.
             row_container = QWidget()
+            row_container.setSizePolicy(
+                QSizePolicy.Policy.Expanding,
+                QSizePolicy.Policy.Minimum,
+            )
             row_layout = QHBoxLayout(row_container)
-            row_layout.setContentsMargins(side_margin, 0, side_margin, 0)
+            row_layout.setContentsMargins(12, 0, 12, 0)
             row_layout.setSpacing(0)
-            row_layout.addWidget(row, 0, Qt.AlignmentFlag.AlignHCenter)
-            item.setSizeHint(QSize(viewport_width, row_height + 6))
-            self.list_widget.addItem(item)
-            self.list_widget.setItemWidget(item, row_container)
+            row_layout.addWidget(row, 1)
+            row_container.setMinimumHeight(92)
+            self.rows_layout.addWidget(row_container, 0)
             row.open_requested.connect(self._open_row)
             row.read_requested.connect(self._mark_row_read)
             row.delete_requested.connect(self._delete_row)
+        self.rows_layout.addStretch(1)
 
     def _mark_row_read(self, notification):
         mark_read(notification.id)
