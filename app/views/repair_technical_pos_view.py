@@ -472,14 +472,27 @@ class RepairTechnicalPOSDialog(GlassDialog):
         rule.hide()
 
         metrics = QHBoxLayout()
-        self.cost_metric = self._metric(metrics, "COSTO DE PIEZAS")
-        self.sale_metric = self._metric(metrics, "TOTAL COBRADO")
-        self.result_metric = self._metric(metrics, "TU GANANCIA")
+        if self.customer_provided_piece:
+            # Si la pieza es del cliente, el POS Técnico no debe mostrar
+            # métricas ni captura de piezas: el importe cobrado se registra
+            # como ganancia del taller/mano de obra.
+            self.cost_metric = QLabel("$ 0.00")
+            self.sale_metric = QLabel("$ 0.00")
+            self.cost_metric.hide()
+            self.sale_metric.hide()
+            self.result_metric = self._metric(metrics, "GANANCIA")
+        else:
+            self.cost_metric = self._metric(metrics, "COSTO DE PIEZAS")
+            self.sale_metric = self._metric(metrics, "TOTAL COBRADO")
+            self.result_metric = self._metric(metrics, "GANANCIA")
         layout.addLayout(metrics)
 
         self.calculated_hint = QLabel(
-            "Tu ganancia se calcula restando únicamente el costo de las piezas utilizadas. "
-            "No necesitas registrar pegamento, cinta ni consumibles habituales."
+            "Pieza proporcionada por el cliente: no se registra costo de pieza ni se descuenta inventario. "
+            "El total cobrado se registra como ganancia del taller."
+            if self.customer_provided_piece
+            else "La ganancia se calcula restando al total cobrado únicamente el costo de las piezas utilizadas. "
+                 "Los consumibles habituales no se registran por separado."
         )
         self.calculated_hint.setObjectName("SectionHint")
         self.calculated_hint.setWordWrap(True)
