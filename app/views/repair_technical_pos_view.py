@@ -44,23 +44,28 @@ class RepairTechnicalPOSDialog(GlassDialog):
         # No volvemos a bloquear por el estado visual del expediente aquí,
         # porque el cierre comercial y el cierre técnico son operaciones distintas.
 
-        self.customer_provided_piece = False
-        connection = get_connection()
-        try:
-            order_columns = {
-                column[1]
-                for column in connection.execute(
-                    "PRAGMA table_info(service_orders)"
-                ).fetchall()
-            }
-            if "customer_provided_piece" in order_columns:
-                piece_row = connection.execute(
-                    "SELECT customer_provided_piece FROM service_orders WHERE id = ?",
-                    (order_id,),
-                ).fetchone()
-                self.customer_provided_piece = bool(piece_row and piece_row[0])
-        finally:
-            connection.close()
+        # El POS Reparación transmite la elección de esta misma operación.
+        # Los POS Técnicos abiertos desde Corte siguen usando el estado guardado.
+        self.customer_provided_piece = bool(
+            self.checkout_result.get("customer_provided_piece", False)
+        )
+        if not self.customer_provided_piece:
+            connection = get_connection()
+            try:
+                order_columns = {
+                    column[1]
+                    for column in connection.execute(
+                        "PRAGMA table_info(service_orders)"
+                    ).fetchall()
+                }
+                if "customer_provided_piece" in order_columns:
+                    piece_row = connection.execute(
+                        "SELECT customer_provided_piece FROM service_orders WHERE id = ?",
+                        (order_id,),
+                    ).fetchone()
+                    self.customer_provided_piece = bool(piece_row and piece_row[0])
+            finally:
+                connection.close()
 
         self.inventory = get_inventory_items()
         self.repair_items = get_repair_items(order_id)
