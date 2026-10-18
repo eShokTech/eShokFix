@@ -1808,6 +1808,9 @@ class RepairPOSDialog(GlassDialog):
                 "operation_number": result.operation_number,
                 "print_ticket": bool(print_ticket),
                 "continue_to_technical": action == "Continuar",
+                # Pasamos la selección explícitamente al POS Técnico; no debe
+                # depender de que la columna opcional exista en la base local.
+                "customer_provided_piece": self.external_piece_checkbox.isChecked(),
                 "warranty_days": result.warranty_days,
                 "warranty_applies": result.warranty_applies,
                 "payment_lines": lines,
