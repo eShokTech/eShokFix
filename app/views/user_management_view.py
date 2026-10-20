@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QScrollArea, QVBoxLayout, QWidget,
+    QFrame, QLineEdit, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from app.services.permission_service import (
@@ -90,7 +90,7 @@ class UserEditorDialog(GlassDialog):
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
         body = QWidget()
         groups = QVBoxLayout(body)
         groups.setContentsMargins(2, 2, 8, 8)
