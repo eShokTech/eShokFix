@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QScrollArea,
 )
+from app.services.permission_service import has_permission
 from app.services.service_order_service import (
     get_service_order,
     has_final_evidence_warning,
@@ -55,9 +56,10 @@ class ExpedienteView(QWidget):
     timeline_requested = Signal()
     new_repair_requested = Signal(int)
 
-    def __init__(self, order_id: int, parent=None):
+    def __init__(self, order_id: int, parent=None, user=None):
         super().__init__(parent)
         self.order_id = order_id
+        self.user = user or getattr(parent, "user", None) or {}
         self.edit_mode = False
         self.current_order = None
         self.setObjectName("expedienteView")
@@ -1506,6 +1508,10 @@ class ExpedienteView(QWidget):
         self.edit_email.setText(client.email if client is not None else "")
 
     def toggle_edit_mode(self):
+        if not has_permission(self.user, "services.edit"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para editar expedientes.")
+            return
+
         self.set_edit_mode(
             not self.edit_mode
         )
@@ -1747,6 +1753,16 @@ class ExpedienteView(QWidget):
             self.evidence_requested.emit()
 
     def execute_status_action(self, action):
+        if not has_permission(self.user, "services.status.change"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cambiar estados de expedientes.")
+            return
+        if "LISTO" in str(action).upper() and not has_permission(self.user, "services.mark_ready"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para marcar reparaciones como listas para entrega.")
+            return
+        if "CANCEL" in str(action).upper() and not has_permission(self.user, "services.cancel"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cancelar expedientes.")
+            return
+
         order = get_service_order(self.order_id)
 
         if order is None:
@@ -1792,6 +1808,10 @@ class ExpedienteView(QWidget):
         )
 
     def save_expediente_changes(self):
+        if not has_permission(self.user, "services.edit"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para editar expedientes.")
+            return
+
         order = get_service_order(self.order_id)
 
         if order is None:
@@ -1908,6 +1928,10 @@ class ExpedienteView(QWidget):
         )
 
     def save_diagnosis(self):
+        if not has_permission(self.user, "services.diagnosis.edit"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar el diagnóstico.")
+            return
+
         try:
             save_service_diagnosis(
                 self.order_id,
