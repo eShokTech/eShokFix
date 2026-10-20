@@ -5,9 +5,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-from app.services.permission_service import has_permission
 from app.services.permission_service import (
-    PERMISSION_GROUPS, get_user_permissions,
+    PERMISSION_GROUPS, get_user_permissions, has_permission,
 )
 from app.services.user_management_service import (
     create_user as create_user_record, list_users, update_user,
