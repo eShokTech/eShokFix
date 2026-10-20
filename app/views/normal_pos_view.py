@@ -721,12 +721,15 @@ class NormalPOSView(QWidget):
         charge.setMinimumHeight(60)
         charge.setMaximumWidth(300)
         charge.clicked.connect(self.open_checkout)
+        charge.setEnabled(has_permission(self.user, "pos.sale.create"))
         right_footer.addWidget(charge)
 
         quick_actions = QHBoxLayout()
         quick_actions.setSpacing(7)
         reprint = self._icon_button("Reimprimir último ticket", "⎙", self._visual_reprint, GlassButton.GHOST, "#8B58C7", 34)
+        reprint.setEnabled(has_permission(self.user, "pos.ticket.history"))
         sales = self._icon_button("Ventas y devoluciones del día", "▤", self.open_ticket_history, GlassButton.SECONDARY, "#8B58C7", 34)
+        sales.setEnabled(has_permission(self.user, "pos.ticket.history"))
         quick_actions.addWidget(reprint, 1)
         quick_actions.addWidget(sales, 1)
         right_footer.addLayout(quick_actions)
@@ -1074,6 +1077,7 @@ class ClientSelectDialog(GlassDialog):
         new_button = GlassButton("➕  Nuevo cliente", variant=GlassButton.PRIMARY)
         new_button.setMinimumHeight(40)
         new_button.clicked.connect(self.new_client)
+        new_button.setEnabled(has_permission(self.user, "clients.create"))
         header.addWidget(new_button)
         root.addLayout(header)
 
