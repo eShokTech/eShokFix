@@ -411,7 +411,7 @@ class ConfigView(QWidget):
 
         elif key == "fidelidad":
             if key not in self._pages:
-                page = CommercialRuleConfigView("fidelity")
+                page = CommercialRuleConfigView("fidelity", user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
@@ -419,7 +419,7 @@ class ConfigView(QWidget):
 
         elif key == "créditos":
             if key not in self._pages:
-                page = CommercialRuleConfigView("credit")
+                page = CommercialRuleConfigView("credit", user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
