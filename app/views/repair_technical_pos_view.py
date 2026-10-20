@@ -994,6 +994,15 @@ class RepairTechnicalPOSDialog(GlassDialog):
         if not has_permission(self.user, "technical_pos.finalize"):
             GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para finalizar la operación técnica.")
             return
+        for permission_key, action_label in (
+            ("technical_pos.parts.manage", "administrar piezas de reparación"),
+            ("technical_pos.costs.manage", "modificar costos y mano de obra"),
+            ("technical_pos.technician.assign", "asignar al técnico responsable"),
+        ):
+            if not has_permission(self.user, permission_key):
+                GlassMessageBox.warning(self, "Acción no permitida", f"Tu rol no tiene permiso para {action_label}.")
+                return
+
         evidence_count = get_service_order_evidence_count(self.order_id)
         if evidence_count == 0:
             from PySide6.QtWidgets import QMessageBox
