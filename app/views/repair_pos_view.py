@@ -630,6 +630,7 @@ class RepairPOSDialog(GlassDialog):
         wl.addWidget(self.warranty_detail)
 
         self.external_piece_checkbox = QCheckBox("Pieza proporcionada por el cliente")
+        self.external_piece_checkbox.setEnabled(has_permission(self.user, "services.piece_source.customer"))
         self.external_piece_checkbox.toggled.connect(self._external_piece_toggled)
         wl.addWidget(self.external_piece_checkbox)
 
@@ -1545,6 +1546,12 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_discount_state()
 
     def _external_piece_toggled(self, checked):
+        if checked and not has_permission(self.user, "services.piece_source.customer"):
+            self.external_piece_checkbox.blockSignals(True)
+            self.external_piece_checkbox.setChecked(False)
+            self.external_piece_checkbox.blockSignals(False)
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para marcar una pieza como proporcionada por el cliente.")
+            return
         # La pieza del cliente nunca genera garantía de pieza del taller.
         # La garantía de mano de obra se calcula de forma independiente.
         self._refresh_warranty_preview()
