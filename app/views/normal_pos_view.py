@@ -23,6 +23,7 @@ from app.models.repair_pos import RepairPaymentLine
 from app.services.client_service import search_clients
 from app.services.inventory_service import get_inventory_items
 from app.services.client_service import get_client, search_clients
+from app.services.permission_service import has_permission
 from app.services.normal_pos_service import (
     finalize_normal_sale,
     prepare_normal_sale,
@@ -418,6 +419,12 @@ class NormalCheckoutDialog(GlassDialog):
             self.notes_input.setText(self.notes)
 
     def finish(self, print_ticket):
+        if not has_permission(self.user, "pos.sale.create"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cerrar ventas.")
+            return
+        if self.fidelity_applied and not has_permission(self.user, "pos.fidelity.apply"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para aplicar beneficios de Fidelidad en ventas.")
+            return
         try:
             self.notes = self.notes_input.text().strip()
             lines = self._lines()
@@ -980,14 +987,23 @@ class NormalPOSView(QWidget):
             window.change_page(8)
 
     def open_returns(self):
+        if not has_permission(self.user, "pos.sale.return"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para procesar devoluciones.")
+            return
         dialog = NormalReturnDialog(self, user=self.user)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh_products()
 
     def open_ticket_history(self):
+        if not has_permission(self.user, "pos.ticket.history"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para consultar el historial de tickets.")
+            return
         TicketHistoryDialog(self).exec()
 
     def open_checkout(self):
+        if not has_permission(self.user, "pos.sale.create"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para registrar ventas.")
+            return
         if not self.cart:
             GlassMessageBox.warning(self, "Venta vacía", "Agrega al menos un producto.")
             return
