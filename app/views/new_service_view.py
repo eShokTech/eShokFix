@@ -11,6 +11,7 @@ from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_combo_box import GlassComboBox
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_selection import GlassRadioButton
+from app.services.permission_service import has_permission
 from app.services.repair_type_service import get_repair_types, get_repair_type
 
 
@@ -192,8 +193,9 @@ class NewServiceView(QWidget):
     finished = Signal()
     cancelled = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
 
         self.parent_window = parent
         self.current_page = 0
@@ -2048,6 +2050,11 @@ class NewServiceView(QWidget):
         self.selected_repair_variant_id = self.variant_combo.currentData()
 
     def create_service(self):
+        if not has_permission(self.user, "services.create"):
+            from app.ui.components.glass_message_box import GlassMessageBox
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para crear expedientes de reparación.")
+            return
+
         if not self.validate_payment():
             return
 
