@@ -100,6 +100,9 @@ class UserEditorDialog(GlassDialog):
             get_user_permissions(user["id"]) if user
             else default_permissions_for_role(self.role.currentData())
         )
+        if user and user["role"] == "ADMIN":
+            role_defaults = default_permissions_for_role("ADMIN")
+        self._initial_permissions = set(role_defaults)
         for group_name, entries in PERMISSION_GROUPS.items():
             card = GlassCard(radius=15, shadow=False, tint="clear")
             layout = QVBoxLayout(card)
@@ -136,13 +139,16 @@ class UserEditorDialog(GlassDialog):
         root.addLayout(footer)
 
     def _role_changed(self, *_):
-        # Role selection presets permissions for convenience, but leaves every
-        # checkbox editable. Existing custom selections are preserved on edit.
-        if self.user and self.role.currentData() == self.user["role"]:
-            return
-        defaults = default_permissions_for_role(self.role.currentData())
+        # Role presets are a starting point. ADMIN is always full-access and
+        # cannot accidentally be saved with a partial permission set.
+        role = self.role.currentData()
+        if self.user and role == self.user["role"]:
+            defaults = set(self._initial_permissions)
+        else:
+            defaults = default_permissions_for_role(role)
         for key, check in self.permission_checks.items():
             check.setChecked(key in defaults)
+            check.setEnabled(role != "ADMIN")
 
     def _set_all(self, checked):
         for check in self.permission_checks.values():
