@@ -450,7 +450,7 @@ class ConfigView(QWidget):
 
         elif key == "reparaciones":
             if key not in self._pages:
-                page = RepairCatalogView()
+                page = RepairCatalogView(user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
