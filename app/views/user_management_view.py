@@ -64,6 +64,9 @@ class UserManagementView(QWidget):
         title_box.addWidget(title)
         title_box.addWidget(subtitle)
         header.addLayout(title_box, 1)
+        self.roles_button = GlassButton("Crear / editar roles", variant=GlassButton.SECONDARY)
+        self.roles_button.clicked.connect(self.manage_roles)
+        header.addWidget(self.roles_button)
         self.new_button = GlassButton("+ Nuevo usuario", variant=GlassButton.PRIMARY)
         self.new_button.clicked.connect(self.new_user)
         header.addWidget(self.new_button)
@@ -111,8 +114,7 @@ class UserManagementView(QWidget):
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
         self.password.setPlaceholderText("Mínimo 6 caracteres para usuario nuevo")
         self.role = QComboBox()
-        for role in VALID_ROLES:
-            self.role.addItem(ROLE_LABELS[role], role)
+        self._populate_role_combo()
         self.active = QCheckBox("Cuenta activa, puede iniciar sesión")
         self.active.setChecked(True)
         form.addRow("Nombre de usuario", self.username)
@@ -167,7 +169,7 @@ class UserManagementView(QWidget):
         self.permission_scroll.setWidget(permission_body)
         right.addWidget(self.permission_scroll, 1)
 
-        self.permission_hint = QLabel("Los permisos se verifican al ejecutar cada acción protegida.")
+        self.permission_hint = QLabel("Los roles predefinidos heredan sus permisos. Personalizado permite definir las acciones de esta cuenta.")
         self.permission_hint.setWordWrap(True)
         self.permission_hint.setStyleSheet("color:#82778f;font-size:11px;")
         right.addWidget(self.permission_hint)
