@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.report_service import get_report_data, get_cash_movement_report
 from app.services.inventory_service import get_inventory_items, get_inventory_movements
 from app.ui.components.glass_button import GlassButton
@@ -284,6 +285,10 @@ class ReportsView(QWidget):
                     table.setItem(r, c, QTableWidgetItem(str(value)))
 
     def export_current_csv(self):
+        if not has_permission(self.user, "reports.export"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para exportar reportes.")
+            return
+
         table = self.tabs.currentWidget()
         if table is None:
             GlassMessageBox.information(self, "Reportes", "No hay una tabla seleccionada para exportar.")
@@ -316,6 +321,10 @@ class ReportsView(QWidget):
         )
 
     def export_summary_csv(self):
+        if not has_permission(self.user, "reports.export"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para exportar reportes.")
+            return
+
         summary = self.data.get("summary")
         if not summary:
             GlassMessageBox.information(self, "Reportes", "No hay información para exportar.")
