@@ -1711,6 +1711,10 @@ class ExpedienteView(QWidget):
         }.get(action, action)
 
     def open_repair_pos(self):
+        if not has_permission(self.user, "services.payment.collect"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cobrar reparaciones.")
+            return
+
         if self.current_order is None or self.current_order.status != STATUS_LISTO:
             return
 
@@ -1821,6 +1825,18 @@ class ExpedienteView(QWidget):
                 "No se encontró el expediente.",
             )
             return
+
+        if order is not None and not has_permission(self.user, "services.price.override"):
+            try:
+                requested_price = float(self.edit_price.text().replace(",", "").strip() or "0")
+                requested_advance = float(self.edit_advance.text().replace(",", "").strip() or "0")
+            except ValueError:
+                requested_price = requested_advance = None
+            current_price = float(getattr(order, "price", 0) or 0)
+            current_advance = float(getattr(order, "advance", 0) or 0)
+            if requested_price is not None and (abs(requested_price - current_price) > 0.005 or abs(requested_advance - current_advance) > 0.005):
+                GlassMessageBox.warning(self, "Autorización requerida", "Solo un administrador puede modificar la cotización o el anticipo desde el expediente.")
+                return
 
         try:
             warranty_days = int(
