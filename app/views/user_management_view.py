@@ -6,8 +6,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.permission_service import (
-    PERMISSION_GROUPS, default_permissions_for_role, get_user_permissions,
-    has_saved_user_permissions,
+    PERMISSION_GROUPS, get_user_permissions,
 )
 from app.services.user_management_service import (
     create_user as create_user_record, list_users, update_user,
