@@ -1,3 +1,4 @@
+            button.setEnabled(has_permission(self.user, "settings.repair_catalog.manage"))
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -390,6 +391,7 @@ class RepairCatalogView(QWidget):
 
         self.status_button = GlassButton("Desactivar", variant=GlassButton.SECONDARY)
         self.status_button.setFixedWidth(112)
+        self.status_button.setEnabled(has_permission(self.user, "settings.repair_catalog.manage"))
         self.status_button.clicked.connect(self.toggle_active)
         buttons.addWidget(self.status_button)
         buttons.addStretch()
