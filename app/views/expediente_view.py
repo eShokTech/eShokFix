@@ -410,7 +410,7 @@ class ExpedienteView(QWidget):
             variant=GlassButton.SECONDARY,
         )
         self.edit_button.setObjectName("editButton")
-        self.edit_button.setEnabled(True)
+        self.edit_button.setEnabled(has_permission(self.user, "services.edit"))
         self.edit_button.clicked.connect(self.toggle_edit_mode)
 
         right_buttons.addWidget(
@@ -423,6 +423,7 @@ class ExpedienteView(QWidget):
         )
         self.new_repair_button.setMinimumHeight(44)
         self.new_repair_button.setVisible(False)
+        self.new_repair_button.setEnabled(has_permission(self.user, "services.create"))
         self.new_repair_button.clicked.connect(
             lambda: self.new_repair_requested.emit(self.order_id)
         )
@@ -1410,7 +1411,7 @@ class ExpedienteView(QWidget):
 
         self.change_status_button.setEnabled(
             can_change_status
-        )
+            can_change_status and has_permission(self.user, "services.status.change")
 
         editable = status in DIAGNOSIS_EDITABLE_STATUSES
 
@@ -1419,7 +1420,7 @@ class ExpedienteView(QWidget):
         )
 
         self.diagnosis_save_button.setEnabled(
-            editable
+            editable and has_permission(self.user, "services.diagnosis.edit")
         )
 
         if editable:
@@ -1578,6 +1579,7 @@ class ExpedienteView(QWidget):
                 variant=GlassButton.PRIMARY,
             )
             deliver_button.setMinimumHeight(36)
+            deliver_button.setEnabled(has_permission(self.user, "services.payment.collect"))
             deliver_button.clicked.connect(self.open_repair_pos)
             self.status_actions_layout.addWidget(deliver_button)
 
@@ -1600,6 +1602,10 @@ class ExpedienteView(QWidget):
                 variant=self.get_action_button_variant(action),
             )
             button.setMinimumHeight(36)
+            required_permission = "services.mark_ready" if "LISTO" in str(action).upper() else "services.status.change"
+            button.setEnabled(has_permission(self.user, required_permission))
+            if not button.isEnabled():
+                button.setToolTip("Tu rol no tiene permiso para realizar esta acción.")
             button.clicked.connect(
                 lambda checked=False, value=action:
                     self.execute_status_action(value)
