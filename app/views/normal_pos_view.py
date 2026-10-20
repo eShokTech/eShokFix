@@ -1,3 +1,4 @@
+        self.user = getattr(parent, "user", None) or {}
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
@@ -1192,6 +1193,10 @@ class ClientSelectDialog(GlassDialog):
             )
 
     def new_client(self):
+        if not has_permission(self.user, "clients.create"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para registrar clientes nuevos.")
+            return
+
         dialog = ClientDialog(parent=self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.refresh()
