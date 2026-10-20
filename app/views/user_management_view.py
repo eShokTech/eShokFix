@@ -338,3 +338,149 @@ class UserManagementView(QWidget):
             return
         GlassMessageBox.information(self, "Usuario guardado", "Los datos y permisos se guardaron correctamente.")
         self.load(select_user_id=saved["id"])
+
+class RoleManagerDialog(GlassDialog):
+    """Editor of reusable role templates; assigned users inherit the saved permissions."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent=parent, title="Crear y editar roles")
+        self.role_records = []
+        self.permission_checks = {}
+        self.editing_key = None
+        self._loading = False
+        self.setMinimumSize(860, 680)
+        self.resize(980, 760)
+
+        root = QVBoxLayout(self)
+        root.setContentsMargins(24, 22, 24, 20)
+        root.setSpacing(12)
+        heading = QLabel("Roles predefinidos")
+        heading.setStyleSheet("color:#292631;font-size:22px;font-weight:800;")
+        hint = QLabel("Edita las acciones de cada rol. Los cambios se aplican a todos los usuarios que tengan asignado ese rol.")
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#82778f;font-size:12px;")
+        root.addWidget(heading)
+        root.addWidget(hint)
+
+        form = QHBoxLayout()
+        self.role_combo = QComboBox()
+        self.role_combo.currentIndexChanged.connect(self._select_role)
+        self.role_name = QLineEdit()
+        self.role_name.setPlaceholderText("Nombre del rol")
+        self.new_role_button = GlassButton("+ Nuevo rol", variant=GlassButton.SECONDARY)
+        self.new_role_button.clicked.connect(self.new_role)
+        form.addWidget(QLabel("Rol"))
+        form.addWidget(self.role_combo, 1)
+        form.addWidget(QLabel("Nombre"))
+        form.addWidget(self.role_name, 1)
+        form.addWidget(self.new_role_button)
+        root.addLayout(form)
+
+        tools = QHBoxLayout()
+        tools.addWidget(QLabel("ACCIONES DEL ROL"))
+        tools.addStretch(1)
+        all_button = GlassButton("Marcar todos", variant=GlassButton.GHOST)
+        none_button = GlassButton("Desmarcar todos", variant=GlassButton.GHOST)
+        all_button.clicked.connect(lambda: self._set_all(True))
+        none_button.clicked.connect(lambda: self._set_all(False))
+        tools.addWidget(all_button)
+        tools.addWidget(none_button)
+        root.addLayout(tools)
+
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        body = QWidget()
+        body_layout = QVBoxLayout(body)
+        body_layout.setContentsMargins(2, 2, 8, 8)
+        body_layout.setSpacing(8)
+        for group_name, entries in PERMISSION_GROUPS.items():
+            card = GlassCard(radius=14, shadow=False, tint="clear")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(12, 9, 12, 9)
+            label = QLabel(group_name)
+            label.setStyleSheet("color:#44384f;font-size:13px;font-weight:800;")
+            card_layout.addWidget(label)
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(16)
+            grid.setVerticalSpacing(2)
+            for index, (key, caption) in enumerate(entries):
+                check = QCheckBox(caption)
+                check.setStyleSheet("QCheckBox{color:#554d60;spacing:7px;padding:4px;font-size:12px;}")
+                self.permission_checks[key] = check
+                grid.addWidget(check, index // 2, index % 2)
+            card_layout.addLayout(grid)
+            body_layout.addWidget(card)
+        body_layout.addStretch(1)
+        scroll.setWidget(body)
+        root.addWidget(scroll, 1)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        close_button = GlassButton("Cerrar", variant=GlassButton.GHOST)
+        save_button = GlassButton("Guardar rol", variant=GlassButton.PRIMARY)
+        close_button.clicked.connect(self.reject)
+        save_button.clicked.connect(self.save_role)
+        footer.addWidget(close_button)
+        footer.addWidget(save_button)
+        root.addLayout(footer)
+        self.load_roles()
+
+    def load_roles(self, selected_key=None):
+        self._loading = True
+        self.role_records = [r for r in list_roles() if r["role_key"] not in {"ADMIN", "USER"}]
+        self.role_combo.clear()
+        for record in self.role_records:
+            self.role_combo.addItem(record["name"], record["role_key"])
+        self._loading = False
+        if selected_key:
+            index = self.role_combo.findData(selected_key)
+            if index >= 0:
+                self.role_combo.setCurrentIndex(index)
+                return
+        if self.role_combo.count():
+            self.role_combo.setCurrentIndex(0)
+        else:
+            self.new_role()
+
+    def _select_role(self, *_):
+        if self._loading:
+            return
+        key = self.role_combo.currentData()
+        record = next((r for r in self.role_records if r["role_key"] == key), None)
+        self._loading = True
+        self.editing_key = key
+        self.role_name.setText(record["name"] if record else "")
+        permissions = get_role_permissions(key) if key else set()
+        for permission, check in self.permission_checks.items():
+            check.setChecked(permission in permissions)
+            check.setEnabled(True)
+        self.role_name.setEnabled(True)
+        self._loading = False
+
+    def new_role(self):
+        self._loading = True
+        self.editing_key = None
+        self.role_combo.setCurrentIndex(-1)
+        self.role_name.clear()
+        for check in self.permission_checks.values():
+            check.setChecked(False)
+            check.setEnabled(True)
+        self._loading = False
+        self.role_name.setFocus()
+
+    def _set_all(self, checked):
+        for check in self.permission_checks.values():
+            if check.isEnabled():
+                check.setChecked(checked)
+
+    def save_role(self):
+        name = self.role_name.text().strip()
+        permissions = {key for key, check in self.permission_checks.items() if check.isChecked()}
+        try:
+            saved = update_role(self.editing_key, name, permissions) if self.editing_key else create_role(name, permissions)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar el rol", str(exc))
+            return
+        GlassMessageBox.information(self, "Rol guardado", "El rol se guardó correctamente. Los usuarios asignados heredarán estos permisos.")
+        self.load_roles(saved["role_key"])
