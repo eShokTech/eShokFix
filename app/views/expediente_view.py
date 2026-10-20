@@ -1410,8 +1410,8 @@ class ExpedienteView(QWidget):
         )
 
         self.change_status_button.setEnabled(
-            can_change_status
             can_change_status and has_permission(self.user, "services.status.change")
+        )
 
         editable = status in DIAGNOSIS_EDITABLE_STATUSES
 
