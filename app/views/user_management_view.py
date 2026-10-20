@@ -1,18 +1,18 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
-    QFrame, QLineEdit, QScrollArea, QVBoxLayout, QWidget,
+    QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QSplitter,
+    QVBoxLayout, QWidget,
 )
 
 from app.services.permission_service import (
     PERMISSION_GROUPS, default_permissions_for_role, get_user_permissions,
 )
 from app.services.user_management_service import (
-    VALID_ROLES, create_user, list_users, update_user,
+    VALID_ROLES, create_user as create_user_record, list_users, update_user,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
-from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
@@ -24,133 +24,260 @@ ROLE_LABELS = {
 }
 
 
-class UserEditorDialog(GlassDialog):
-    def __init__(self, user=None, parent=None):
-        super().__init__(parent, "Usuario y permisos")
-        self.user = user
-        self.setWindowTitle("Editar usuario" if user else "Crear usuario")
-        self.setMinimumSize(720, 650)
-        self.resize(820, 760)
-        self.permission_checks = {}
+class UserManagementView(QWidget):
+    """Full-window user list and inline permission editor. No secondary dialogs."""
 
+    back_requested = Signal()
+
+    def __init__(self, parent=None, current_user=None):
+        super().__init__(parent)
+        self.current_user = current_user or {}
+        self.users = []
+        self.current_record = None
+        self.permission_checks = {}
+        self._loading = False
+        self._build_ui()
+        self.load()
+
+    def _build_ui(self):
         root = QVBoxLayout(self)
-        root.setContentsMargins(28, 24, 28, 24)
+        root.setContentsMargins(30, 24, 30, 22)
         root.setSpacing(12)
 
-        title = QLabel("Usuario y permisos")
-        title.setStyleSheet("color:#292631;font-size:23px;font-weight:800;")
-        root.addWidget(title)
+        header = QHBoxLayout()
+        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
+        back.setFixedWidth(125)
+        back.clicked.connect(self.back_requested.emit)
+        header.addWidget(back)
+        title_box = QVBoxLayout()
+        title = QLabel("Usuarios y permisos")
+        title.setStyleSheet("color:#292631;font-size:25px;font-weight:800;")
         subtitle = QLabel(
-            "Marca únicamente las acciones que esta cuenta podrá realizar. "
-            "El rol sirve como punto de partida y puedes personalizar los permisos."
+            "Selecciona una cuenta y administra sus datos, módulos y acciones desde esta misma pantalla."
         )
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet("color:#898391;font-size:12px;")
-        root.addWidget(subtitle)
+        title_box.addWidget(title)
+        title_box.addWidget(subtitle)
+        header.addLayout(title_box, 1)
+        self.new_button = GlassButton("+ Nuevo usuario", variant=GlassButton.PRIMARY)
+        self.new_button.clicked.connect(self.new_user)
+        header.addWidget(self.new_button)
+        root.addLayout(header)
 
-        form_card = GlassCard(radius=18, shadow=False, tint="soft")
-        form = QFormLayout(form_card)
-        form.setContentsMargins(16, 14, 16, 14)
-        form.setSpacing(10)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.setHandleWidth(8)
 
+        left_card = GlassCard(radius=20, shadow=True, tint="soft")
+        left = QVBoxLayout(left_card)
+        left.setContentsMargins(14, 16, 14, 14)
+        left.setSpacing(8)
+        list_title = QLabel("USUARIOS")
+        list_title.setStyleSheet("color:#5f5869;font-size:11px;font-weight:900;letter-spacing:1px;")
+        left.addWidget(list_title)
+        self.user_list = QListWidget()
+        self.user_list.setMinimumWidth(190)
+        self.user_list.setStyleSheet("""
+            QListWidget { background:rgba(255,255,255,150); border:1px solid #E6DDEC;
+                border-radius:12px; padding:5px; outline:0; }
+            QListWidget::item { color:#51465F; padding:11px 9px; border-radius:8px; }
+            QListWidget::item:selected { background:#E9DDF6; color:#51377A; font-weight:800; }
+            QListWidget::item:hover { background:#F4EFF9; }
+        """)
+        self.user_list.currentItemChanged.connect(self._selected_user_changed)
+        left.addWidget(self.user_list, 1)
+        splitter.addWidget(left_card)
+
+        right_card = GlassCard(radius=20, shadow=True, tint="soft")
+        right = QVBoxLayout(right_card)
+        right.setContentsMargins(22, 18, 22, 16)
+        right.setSpacing(10)
+
+        details_title = QLabel("DATOS DE LA CUENTA")
+        details_title.setStyleSheet("color:#5f5869;font-size:11px;font-weight:900;letter-spacing:1px;")
+        right.addWidget(details_title)
+
+        form = QFormLayout()
+        form.setHorizontalSpacing(14)
+        form.setVerticalSpacing(9)
         self.username = QLineEdit()
-        self.username.setPlaceholderText("Ej. tecnico01")
-        self.username.setText(user["username"] if user else "")
-        self.username.setReadOnly(bool(user))
+        self.username.setPlaceholderText("Ej. cajero01")
         self.password = QLineEdit()
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password.setPlaceholderText(
-            "Dejar vacío para conservar la contraseña" if user else "Mínimo 6 caracteres"
-        )
+        self.password.setPlaceholderText("Mínimo 6 caracteres para usuario nuevo")
         self.role = QComboBox()
         for role in VALID_ROLES:
             self.role.addItem(ROLE_LABELS[role], role)
-        if user:
-            self.role.setCurrentIndex(max(0, self.role.findData(user["role"])))
-        self.active = QCheckBox("Usuario activo: puede iniciar sesión")
-        self.active.setChecked(user["active"] if user else True)
+        self.active = QCheckBox("Cuenta activa, puede iniciar sesión")
+        self.active.setChecked(True)
         form.addRow("Nombre de usuario", self.username)
-        form.addRow("Contraseña" if not user else "Nueva contraseña (opcional)", self.password)
-        form.addRow("Rol", self.role)
+        form.addRow("Contraseña", self.password)
+        form.addRow("Rol base", self.role)
         form.addRow("", self.active)
-        root.addWidget(form_card)
+        right.addLayout(form)
 
-        perm_header = QHBoxLayout()
-        perm_title = QLabel("PERMISOS INDIVIDUALES")
-        perm_title.setStyleSheet("color:#5f5869;font-size:12px;font-weight:800;letter-spacing:1px;")
-        perm_header.addWidget(perm_title)
-        perm_header.addStretch(1)
+        pass_hint = QLabel("Por seguridad, la contraseña actual nunca se muestra. En una cuenta existente, déjala vacía para conservarla.")
+        pass_hint.setWordWrap(True)
+        pass_hint.setStyleSheet("color:#898391;font-size:11px;")
+        right.addWidget(pass_hint)
+
+        permission_header = QHBoxLayout()
+        permission_title = QLabel("PERMISOS POR MÓDULO Y ACCIÓN")
+        permission_title.setStyleSheet("color:#5f5869;font-size:11px;font-weight:900;letter-spacing:1px;")
+        permission_header.addWidget(permission_title)
+        permission_header.addStretch(1)
         self.all_button = GlassButton("Marcar todos", variant=GlassButton.GHOST)
         self.none_button = GlassButton("Desmarcar todos", variant=GlassButton.GHOST)
         self.all_button.clicked.connect(lambda: self._set_all(True))
         self.none_button.clicked.connect(lambda: self._set_all(False))
-        perm_header.addWidget(self.all_button)
-        perm_header.addWidget(self.none_button)
-        root.addLayout(perm_header)
+        permission_header.addWidget(self.all_button)
+        permission_header.addWidget(self.none_button)
+        right.addLayout(permission_header)
 
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        body = QWidget()
-        groups = QVBoxLayout(body)
-        groups.setContentsMargins(2, 2, 8, 8)
-        groups.setSpacing(10)
-
-        role_defaults = (
-            get_user_permissions(user["id"]) if user
-            else default_permissions_for_role(self.role.currentData())
-        )
-        if user and user["role"] == "ADMIN":
-            role_defaults = default_permissions_for_role("ADMIN")
-        self._initial_permissions = set(role_defaults)
+        self.permission_scroll = QScrollArea()
+        self.permission_scroll.setWidgetResizable(True)
+        self.permission_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        permission_body = QWidget()
+        self.permission_layout = QVBoxLayout(permission_body)
+        self.permission_layout.setContentsMargins(2, 2, 8, 8)
+        self.permission_layout.setSpacing(9)
         for group_name, entries in PERMISSION_GROUPS.items():
-            card = GlassCard(radius=15, shadow=False, tint="clear")
-            layout = QVBoxLayout(card)
-            layout.setContentsMargins(14, 10, 14, 10)
-            label = QLabel(group_name)
-            label.setStyleSheet("color:#44384f;font-size:13px;font-weight:800;")
-            layout.addWidget(label)
+            card = GlassCard(radius=14, shadow=False, tint="clear")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(13, 10, 13, 10)
+            group_label = QLabel(group_name)
+            group_label.setStyleSheet("color:#44384f;font-size:13px;font-weight:800;")
+            card_layout.addWidget(group_label)
             grid = QGridLayout()
-            grid.setHorizontalSpacing(18)
-            grid.setVerticalSpacing(4)
+            grid.setHorizontalSpacing(16)
+            grid.setVerticalSpacing(2)
             for index, (key, caption) in enumerate(entries):
                 check = QCheckBox(caption)
-                check.setChecked(key in role_defaults)
-                check.setStyleSheet("QCheckBox{color:#554d60;spacing:8px;padding:4px;}")
+                check.setStyleSheet("QCheckBox{color:#554d60;spacing:7px;padding:4px;font-size:12px;}")
                 self.permission_checks[key] = check
                 grid.addWidget(check, index // 2, index % 2)
-            layout.addLayout(grid)
-            groups.addWidget(card)
-        groups.addStretch(1)
-        scroll.setWidget(body)
-        root.addWidget(scroll, 1)
+            card_layout.addLayout(grid)
+            self.permission_layout.addWidget(card)
+        self.permission_layout.addStretch(1)
+        self.permission_scroll.setWidget(permission_body)
+        right.addWidget(self.permission_scroll, 1)
 
-        self.role.currentIndexChanged.connect(self._role_changed)
-        self._role_changed()
+        self.permission_hint = QLabel("Los permisos se verifican al ejecutar cada acción protegida.")
+        self.permission_hint.setWordWrap(True)
+        self.permission_hint.setStyleSheet("color:#82778f;font-size:11px;")
+        right.addWidget(self.permission_hint)
 
         footer = QHBoxLayout()
         footer.addStretch(1)
-        cancel = GlassButton("Cancelar", variant=GlassButton.GHOST)
-        save = GlassButton("Guardar usuario", variant=GlassButton.PRIMARY)
-        cancel.clicked.connect(self.reject)
-        save.clicked.connect(self._save)
-        footer.addWidget(cancel)
-        footer.addWidget(save)
-        root.addLayout(footer)
+        self.save_button = GlassButton("Guardar cambios", variant=GlassButton.PRIMARY)
+        self.save_button.clicked.connect(self.save_user)
+        footer.addWidget(self.save_button)
+        right.addLayout(footer)
+        splitter.addWidget(right_card)
+        splitter.setStretchFactor(0, 1)
+        splitter.setStretchFactor(1, 3)
+        splitter.setSizes([260, 780])
+        root.addWidget(splitter, 1)
 
-    def _role_changed(self, *_):
-        # Role presets are a starting point. ADMIN is always full-access and
-        # cannot accidentally be saved with a partial permission set.
-        role = self.role.currentData()
-        if self.user and role == self.user["role"]:
-            defaults = set(self._initial_permissions)
+        self.role.currentIndexChanged.connect(self._role_changed)
+        self._set_editor_enabled(False)
+
+    def load(self, select_user_id=None):
+        self._loading = True
+        self.users = list_users()
+        self.user_list.clear()
+        for user in self.users:
+            role_label = ROLE_LABELS.get(user["role"], user["role"])
+            status = "Activo" if user["active"] else "Inactivo"
+            item = QListWidgetItem(f'{user["username"]}\n{role_label} · {status}')
+            item.setData(Qt.ItemDataRole.UserRole, user["id"])
+            self.user_list.addItem(item)
+        self._loading = False
+
+        target_id = select_user_id
+        if target_id is None and self.current_record:
+            target_id = self.current_record["id"]
+        if target_id is not None:
+            for i in range(self.user_list.count()):
+                if self.user_list.item(i).data(Qt.ItemDataRole.UserRole) == target_id:
+                    self.user_list.setCurrentRow(i)
+                    return
+        if self.user_list.count():
+            self.user_list.setCurrentRow(0)
         else:
-            defaults = default_permissions_for_role(role)
+            self.new_user()
+
+    def _selected_user_changed(self, current, _previous):
+        if self._loading or current is None:
+            return
+        user_id = current.data(Qt.ItemDataRole.UserRole)
+        user = next((u for u in self.users if u["id"] == user_id), None)
+        if user:
+            self._populate_editor(user)
+
+    def _populate_editor(self, user):
+        self._loading = True
+        self.current_record = user
+        self.username.setText(user["username"])
+        self.username.setReadOnly(True)
+        self.password.clear()
+        self.password.setPlaceholderText("Vacío = conservar contraseña actual")
+        self.role.setCurrentIndex(max(0, self.role.findData(user["role"])))
+        self.active.setChecked(user["active"])
+        permissions = (
+            default_permissions_for_role("ADMIN") if user["role"] == "ADMIN"
+            else get_user_permissions(user["id"])
+        )
+        if user["role"] != "ADMIN" and not permissions:
+            permissions = default_permissions_for_role(user["role"])
+        for key, check in self.permission_checks.items():
+            check.setChecked(key in permissions)
+        self._loading = False
+        self._apply_role_lock()
+        self._set_editor_enabled(True)
+
+    def new_user(self):
+        self._loading = True
+        self.user_list.clearSelection()
+        self.user_list.setCurrentRow(-1)
+        self.current_record = None
+        self.username.clear()
+        self.username.setReadOnly(False)
+        self.password.clear()
+        self.password.setPlaceholderText("Mínimo 6 caracteres")
+        self.role.setCurrentIndex(max(0, self.role.findData("USER")))
+        self.active.setChecked(True)
+        defaults = default_permissions_for_role("USER")
         for key, check in self.permission_checks.items():
             check.setChecked(key in defaults)
-            check.setEnabled(role != "ADMIN")
-        self.all_button.setEnabled(role != "ADMIN")
-        self.none_button.setEnabled(role != "ADMIN")
+        self._loading = False
+        self._apply_role_lock()
+        self._set_editor_enabled(True)
+        self.username.setFocus()
+
+    def _role_changed(self, *_):
+        if self._loading:
+            return
+        role = self.role.currentData()
+        if self.current_record is None:
+            defaults = default_permissions_for_role(role)
+            for key, check in self.permission_checks.items():
+                check.setChecked(key in defaults)
+        elif role != self.current_record["role"]:
+            defaults = default_permissions_for_role(role)
+            for key, check in self.permission_checks.items():
+                check.setChecked(key in defaults)
+        self._apply_role_lock()
+
+    def _apply_role_lock(self):
+        is_admin = self.role.currentData() == "ADMIN"
+        for check in self.permission_checks.values():
+            check.setEnabled(not is_admin)
+            if is_admin:
+                check.setChecked(True)
+        self.all_button.setEnabled(not is_admin)
+        self.none_button.setEnabled(not is_admin)
 
     def _set_all(self, checked):
         if self.role.currentData() == "ADMIN":
@@ -158,7 +285,14 @@ class UserEditorDialog(GlassDialog):
         for check in self.permission_checks.values():
             check.setChecked(checked)
 
-    def _save(self):
+    def _set_editor_enabled(self, enabled):
+        for widget in (
+            self.username, self.password, self.role, self.active,
+            self.permission_scroll, self.all_button, self.none_button, self.save_button,
+        ):
+            widget.setEnabled(enabled)
+
+    def save_user(self):
         username = self.username.text().strip()
         password = self.password.text()
         role = self.role.currentData()
@@ -172,106 +306,17 @@ class UserEditorDialog(GlassDialog):
             )
             return
         try:
-            if self.user:
-                update_user(
-                    self.user["id"], role, permissions, self.active.isChecked(), password
+            if self.current_record:
+                saved = update_user(
+                    self.current_record["id"], role, permissions,
+                    self.active.isChecked(), password,
                 )
             else:
-                create_user(username, password, role, permissions)
+                saved = create_user_record(
+                    username, password, role, permissions,
+                )
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
             return
-        self.accept()
-
-
-class UserManagementView(QWidget):
-    back_requested = Signal()
-
-    def __init__(self, parent=None, current_user=None):
-        super().__init__(parent)
-        self.current_user = current_user or {}
-        self.setObjectName("userManagementView")
-        self._build_ui()
-        self.load()
-
-    def _build_ui(self):
-        root = QVBoxLayout(self)
-        root.setContentsMargins(35, 30, 35, 24)
-        root.setSpacing(12)
-
-        header = QHBoxLayout()
-        back = GlassButton("← Regresar", variant=GlassButton.GHOST)
-        back.setFixedWidth(125)
-        back.clicked.connect(self.back_requested.emit)
-        header.addWidget(back)
-        title_box = QVBoxLayout()
-        title = QLabel("Usuarios y permisos")
-        title.setStyleSheet("color:#292631;font-size:26px;font-weight:800;")
-        subtitle = QLabel(
-            "Crea cuentas y decide qué módulos y acciones puede utilizar cada persona."
-        )
-        subtitle.setWordWrap(True)
-        subtitle.setStyleSheet("color:#898391;font-size:12px;")
-        title_box.addWidget(title)
-        title_box.addWidget(subtitle)
-        header.addLayout(title_box, 1)
-        add = GlassButton("+ Crear usuario", variant=GlassButton.PRIMARY)
-        add.clicked.connect(self.create_user)
-        header.addWidget(add)
-        root.addLayout(header)
-
-        note = QLabel(
-            "Solo un administrador puede entrar aquí. Los permisos se verifican al intentar abrir cada módulo."
-        )
-        note.setWordWrap(True)
-        note.setStyleSheet("color:#776b84;font-size:11px;padding:8px;")
-        root.addWidget(note)
-
-        self.list_layout = QVBoxLayout()
-        self.list_layout.setSpacing(8)
-        card = GlassCard(radius=22, shadow=True, tint="soft")
-        card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(18, 16, 18, 16)
-        card_layout.addLayout(self.list_layout)
-        root.addWidget(card, 1)
-
-    def load(self):
-        while self.list_layout.count():
-            item = self.list_layout.takeAt(0)
-            widget = item.widget()
-            if widget:
-                widget.deleteLater()
-
-        users = list_users()
-        if not users:
-            label = QLabel("Todavía no hay usuarios registrados.")
-            self.list_layout.addWidget(label)
-            return
-
-        for user in users:
-            row = GlassCard(radius=14, shadow=False, tint="clear")
-            layout = QHBoxLayout(row)
-            layout.setContentsMargins(14, 10, 14, 10)
-            info = QVBoxLayout()
-            name = QLabel(user["username"])
-            name.setStyleSheet("color:#403849;font-size:14px;font-weight:800;")
-            status = "Activo" if user["active"] else "Desactivado"
-            detail = QLabel(f'{ROLE_LABELS.get(user["role"], user["role"])} · {status}')
-            detail.setStyleSheet("color:#82778f;font-size:11px;")
-            info.addWidget(name)
-            info.addWidget(detail)
-            layout.addLayout(info, 1)
-            edit = GlassButton("Editar permisos", variant=GlassButton.SECONDARY)
-            edit.clicked.connect(lambda checked=False, u=user: self.edit_user(u))
-            layout.addWidget(edit)
-            self.list_layout.addWidget(row)
-
-    def create_user(self):
-        dialog = UserEditorDialog(parent=self)
-        if dialog.exec() == UserEditorDialog.DialogCode.Accepted:
-            self.load()
-
-    def edit_user(self, user):
-        dialog = UserEditorDialog(user=user, parent=self)
-        if dialog.exec() == UserEditorDialog.DialogCode.Accepted:
-            self.load()
+        GlassMessageBox.information(self, "Usuario guardado", "Los datos y permisos se guardaron correctamente.")
+        self.load(select_user_id=saved["id"])
