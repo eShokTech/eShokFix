@@ -2,14 +2,12 @@
 
 from app.database.database import get_connection
 from app.services.auth_service import hash_password
-from app.services.permission_service import (
-    ALL_PERMISSION_KEYS,
-    default_permissions_for_role,
-    get_user_permissions,
-    replace_user_permissions,
-)
+from app.services.permission_service import replace_user_permissions
+from app.services.role_service import get_role, list_roles
 
-VALID_ROLES = ("ADMIN", "CAJERO", "TECNICO", "USER")
+
+def valid_role_keys():
+    return tuple(role['role_key'] for role in list_roles())
 
 
 def list_users():
@@ -20,7 +18,8 @@ def list_users():
             SELECT id, username, role, active, must_change_password, created_at
             FROM users
             ORDER BY CASE role WHEN 'ADMIN' THEN 0 WHEN 'CAJERO' THEN 1
-                     WHEN 'TECNICO' THEN 2 ELSE 3 END, username COLLATE NOCASE
+                     WHEN 'TECNICO' THEN 2 WHEN 'USER' THEN 3 ELSE 4 END,
+                     username COLLATE NOCASE
             """
         ).fetchall()
         return [
@@ -46,8 +45,8 @@ def create_user(username: str, password: str, role: str, permissions=None):
         raise ValueError("El usuario debe tener al menos 3 caracteres.")
     if len(password or "") < 6:
         raise ValueError("La contraseña debe tener al menos 6 caracteres.")
-    if role not in VALID_ROLES:
-        raise ValueError("El rol seleccionado no es válido.")
+    if get_role(role) is None:
+        raise ValueError("El rol seleccionado no existe o está desactivado.")
 
     connection = get_connection()
     try:
@@ -68,10 +67,8 @@ def create_user(username: str, password: str, role: str, permissions=None):
     finally:
         connection.close()
 
-    selected = set(permissions) if permissions is not None else default_permissions_for_role(role)
-    if role == "ADMIN":
-        selected = set(ALL_PERMISSION_KEYS)
-    replace_user_permissions(user_id, selected)
+    if role == "USER":
+        replace_user_permissions(user_id, set(permissions or ()))
     return get_user(user_id)
 
 
@@ -117,8 +114,13 @@ def update_user(user_id: int, role: str, permissions, active: bool, new_password
     finally:
         connection.close()
 
-    selected = set(permissions or ())
-    if role == "ADMIN":
-        selected = set(ALL_PERMISSION_KEYS)
-    replace_user_permissions(user_id, selected)
+    if role == "USER":
+        replace_user_permissions(user_id, set(permissions or ()))
+    else:
+        connection = get_connection()
+        try:
+            connection.execute("DELETE FROM user_permissions WHERE user_id = ?", (user_id,))
+            connection.commit()
+        finally:
+            connection.close()
     return get_user(user_id)
