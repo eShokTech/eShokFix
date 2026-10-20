@@ -3,54 +3,80 @@
 from app.database.database import get_connection
 
 
-# Every permission is explicit. UI visibility is not the security boundary:
-# call has_permission before opening a module or executing a protected action.
+# Permissions are enforced at the action entry point, not only by hiding UI.
 PERMISSION_GROUPS = {
     "Inicio": [
         ("home.view", "Abrir Inicio"),
     ],
     "Clientes": [
         ("clients.view", "Acceder a Clientes"),
+        ("clients.create", "Crear clientes"),
+        ("clients.edit", "Editar datos de clientes"),
+        ("clients.delete", "Eliminar clientes"),
     ],
-    "Servicios": [
+    "Servicios y expedientes": [
         ("services.view", "Acceder a Servicios y expedientes"),
+        ("services.create", "Crear expedientes"),
+        ("services.edit", "Editar expedientes"),
+        ("services.change_status", "Cambiar estado de expedientes"),
+        ("services.assign", "Asignar técnico"),
+        ("services.close", "Marcar reparación como lista para entrega"),
+        ("services.discount.apply", "Aplicar promociones o descuentos en reparaciones"),
+        ("services.fidelity.apply", "Aplicar o retirar beneficios de Fidelidad en reparaciones"),
+        ("services.warranty.override", "Modificar la garantía de un cobro"),
     ],
     "Inventario": [
         ("inventory.view", "Acceder a Inventario"),
+        ("inventory.create", "Crear productos"),
+        ("inventory.edit", "Editar productos y precios"),
+        ("inventory.delete", "Desactivar o eliminar productos"),
+        ("inventory.stock.adjust", "Ajustar existencias manualmente"),
     ],
-    "POS": [
+    "POS y ventas": [
         ("pos.view", "Acceder al punto de venta"),
-    ],
-    "Reportes": [
-        ("reports.view", "Acceder a Reportes"),
-    ],
-    "Garantías": [
-        ("warranties.view", "Acceder al centro de garantías"),
+        ("pos.sale.create", "Registrar ventas"),
+        ("pos.discount.apply", "Aplicar descuentos manuales en ventas"),
+        ("pos.price.override", "Modificar el precio de una venta"),
+        ("pos.sale.cancel", "Cancelar ventas"),
+        ("pos.sale.return", "Procesar devoluciones"),
+        ("pos.fidelity.apply", "Aplicar beneficios de Fidelidad en ventas"),
     ],
     "Caja": [
         ("cash_cut.view", "Acceder al corte de caja"),
+        ("cash_cut.close", "Realizar y cerrar corte de caja"),
+        ("cash.movement.create", "Registrar entradas o salidas manuales de caja"),
+    ],
+    "Reportes": [
+        ("reports.view", "Acceder a Reportes"),
+        ("reports.export", "Exportar reportes"),
+    ],
+    "Garantías": [
+        ("warranties.view", "Acceder al centro de garantías"),
+        ("warranties.resolve", "Resolver o cerrar reclamaciones de garantía"),
     ],
     "Configuración": [
         ("settings.manage", "Modificar configuración del taller"),
         ("users.manage", "Administrar usuarios y permisos"),
+        ("commercial_rules.manage", "Modificar reglas comerciales y Fidelidad"),
+        ("promotions.manage", "Crear o modificar promociones"),
+        ("payments.manage", "Modificar métodos de pago y monedas"),
     ],
 }
 
 ALL_PERMISSION_KEYS = tuple(
-    key
-    for entries in PERMISSION_GROUPS.values()
-    for key, _label in entries
+    key for entries in PERMISSION_GROUPS.values() for key, _label in entries
 )
 
-# Role presets are starting points only. An administrator may customize each
-# user's permissions independently in the user editor.
 ROLE_DEFAULTS = {
     "ADMIN": set(ALL_PERMISSION_KEYS),
     "CAJERO": {
-        "home.view", "clients.view", "services.view", "pos.view", "cash_cut.view",
+        "home.view", "clients.view", "clients.create", "clients.edit",
+        "services.view", "pos.view", "pos.sale.create", "cash_cut.view",
+        "pos.fidelity.apply",
     },
     "TECNICO": {
-        "home.view", "services.view", "warranties.view",
+        "home.view", "services.view", "services.edit", "services.change_status",
+        "services.assign", "warranties.view",
     },
     "USER": {"home.view"},
 }
@@ -103,19 +129,12 @@ def replace_user_permissions(user_id: int, permissions) -> None:
 
 
 def has_permission(user, permission_key: str) -> bool:
-    """Return whether a logged-in user may perform an action.
-
-    ADMIN is always allowed. Non-admins use explicit saved permissions when
-    present; otherwise their role preset is used until an administrator saves
-    a customized permission set.
-    """
+    """Return whether a logged-in user may perform a protected action."""
     if not user:
         return False
-
     role = str(user.get("role") or "USER").upper()
     if role == "ADMIN":
         return True
-
     if permission_key not in ALL_PERMISSION_KEYS:
         return False
 
@@ -137,5 +156,4 @@ def has_permission(user, permission_key: str) -> bool:
                 return False
         finally:
             connection.close()
-
     return permission_key in default_permissions_for_role(role)
