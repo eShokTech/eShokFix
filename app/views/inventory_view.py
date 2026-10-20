@@ -272,6 +272,7 @@ class InventoryView(QWidget):
         refresh.clicked.connect(self.refresh_data)
         add_product = GlassButton("＋ Agregar producto", variant=GlassButton.PRIMARY)
         add_product.clicked.connect(self._open_manager)
+        add_product.setEnabled(has_permission(self.user, "inventory.product.create"))
         refresh.setMinimumHeight(44)
         refresh.setMinimumWidth(118)
         add_product.setMinimumHeight(44)
@@ -286,6 +287,7 @@ class InventoryView(QWidget):
         categories_button.setMinimumHeight(44)
         categories_button.setMinimumWidth(160)
         categories_button.clicked.connect(self._open_categories)
+        categories_button.setEnabled(has_permission(self.user, "inventory.category.manage"))
         actions.addWidget(categories_button)
         actions.addStretch(1)
         root.addLayout(actions)
@@ -481,20 +483,20 @@ class InventoryView(QWidget):
             action_layout = QHBoxLayout(action_host)
             action_layout.setContentsMargins(3, 3, 3, 3)
             action_layout.setSpacing(4)
-            # TODO AUDITORÍA DE USUARIOS: Editar y Movs. deben estar habilitados
-            # exclusivamente para ADMIN y sus operaciones también deben validarse
-            # en servicios, no solo ocultarse en esta vista.
             edit = GlassButton("Editar", variant=GlassButton.GHOST)
             edit.setMinimumHeight(40)
             edit.setMinimumWidth(82)
+            edit.setEnabled(has_permission(self.user, "inventory.product.edit"))
             edit.clicked.connect(lambda _checked=False, selected=item: self._open_edit(selected))
             history = GlassButton("Movimientos", variant=GlassButton.GHOST)
             history.setMinimumHeight(40)
             history.setMinimumWidth(112)
+            history.setEnabled(has_permission(self.user, "inventory.history.view"))
             history.clicked.connect(lambda _checked=False, selected=item: self._open_history(selected))
             movement = GlassButton("Inventario", variant=GlassButton.SECONDARY)
             movement.setMinimumHeight(40)
             movement.setMinimumWidth(100)
+            movement.setEnabled(has_permission(self.user, "inventory.stock.adjust"))
             movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
             if not item.requires_inventory:
                 movement.setText("Sin stock")
@@ -541,7 +543,6 @@ class InventoryView(QWidget):
         if not self._ensure_action_permission("inventory.category.manage", "administrar categorías de inventario"):
             return
 
-        # TODO AUDITORÍA DE USUARIOS: crear categorías debe ser exclusivo de ADMIN.
         dialog = InventoryCategoriesDialog(self, user=self.user)
         dialog.exec()
 
@@ -581,7 +582,6 @@ class InventoryView(QWidget):
                 "Este producto está configurado para venderse sin descontar existencias."
             )
             return
-        # TODO AUDITORÍA DE USUARIOS: AJUSTAR y RESTAR serán solo para ADMIN.
         dialog = InventoryMovementDialog(item, user=self.user, parent=self)
         if dialog.exec():
             self.refresh_data()
