@@ -1679,7 +1679,8 @@ class ServicesView(QWidget):
         self.close_detail()
 
         self._service_form = NewServiceView(
-            self.new_service_page
+            self.new_service_page,
+            user=self.user,
         )
 
         if prefill_order is not None:
