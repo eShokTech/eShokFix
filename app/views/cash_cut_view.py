@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.cash_cut_service import (
     create_cash_cut,
     get_cut_history,
@@ -129,6 +130,16 @@ class CashCutView(QWidget):
         )
         history_layout.addWidget(self.history_list)
         root.addWidget(history_card)
+
+    def _ensure_action_permission(self, permission_key, action_label):
+        if has_permission(self.user, permission_key):
+            return True
+        GlassMessageBox.warning(
+            self, "Acción no permitida",
+            f"Tu rol no tiene permiso para {action_label}. Solicita autorización al administrador.",
+        )
+        return False
+
 
     def refresh_data(self):
         self._refresh_summary()
@@ -282,6 +293,9 @@ class CashCutView(QWidget):
             self.history_list.setItemWidget(item, row)
 
     def _open_cut_detail(self, cut_id):
+        if not self._ensure_action_permission("cash.cut.detail.view", "consultar el detalle de cortes anteriores"):
+            return
+
         try:
             detail = CashCutDetailDialog(cut_id, self)
             detail.exec()
@@ -293,6 +307,9 @@ class CashCutView(QWidget):
             )
 
     def _create_cut(self):
+        if not self._ensure_action_permission("cash.cut.close", "cerrar el corte de caja"):
+            return
+
         try:
             preview = get_open_cash_preview()
             dialog = GlassDialog(parent=self, title="Cerrar corte")
@@ -437,6 +454,9 @@ class CashCutView(QWidget):
         self.refresh_requested.emit()
 
     def _register_manual_cash(self, movement_type):
+        if not self._ensure_action_permission("cash.movement.create", "registrar movimientos manuales de efectivo"):
+            return
+
         title = "Entrada de efectivo" if movement_type == "INGRESO" else "Salida de efectivo"
         dialog = GlassDialog(parent=self, title=title)
         dialog.setMinimumSize(470, 300)
