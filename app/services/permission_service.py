@@ -18,7 +18,8 @@ PERMISSION_GROUPS = {
     "Servicios y expedientes": [
         ("services.create", "Crear expedientes de reparación"),
         ("services.edit", "Modificar datos del expediente"),
-        ("services.price.override", "Modificar manualmente la cotización o el anticipo de una reparación"),
+        ("services.price.quote", "Establecer la cotización y el anticipo de una reparación"),
+        ("services.price.override", "Autorizar una excepción o modificar una cotización ya establecida"),
         ("services.diagnosis.edit", "Modificar diagnóstico y notas técnicas"),
         ("services.status.change", "Cambiar estados del expediente"),
         ("services.technician.assign", "Asignar o cambiar al técnico responsable"),
@@ -106,7 +107,7 @@ ROLE_DEFAULTS = {
     # ni define precios comerciales, promociones o configuración.
     "TECNICO": {
         "clients.create", "clients.edit", "clients.add_device",
-        "services.create", "services.edit", "services.diagnosis.edit",
+        "services.create", "services.edit", "services.price.quote", "services.diagnosis.edit",
         "services.status.change", "services.technician.assign",
         "services.evidence.manage", "services.mark_ready", "services.status.change",
         "services.piece_source.customer",
