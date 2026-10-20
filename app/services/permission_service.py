@@ -6,46 +6,33 @@ from app.database.database import get_connection
 # Every permission is explicit. UI visibility is not the security boundary:
 # call has_permission before opening a module or executing a protected action.
 PERMISSION_GROUPS = {
-    "General": [
+    "Inicio": [
         ("home.view", "Abrir Inicio"),
     ],
     "Clientes": [
-        ("clients.view", "Consultar clientes"),
-        ("clients.create", "Crear clientes"),
-        ("clients.edit", "Editar clientes"),
-        ("clients.delete", "Eliminar clientes"),
+        ("clients.view", "Acceder a Clientes"),
     ],
     "Servicios": [
-        ("services.view", "Consultar órdenes de servicio"),
-        ("services.create", "Crear órdenes de servicio"),
-        ("services.edit", "Editar órdenes y diagnósticos"),
-        ("services.deliver", "Entregar o cerrar reparaciones"),
+        ("services.view", "Acceder a Servicios y expedientes"),
     ],
     "Inventario": [
-        ("inventory.view", "Consultar inventario"),
-        ("inventory.manage", "Registrar entradas, salidas y ajustes"),
-        ("inventory.edit_prices", "Modificar costos y precios"),
+        ("inventory.view", "Acceder a Inventario"),
     ],
     "POS": [
-        ("pos.view", "Abrir punto de venta"),
-        ("pos.sell", "Registrar ventas y cobros"),
-        ("pos.discount", "Aplicar descuentos"),
-        ("pos.returns", "Procesar devoluciones"),
+        ("pos.view", "Acceder al punto de venta"),
     ],
     "Reportes": [
-        ("reports.view", "Consultar reportes"),
+        ("reports.view", "Acceder a Reportes"),
     ],
     "Garantías": [
-        ("warranties.view", "Consultar garantías"),
-        ("warranties.manage", "Administrar garantías"),
+        ("warranties.view", "Acceder al centro de garantías"),
     ],
     "Caja": [
-        ("cash_cut.view", "Consultar corte de caja"),
-        ("cash_cut.close", "Cerrar corte de caja"),
+        ("cash_cut.view", "Acceder al corte de caja"),
     ],
     "Configuración": [
         ("settings.manage", "Modificar configuración del taller"),
-        ("users.manage", "Crear usuarios y modificar permisos"),
+        ("users.manage", "Administrar usuarios y permisos"),
     ],
 }
 
@@ -60,12 +47,10 @@ ALL_PERMISSION_KEYS = tuple(
 ROLE_DEFAULTS = {
     "ADMIN": set(ALL_PERMISSION_KEYS),
     "CAJERO": {
-        "home.view", "clients.view", "clients.create", "clients.edit",
-        "services.view", "pos.view", "pos.sell", "cash_cut.view",
+        "home.view", "clients.view", "services.view", "pos.view", "cash_cut.view",
     },
     "TECNICO": {
-        "home.view", "clients.view", "services.view", "services.edit",
-        "services.deliver", "warranties.view",
+        "home.view", "services.view", "warranties.view",
     },
     "USER": {"home.view"},
 }
