@@ -1833,6 +1833,16 @@ class ExpedienteView(QWidget):
                 GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cambiar al técnico responsable.")
                 return
 
+        if order is not None and not has_permission(self.user, "services.warranty.override"):
+            try:
+                requested_warranty = int(self.edit_warranty.text().strip() or "0")
+            except ValueError:
+                requested_warranty = None
+            current_warranty = int(getattr(order, "warranty_days", 0) or 0)
+            if requested_warranty is not None and requested_warranty != current_warranty:
+                GlassMessageBox.warning(self, "Autorización requerida", "Solo un usuario autorizado puede modificar la garantía del expediente.")
+                return
+
             try:
                 requested_price = float(self.edit_price.text().replace(",", "").strip() or "0")
                 requested_advance = float(self.edit_advance.text().replace(",", "").strip() or "0")
