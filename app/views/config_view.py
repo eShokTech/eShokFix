@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -420,7 +421,7 @@ class ConfigView(QWidget):
             target = self._pages[key]
 
         elif key == "usuarios y permisos":
-            if str(self.user.get("role") or "").upper() != "ADMIN":
+            if not has_permission(self.user, "users.manage"):
                 GlassMessageBox.warning(
                     self,
                     "Acceso restringido",
