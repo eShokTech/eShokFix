@@ -51,8 +51,9 @@ class ServicesView(QWidget):
     clients_requested = Signal()
     warranty_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
 
         self.selected_order_id = None
         self._service_form = None
