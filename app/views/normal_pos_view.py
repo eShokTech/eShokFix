@@ -366,13 +366,14 @@ class NormalCheckoutDialog(GlassDialog):
                     base_draft.subtotal
                 ) > 0
             )
-            self.fidelity_checkbox.setEnabled(eligible)
-            if not eligible and self.fidelity_checkbox.isChecked():
+            can_apply_fidelity = eligible and has_permission(self.user, "pos.fidelity.apply")
+            self.fidelity_checkbox.setEnabled(can_apply_fidelity)
+            if not can_apply_fidelity and self.fidelity_checkbox.isChecked():
                 self.fidelity_checkbox.blockSignals(True)
                 self.fidelity_checkbox.setChecked(False)
                 self.fidelity_checkbox.blockSignals(False)
 
-            self.fidelity_applied = eligible and self.fidelity_checkbox.isChecked()
+            self.fidelity_applied = can_apply_fidelity and self.fidelity_checkbox.isChecked()
             draft = prepare_normal_sale(
                 self.items,
                 client_id=self.client_id,
@@ -380,12 +381,16 @@ class NormalCheckoutDialog(GlassDialog):
                 print_ticket=True,
                 fidelity_applied=self.fidelity_applied,
             )
-            if eligible:
+            if eligible and can_apply_fidelity:
                 benefit = commercial_rules_service.calculate_fidelity_benefit(
                     base_draft.subtotal
                 )
                 self.fidelity_checkbox.setText(
                     f"Aplicar beneficio de Fidelidad · Ahorras $ {benefit:,.2f}"
+                )
+            elif eligible:
+                self.fidelity_checkbox.setText(
+                    "Fidelidad disponible · requiere autorización"
                 )
             else:
                 self.fidelity_checkbox.setText(
