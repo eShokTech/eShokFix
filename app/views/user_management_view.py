@@ -149,8 +149,12 @@ class UserEditorDialog(GlassDialog):
         for key, check in self.permission_checks.items():
             check.setChecked(key in defaults)
             check.setEnabled(role != "ADMIN")
+        self.all_button.setEnabled(role != "ADMIN")
+        self.none_button.setEnabled(role != "ADMIN")
 
     def _set_all(self, checked):
+        if self.role.currentData() == "ADMIN":
+            return
         for check in self.permission_checks.values():
             check.setChecked(checked)
 
