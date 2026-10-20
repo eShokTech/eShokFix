@@ -1524,6 +1524,7 @@ class ServicesView(QWidget):
         self._expediente_view = ExpedienteView(
             self.selected_order_id,
             self.expediente_page,
+            user=self.user,
         )
 
         self.expediente_layout.addWidget(
