@@ -1538,7 +1538,7 @@ class ExpedienteView(QWidget):
                 and bool(self.get_status_options(status))
             )
             self.change_status_button.setEnabled(
-                can_change_status
+                can_change_status and has_permission(self.user, "services.status.change")
             )
 
         if not self.edit_mode:
