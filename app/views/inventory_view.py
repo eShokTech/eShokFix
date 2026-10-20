@@ -370,7 +370,9 @@ class InventoryView(QWidget):
         self._items = []
         self.settings = QSettings("eShokTech", "eShokFix")
         show_prices = self.settings.value("inventory/show_cost_price_columns", True, type=bool)
-        self.table.setColumnHidden(5, not show_prices)
+        self.table.setColumnHidden(
+            5, (not show_prices) or not has_permission(self.user, "inventory.cost.view")
+        )
         self.table.setColumnHidden(6, not show_prices)
 
     def _summary_card(self, label):
