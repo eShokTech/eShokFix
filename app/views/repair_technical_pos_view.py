@@ -543,6 +543,12 @@ class RepairTechnicalPOSDialog(GlassDialog):
         if not has_permission(self.user, "technical_pos.parts.manage"):
             GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para agregar piezas a la reparación.")
             return
+        can_use_inventory = has_permission(self.user, "technical_pos.inventory.use")
+        can_use_supplier = has_permission(self.user, "technical_pos.supplier.use")
+        if not can_use_inventory and not can_use_supplier:
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para seleccionar un origen de pieza.")
+            return
+        default_source = "INVENTORY" if can_use_inventory else "SUPPLIER"
         row = QWidget()
         row_layout = QVBoxLayout(row)
         row_layout.setContentsMargins(0, 0, 0, 0)
@@ -557,8 +563,8 @@ class RepairTechnicalPOSDialog(GlassDialog):
             source_button.setCheckable(True)
             source_button.setAutoExclusive(True)
             source_button.setMinimumWidth(130)
-        source_inventory.setChecked(True)
-        header.addWidget(source_inventory, 2)
+        source_inventory.setChecked(default_source == "INVENTORY")
+        source_supplier.setChecked(default_source == "SUPPLIER")
         header.addWidget(source_supplier, 2)
 
         qty_label = QLabel("Cantidad")
@@ -693,7 +699,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._inventory_page = inventory_page
         row._source_inventory = source_inventory
         row._source_supplier = source_supplier
-        row._source_type = "INVENTORY"
+        row._source_type = default_source
         row._search = search
         row._results = results
         row._inventory_panel = inventory_panel
@@ -707,14 +713,14 @@ class RepairTechnicalPOSDialog(GlassDialog):
         row._qty = qty
         row._cost = cost
         row._repair_item_id = self.repair_items[0]["id"] if self.repair_items else None
-        row._last_source = "INVENTORY"
+        row._last_source = default_source
 
         source_inventory.clicked.connect(lambda _checked=False, r=row: self._set_part_source(r, "INVENTORY"))
         source_supplier.clicked.connect(lambda _checked=False, r=row: self._set_part_source(r, "SUPPLIER"))
         self.part_rows.append(row)
         self.parts_container.addWidget(row)
         self._refresh_part_search(row)
-        self._refresh_part_row(row)
+        self._set_part_source(row, default_source)
         self._refresh_totals()
 
     def _refresh_part_search(self, row):
