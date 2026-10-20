@@ -1826,14 +1826,39 @@ class ExpedienteView(QWidget):
             )
             return
 
-        if order is not None and not has_permission(self.user, "services.price.override"):
-        if order is not None and not has_permission(self.user, "services.technician.assign"):
+        current_price = float(getattr(order, "price", 0) or 0)
+        current_advance = float(getattr(order, "advance", 0) or 0)
+        try:
+            requested_price = float(self.edit_price.text().replace(",", "").strip() or "0")
+            requested_advance = float(self.edit_advance.text().replace(",", "").strip() or "0")
+        except ValueError:
+            requested_price = requested_advance = None
+
+        if requested_price is not None:
+            quote_changed = (
+                abs(requested_price - current_price) > 0.005
+                or abs(requested_advance - current_advance) > 0.005
+            )
+            if quote_changed:
+                can_set_initial_quote = (
+                    current_price <= 0.005
+                    and has_permission(self.user, "services.price.quote")
+                )
+                can_override_quote = has_permission(self.user, "services.price.override")
+                if not (can_set_initial_quote or can_override_quote):
+                    GlassMessageBox.warning(
+                        self, "Autorización requerida",
+                        "Solo un técnico autorizado puede establecer una cotización inicial; cambiar una cotización existente requiere autorización de administrador.",
+                    )
+                    return
+
+        if not has_permission(self.user, "services.technician.assign"):
             current_technician = str(getattr(order, "technician", "") or "").strip()
             if self.edit_technician.text().strip() != current_technician:
                 GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cambiar al técnico responsable.")
                 return
 
-        if order is not None and not has_permission(self.user, "services.warranty.override"):
+        if not has_permission(self.user, "services.warranty.override"):
             try:
                 requested_warranty = int(self.edit_warranty.text().strip() or "0")
             except ValueError:
@@ -1841,17 +1866,6 @@ class ExpedienteView(QWidget):
             current_warranty = int(getattr(order, "warranty_days", 0) or 0)
             if requested_warranty is not None and requested_warranty != current_warranty:
                 GlassMessageBox.warning(self, "Autorización requerida", "Solo un usuario autorizado puede modificar la garantía del expediente.")
-                return
-
-            try:
-                requested_price = float(self.edit_price.text().replace(",", "").strip() or "0")
-                requested_advance = float(self.edit_advance.text().replace(",", "").strip() or "0")
-            except ValueError:
-                requested_price = requested_advance = None
-            current_price = float(getattr(order, "price", 0) or 0)
-            current_advance = float(getattr(order, "advance", 0) or 0)
-            if requested_price is not None and (abs(requested_price - current_price) > 0.005 or abs(requested_advance - current_advance) > 0.005):
-                GlassMessageBox.warning(self, "Autorización requerida", "Solo un administrador puede modificar la cotización o el anticipo desde el expediente.")
                 return
 
         try:
