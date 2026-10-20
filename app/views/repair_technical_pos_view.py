@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt, QTimer
 
 from app.database.database import get_connection
+from app.services.permission_service import has_permission
 from app.services.repair_type_service import get_repair_type
 from app.services.inventory_service import get_inventory_items
 from app.services.evidence_service import get_service_order_evidence_count
@@ -533,6 +534,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
         return value
 
     def _add_part_row(self):
+        if not has_permission(self.user, "technical_pos.parts.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para agregar piezas a la reparación.")
+            return
         row = QWidget()
         row_layout = QVBoxLayout(row)
         row_layout.setContentsMargins(0, 0, 0, 0)
@@ -799,6 +803,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._refresh_totals()
 
     def _set_part_source(self, row, source_type):
+        permission_key = "technical_pos.supplier.use" if source_type == "SUPPLIER" else "technical_pos.inventory.use"
+        if not has_permission(self.user, permission_key):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para elegir ese origen de pieza.")
+            return
         row._source_type = source_type
         row._source_inventory.setChecked(source_type == "INVENTORY")
         row._source_supplier.setChecked(source_type == "SUPPLIER")
@@ -844,6 +852,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._refresh_totals()
 
     def _add_cost_row(self, default_label=""):
+        if not has_permission(self.user, "technical_pos.costs.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para agregar costos o conceptos de mano de obra.")
+            return
         row = QWidget()
         layout = QHBoxLayout(row)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -980,6 +991,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
         )
 
     def _finalize(self):
+        if not has_permission(self.user, "technical_pos.finalize"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para finalizar la operación técnica.")
+            return
         evidence_count = get_service_order_evidence_count(self.order_id)
         if evidence_count == 0:
             from PySide6.QtWidgets import QMessageBox
