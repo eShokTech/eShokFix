@@ -1637,6 +1637,7 @@ class ServicesView(QWidget):
         self._evidence_view = EvidenceView(
             self.selected_order_id,
             self.evidence_page,
+            user=self.user,
         )
 
         self.evidence_layout.addWidget(
