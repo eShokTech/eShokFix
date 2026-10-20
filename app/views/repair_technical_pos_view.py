@@ -50,7 +50,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.customer_provided_piece = bool(
             self.checkout_result.get("customer_provided_piece", False)
         )
-        if not self.customer_provided_piece:
             connection = get_connection()
             try:
                 order_columns = {
