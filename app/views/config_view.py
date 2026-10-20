@@ -95,8 +95,9 @@ class InventorySettingsPage(QWidget):
 
     back_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or {}
         self.settings = QSettings("eShokTech", "eShokFix")
         self._build_ui()
 
@@ -155,10 +156,14 @@ class InventorySettingsPage(QWidget):
         footer.addStretch(1)
         save = GlassButton("Guardar preferencias", variant=GlassButton.PRIMARY)
         save.clicked.connect(self._save)
+        save.setEnabled(has_permission(self.user, "settings.inventory.edit"))
         footer.addWidget(save)
         root.addLayout(footer)
 
     def _save(self):
+        if not has_permission(self.user, "settings.inventory.edit"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar la configuración de inventario.")
+            return
         self.settings.setValue("inventory/show_cost_price_columns", self.show_prices.isChecked())
         self.settings.setValue("inventory/confirm_manual_movements", self.confirm_movements.isChecked())
         self.settings.setValue("inventory/low_stock_alert", self.low_stock_alert.isChecked())
@@ -372,7 +377,7 @@ class ConfigView(QWidget):
 
         if key == "inventario":
             if key not in self._pages:
-                page = InventorySettingsPage()
+                page = InventorySettingsPage(user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
