@@ -1098,6 +1098,7 @@ class ServicesView(QWidget):
                 variant=GlassButton.PRIMARY,
             )
             deliver_button.setMinimumHeight(36)
+            deliver_button.setEnabled(has_permission(self.user, "services.payment.collect"))
             deliver_button.clicked.connect(self.open_repair_pos)
             self.detail_status_actions_layout.addWidget(deliver_button)
 
@@ -1118,6 +1119,14 @@ class ServicesView(QWidget):
                 button.clicked.connect(
                     self.notify_ready_by_whatsapp
                 )
+            required_permission = (
+                "services.mark_ready" if "LISTO" in str(action).upper()
+                else "services.status.change"
+            )
+            button.setEnabled(has_permission(self.user, required_permission))
+            if not button.isEnabled():
+                button.setToolTip("Tu rol no tiene permiso para realizar esta acción.")
+
                 self.detail_status_actions_layout.addWidget(
                     button
                 )
