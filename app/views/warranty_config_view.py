@@ -1,6 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
+from app.services.permission_service import has_permission
 from app.services.repair_type_service import get_repair_types
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -11,8 +12,9 @@ from app.views.repair_catalog_dialog import RepairTypeDialog, VariantManagerDial
 class WarrantyConfigView(QWidget):
     back_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, 'user', None) or {}
         self.setObjectName("warrantyConfigView")
         self._variant_dialog = None
         self._build_ui()
@@ -177,6 +179,10 @@ class WarrantyConfigView(QWidget):
         self.list_layout.addStretch(1)
 
     def edit_repair(self, repair):
+        if not has_permission(self.user, "settings.warranties.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar reglas de garantía.")
+            return
+
         dialog = RepairTypeDialog(repair, self.window())
         if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
             return
@@ -194,6 +200,10 @@ class WarrantyConfigView(QWidget):
             )
 
     def manage_variants(self, repair):
+        if not has_permission(self.user, "settings.warranties.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar reglas de garantía.")
+            return
+
         dialog = VariantManagerDialog(repair, self.window())
         dialog.finished.connect(self._on_variant_dialog_finished)
         self._variant_dialog = dialog
