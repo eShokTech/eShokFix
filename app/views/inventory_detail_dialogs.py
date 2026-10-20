@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.inventory_service import (
     get_inventory_categories, get_inventory_movements, update_inventory_item,
 )
@@ -103,9 +104,17 @@ class InventoryItemEditDialog(GlassDialog):
         self.cost = QDoubleSpinBox()
         _money_field(self.cost)
         self.cost.setValue(self.item.unit_cost)
+        self.cost_label = QLabel("Precio de costo ($)")
+        can_view_cost = has_permission(self.user, "inventory.cost.view")
+        can_edit_cost = has_permission(self.user, "inventory.cost.edit")
+        self.cost.setVisible(can_view_cost)
+        self.cost_label.setVisible(can_view_cost)
+        self.cost.setEnabled(can_edit_cost)
         self.sale = QDoubleSpinBox()
         _money_field(self.sale)
         self.sale.setValue(self.item.sale_price)
+        self.sale_label = QLabel("Precio de venta ($)")
+        self.sale.setEnabled(has_permission(self.user, "inventory.price.edit"))
         self.reason = QLineEdit()
         self.reason.setPlaceholderText("Motivo obligatorio para auditoría")
 
@@ -116,8 +125,8 @@ class InventoryItemEditDialog(GlassDialog):
         form.addRow("Se vende por", self.sale_unit)
         form.addRow("", self.requires_inventory)
         form.addRow(self.minimum_label, self.minimum)
-        form.addRow("Precio de costo ($)", self.cost)
-        form.addRow("Precio de venta ($)", self.sale)
+        form.addRow(self.cost_label, self.cost)
+        form.addRow(self.sale_label, self.sale)
         form.addRow("Motivo del cambio *", self.reason)
         root.addLayout(form, 1)
 
@@ -143,6 +152,10 @@ class InventoryItemEditDialog(GlassDialog):
         self.minimum_label_opacity.setOpacity(opacity)
 
     def _save(self):
+        if not has_permission(self.user, "inventory.product.edit"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para editar productos.")
+            return
+
         reason = self.reason.text().strip()
         if not self.name.text().strip() or not reason:
             GlassMessageBox.warning(
