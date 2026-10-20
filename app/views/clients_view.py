@@ -263,8 +263,9 @@ class ClientsView(QWidget):
     back_requested = Signal()
     expediente_requested = Signal(int)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
         self.selected_client_id = None
         self.selected_device_id = None
         self.build_ui()
