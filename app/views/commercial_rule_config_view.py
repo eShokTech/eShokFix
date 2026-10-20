@@ -3,6 +3,7 @@ from PySide6.QtWidgets import (
     QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
     QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
+from app.services.permission_service import has_permission
 from app.services.commercial_rules_service import (
     BENEFIT_FIXED, BENEFIT_PERCENTAGE, CREDIT_ENABLED, CREDIT_LIMIT,
     FIDELITY_BENEFIT_TYPE, FIDELITY_BENEFIT_VALUE, FIDELITY_ENABLED,
@@ -24,8 +25,9 @@ def _bool_setting(key, default=False):
 class CommercialRuleConfigView(QWidget):
     back_requested = Signal()
 
-    def __init__(self, mode, parent=None):
+    def __init__(self, mode, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
         self.mode = mode
         self._condition_controls = {}
         self._condition_buttons = {}
@@ -342,6 +344,10 @@ class CommercialRuleConfigView(QWidget):
             )
 
     def _save(self):
+        if not has_permission(self.user, "settings.commercial_rules.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar las reglas comerciales.")
+            return
+
         if self.mode == "fidelity":
             validations = (
                 ("min_purchase", "Compra mínima", self.min_purchase.value()),
