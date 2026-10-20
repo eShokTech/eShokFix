@@ -705,7 +705,7 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_warranty_preview()
 
     def _handle_discount_notice(self):
-        if not has_permission(self.user, 'services.discount.apply'):
+        if not has_permission(self.user, 'services.promotion.apply'):
             GlassMessageBox.warning(self, 'Acción no permitida', 'No tienes permiso para aplicar promociones o descuentos en reparaciones.')
             return
         if self.fidelity_applied:
