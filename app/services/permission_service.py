@@ -102,8 +102,8 @@ ROLE_DEFAULTS = {
         "pos.sale.create", "pos.fidelity.apply", "pos.ticket.history",
         "cash.cut.close", "cash.cut.detail.view",
     },
-    # El técnico trabaja expedientes y operación técnica, pero no administra caja
-    # ni define precios comerciales, promociones o configuración.
+    # El técnico trabaja expedientes y operación técnica, puede fijar la cotización inicial,
+    # pero no altera cotizaciones ya establecidas ni administra caja o promociones.
     "TECNICO": {
         "clients.create", "clients.edit", "clients.add_device",
         "services.create", "services.edit", "services.price.quote", "services.diagnosis.edit",
