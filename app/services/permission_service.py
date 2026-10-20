@@ -44,7 +44,6 @@ PERMISSION_GROUPS = {
         ("cash_cut.close", "Cerrar corte de caja"),
     ],
     "Configuración": [
-        ("settings.view", "Abrir configuración"),
         ("settings.manage", "Modificar configuración del taller"),
         ("users.manage", "Crear usuarios y modificar permisos"),
     ],
