@@ -63,6 +63,7 @@ class ReportsView(QWidget):
         refresh.clicked.connect(self.refresh_data)
         export = GlassButton("Exportar CSV", variant=GlassButton.SECONDARY)
         export.clicked.connect(self.export_current_csv)
+        export.setEnabled(has_permission(self.user, "reports.export"))
         header.addWidget(self.type_combo)
         header.addWidget(self.from_combo)
         header.addWidget(self.to_combo)
