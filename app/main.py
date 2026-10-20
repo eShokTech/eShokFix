@@ -79,18 +79,6 @@ class MainWindow(QMainWindow):
         self.notification_dock = None
         self.build_ui()
 
-        # No mostrar Inicio automáticamente si la cuenta no tiene ese permiso.
-        if not has_permission(self.user, "home.view"):
-            for page_index, permission_key in (
-                (1, "clients.view"), (2, "services.view"),
-                (3, "inventory.view"), (4, "pos.view"),
-                (5, "reports.view"), (6, "settings.manage"),
-                (7, "warranties.view"), (8, "cash_cut.view"),
-            ):
-                if has_permission(self.user, permission_key):
-                    self.change_page(page_index)
-                    break
-
         app = QApplication.instance()
         if app is not None:
             app.installEventFilter(self)
@@ -339,12 +327,6 @@ class MainWindow(QMainWindow):
         handled = False
 
         if destination == "WARRANTY" and destination_id:
-            if not has_permission(self.user, "warranties.view"):
-                GlassMessageBox.warning(
-                    self, "Acceso restringido",
-                    "Tu usuario no tiene permiso para consultar garantías.",
-                )
-                return
             dialog = WarrantyDetailDialog(int(destination_id), self)
             dialog.exec()
             handled = True
@@ -352,12 +334,6 @@ class MainWindow(QMainWindow):
             self.change_page(3)
             handled = True
         elif destination == "EXPEDIENTE" and destination_id:
-            if not has_permission(self.user, "services.view"):
-                GlassMessageBox.warning(
-                    self, "Acceso restringido",
-                    "Tu usuario no tiene permiso para consultar órdenes de servicio.",
-                )
-                return
             self.change_page(2)
             self.services_page.open_expediente_by_id(int(destination_id))
             handled = True
@@ -379,13 +355,6 @@ class MainWindow(QMainWindow):
             GlassMessageBox.information(self, title, message)
 
     def open_expediente_from_clients(self, order_id):
-        if not has_permission(self.user, "services.view"):
-            GlassMessageBox.warning(
-                self,
-                "Acceso restringido",
-                "Tu usuario no tiene permiso para consultar órdenes de servicio.",
-            )
-            return
         self.change_page(2)
         self.services_page.open_expediente_by_id(order_id)
 
