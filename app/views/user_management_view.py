@@ -189,6 +189,30 @@ class UserManagementView(QWidget):
         self.role.currentIndexChanged.connect(self._role_changed)
         self._set_editor_enabled(False)
 
+    def _populate_role_combo(self, selected_key=None):
+        self.role.blockSignals(True)
+        self.role.clear()
+        self.role_records = list_roles()
+        for record in self.role_records:
+            self.role.addItem(record["name"], record["role_key"])
+        target = selected_key or "USER"
+        index = self.role.findData(target)
+        self.role.setCurrentIndex(index if index >= 0 else 0)
+        self.role.blockSignals(False)
+
+    def _role_name(self, role_key):
+        return next((r["name"] for r in self.role_records if r["role_key"] == role_key), ROLE_LABELS.get(role_key, role_key))
+
+    def manage_roles(self):
+        dialog = RoleManagerDialog(self)
+        dialog.exec()
+        selected = self.role.currentData() or "USER"
+        self._populate_role_combo(selected)
+        if self.current_record:
+            self._populate_editor(self.current_record)
+        else:
+            self._role_changed()
+
     def load(self, select_user_id=None):
         self._loading = True
         self.users = list_users()
@@ -232,17 +256,14 @@ class UserManagementView(QWidget):
         self.role.setCurrentIndex(max(0, self.role.findData(user["role"])))
         self.active.setChecked(user["active"])
         permissions = (
-            default_permissions_for_role("ADMIN") if user["role"] == "ADMIN"
-            else get_user_permissions(user["id"])
+            get_user_permissions(user["id"]) if user["role"] == "USER"
+            else get_role_permissions(user["role"])
         )
-        if user["role"] != "ADMIN" and not has_saved_user_permissions(user["id"]):
-            permissions = default_permissions_for_role(user["role"])
         for key, check in self.permission_checks.items():
             check.setChecked(key in permissions)
         self._loading = False
         self._apply_role_lock()
         self._set_editor_enabled(True)
-
     def new_user(self):
         self._loading = True
         self.user_list.clearSelection()
@@ -254,43 +275,40 @@ class UserManagementView(QWidget):
         self.password.setPlaceholderText("Mínimo 6 caracteres")
         self.role.setCurrentIndex(max(0, self.role.findData("USER")))
         self.active.setChecked(True)
-        defaults = default_permissions_for_role("USER")
-        for key, check in self.permission_checks.items():
-            check.setChecked(key in defaults)
+        for check in self.permission_checks.values():
+            check.setChecked(False)
         self._loading = False
         self._apply_role_lock()
         self._set_editor_enabled(True)
         self.username.setFocus()
-
     def _role_changed(self, *_):
         if self._loading:
             return
         role = self.role.currentData()
-        if self.current_record is None:
-            defaults = default_permissions_for_role(role)
+        if role == "USER":
+            if self.current_record is None or self.current_record["role"] != "USER":
+                for check in self.permission_checks.values():
+                    check.setChecked(False)
+        else:
+            permissions = get_role_permissions(role)
             for key, check in self.permission_checks.items():
-                check.setChecked(key in defaults)
-        elif role != self.current_record["role"]:
-            defaults = default_permissions_for_role(role)
-            for key, check in self.permission_checks.items():
-                check.setChecked(key in defaults)
+                check.setChecked(key in permissions)
         self._apply_role_lock()
-
     def _apply_role_lock(self):
-        is_admin = self.role.currentData() == "ADMIN"
+        role = self.role.currentData()
+        is_admin = role == "ADMIN"
+        editable = role == "USER"
         for check in self.permission_checks.values():
-            check.setEnabled(not is_admin)
+            check.setEnabled(editable)
             if is_admin:
                 check.setChecked(True)
-        self.all_button.setEnabled(not is_admin)
-        self.none_button.setEnabled(not is_admin)
-
+        self.all_button.setEnabled(editable)
+        self.none_button.setEnabled(editable)
     def _set_all(self, checked):
-        if self.role.currentData() == "ADMIN":
+        if self.role.currentData() != "USER":
             return
         for check in self.permission_checks.values():
             check.setChecked(checked)
-
     def _set_editor_enabled(self, enabled):
         for widget in (
             self.username, self.password, self.role, self.active,
@@ -305,12 +323,6 @@ class UserManagementView(QWidget):
         permissions = {
             key for key, check in self.permission_checks.items() if check.isChecked()
         }
-        if not permissions:
-            GlassMessageBox.warning(
-                self, "Faltan permisos",
-                "Asigna al menos un permiso para que el usuario pueda utilizar eShokFix.",
-            )
-            return
         try:
             if self.current_record:
                 saved = update_user(
