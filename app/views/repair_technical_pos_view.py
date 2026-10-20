@@ -50,6 +50,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self.customer_provided_piece = bool(
             self.checkout_result.get("customer_provided_piece", False)
         )
+        if not self.customer_provided_piece:
             connection = get_connection()
             try:
                 order_columns = {
@@ -82,7 +83,6 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         self._apply_style()
         self._build_ui()
-        if not self.customer_provided_piece:
         if not self.customer_provided_piece and has_permission(self.user, "technical_pos.parts.manage"):
             self._add_part_row()
         if self.part_rows:
