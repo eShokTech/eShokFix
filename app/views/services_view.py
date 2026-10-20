@@ -1083,12 +1083,8 @@ class ServicesView(QWidget):
 
     def build_status_actions(self, status):
         while self.detail_status_actions_layout.count():
-            item = self.detail_status_actions_layout.takeAt(
-                0
-            )
-
+            item = self.detail_status_actions_layout.takeAt(0)
             widget = item.widget()
-
             if widget is not None:
                 widget.deleteLater()
 
@@ -1098,13 +1094,15 @@ class ServicesView(QWidget):
                 variant=GlassButton.PRIMARY,
             )
             deliver_button.setMinimumHeight(36)
-            deliver_button.setEnabled(has_permission(self.user, "services.payment.collect"))
+            deliver_button.setEnabled(
+                has_permission(self.user, "services.payment.collect")
+            )
+            if not deliver_button.isEnabled():
+                deliver_button.setToolTip("Tu rol no tiene permiso para cobrar reparaciones.")
             deliver_button.clicked.connect(self.open_repair_pos)
             self.detail_status_actions_layout.addWidget(deliver_button)
 
-        for action in get_available_actions(
-            status
-        ):
+        for action in get_available_actions(status):
             if action == "CANCELAR":
                 continue
 
@@ -1116,52 +1114,31 @@ class ServicesView(QWidget):
                 button.setToolTip(
                     "Enviar al cliente un mensaje por WhatsApp avisando que su equipo está listo"
                 )
-                button.clicked.connect(
-                    self.notify_ready_by_whatsapp
-                )
+                button.clicked.connect(self.notify_ready_by_whatsapp)
+                self.detail_status_actions_layout.addWidget(button)
+                continue
+
+            button = GlassButton(
+                self.get_action_button_text(action),
+                variant=self.get_action_button_variant(action),
+            )
+            button.setObjectName("stateGlassButton")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setMinimumHeight(36)
             required_permission = (
-                "services.mark_ready" if "LISTO" in str(action).upper()
+                "services.mark_ready"
+                if "LISTO" in str(action).upper()
                 else "services.status.change"
             )
             button.setEnabled(has_permission(self.user, required_permission))
             if not button.isEnabled():
                 button.setToolTip("Tu rol no tiene permiso para realizar esta acción.")
-
-                self.detail_status_actions_layout.addWidget(
-                    button
-                )
-                continue
-
-            button = GlassButton(
-                self.get_action_button_text(
-                    action
-                ),
-                variant=self.get_action_button_variant(
-                    action
-                ),
-            )
-
-            button.setObjectName("stateGlassButton")
-
-            button.setCursor(
-                Qt.CursorShape.PointingHandCursor
-            )
-
-            button.setMinimumHeight(
-                36
-            )
-
             button.clicked.connect(
-                lambda checked=False, value=action:
-                    self.execute_status_action(value)
+                lambda checked=False, value=action: self.execute_status_action(value)
             )
-
-            self.detail_status_actions_layout.addWidget(
-                button
-            )
+            self.detail_status_actions_layout.addWidget(button)
 
         self.detail_status_actions_layout.addStretch()
-
     def get_action_button_text(self, action):
         return {
             "INICIAR DIAGNÓSTICO": "🔎 Iniciar diagnóstico",
