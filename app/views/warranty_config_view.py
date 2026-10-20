@@ -158,6 +158,7 @@ class WarrantyConfigView(QWidget):
 
             edit = GlassButton("Editar garantía", variant=GlassButton.SECONDARY)
             edit.setFixedWidth(125)
+            edit.setEnabled(has_permission(self.user, "settings.warranties.manage"))
             edit.clicked.connect(
                 lambda checked=False, r=repair: self.edit_repair(r)
             )
@@ -169,6 +170,7 @@ class WarrantyConfigView(QWidget):
             if repair.has_variants:
                 variants = GlassButton("Variantes", variant=GlassButton.GHOST)
                 variants.setFixedWidth(92)
+                variants.setEnabled(has_permission(self.user, "settings.warranties.manage"))
                 variants.clicked.connect(
                     lambda checked=False, r=repair: self.manage_variants(r)
                 )
