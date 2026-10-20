@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from app.models.client import Client
 from app.models.device import Device
+from app.services.permission_service import has_permission
 from app.services.client_service import (
     create_client,
     delete_client,
@@ -551,6 +552,15 @@ class ClientsView(QWidget):
             }
         """)
 
+    def _ensure_action_permission(self, permission_key, action_label):
+        if has_permission(self.user, permission_key):
+            return True
+        GlassMessageBox.warning(
+            self, "Acción no permitida",
+            f"Tu rol no tiene permiso para {action_label}. Solicita autorización al administrador.",
+        )
+        return False
+
     def load_clients(self):
         self.search_input.blockSignals(True)
         self.search_input.clear()
@@ -688,6 +698,9 @@ class ClientsView(QWidget):
         )
 
     def add_device(self):
+        if not self._ensure_action_permission("clients.add_device", "registrar equipos adicionales"):
+            return
+
         if self.selected_client_id is None:
             return
 
@@ -720,11 +733,17 @@ class ClientsView(QWidget):
         self.expediente_requested.emit(order.id)
 
     def new_client(self):
+        if not self._ensure_action_permission("clients.create", "registrar clientes"):
+            return
+
         dialog = ClientDialog(parent=self)
         if dialog.exec() == QDialog.Accepted:
             self.load_clients()
 
     def edit_client(self):
+        if not self._ensure_action_permission("clients.edit", "modificar datos de clientes"):
+            return
+
         if self.selected_client_id is None:
             return
 
@@ -743,6 +762,9 @@ class ClientsView(QWidget):
             self.load_clients()
 
     def remove_client(self):
+        if not self._ensure_action_permission("clients.delete", "eliminar clientes"):
+            return
+
         if self.selected_client_id is None:
             return
 
