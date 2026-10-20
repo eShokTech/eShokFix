@@ -81,6 +81,7 @@ PERMISSION_GROUPS = {
         ("settings.commercial_rules.manage", "Modificar reglas comerciales y Fidelidad"),
         ("settings.payments.manage", "Modificar métodos de pago y monedas"),
         ("settings.warranties.manage", "Modificar reglas de garantía"),
+        ("settings.repair_catalog.manage", "Modificar catálogo de tipos y variantes de reparación"),
         ("users.manage", "Crear, editar y desactivar usuarios"),
         ("roles.manage", "Crear y modificar roles predefinidos"),
     ],
