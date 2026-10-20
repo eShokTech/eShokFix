@@ -22,6 +22,7 @@ from app.views.audit_view import AuditView
 from app.views.promotion_config_view import PromotionConfigView
 from app.views.ticket_config_view import TicketConfigView
 from app.views.commercial_rule_config_view import CommercialRuleConfigView
+from app.views.user_management_view import UserManagementView
 
 
 class ConfigSectionPage(QWidget):
@@ -413,6 +414,21 @@ class ConfigView(QWidget):
         elif key == "créditos":
             if key not in self._pages:
                 page = CommercialRuleConfigView("credit")
+                page.back_requested.connect(self.show_overview)
+                self._pages[key] = page
+                self.pages.addWidget(page)
+            target = self._pages[key]
+
+        elif key == "usuarios y permisos":
+            if str(self.user.get("role") or "").upper() != "ADMIN":
+                GlassMessageBox.warning(
+                    self,
+                    "Acceso restringido",
+                    "Solo acceso con permiso de administrador.",
+                )
+                return
+            if key not in self._pages:
+                page = UserManagementView(current_user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
