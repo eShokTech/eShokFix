@@ -227,6 +227,7 @@ class CommercialRuleConfigView(QWidget):
         save = GlassButton("Guardar configuración", variant=GlassButton.PRIMARY)
         save.setMinimumWidth(190)
         save.clicked.connect(self._save)
+        save.setEnabled(has_permission(self.user, "settings.commercial_rules.manage"))
         actions.addWidget(save)
         form_layout.addLayout(actions)
         body_layout.addWidget(card)
