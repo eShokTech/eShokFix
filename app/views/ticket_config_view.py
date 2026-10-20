@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.ticket_service import (
     TicketItem,
     DEFAULT_FOOTER,
@@ -36,8 +37,9 @@ from app.views.ticket_history_view import TicketHistoryDialog
 class TicketConfigView(QWidget):
     back_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
         self.setObjectName("ticketConfigView")
         self._build_ui()
         self._load()
@@ -141,6 +143,7 @@ class TicketConfigView(QWidget):
         refresh.clicked.connect(self._refresh_printers)
         save = GlassButton("Guardar configuración", variant=GlassButton.PRIMARY)
         save.clicked.connect(self._save)
+        save.setEnabled(has_permission(self.user, "settings.tickets.edit"))
         test_print = GlassButton("Probar impresión", variant=GlassButton.SECONDARY)
         test_print.clicked.connect(self._test_print)
         buttons.addWidget(refresh)
@@ -224,6 +227,11 @@ class TicketConfigView(QWidget):
         self.footer.setPlainText(get_ticket_footer())
 
     def _save(self):
+        if not has_permission(self.user, "settings.tickets.edit"):
+            from app.ui.components.glass_message_box import GlassMessageBox
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar o probar la configuración de tickets.")
+            return
+
         set_ticket_width(self.width_combo.currentData())
         set_ticket_printer_name(self.printer_combo.currentData() or "")
         set_ticket_copies(self.copies.value())
@@ -267,6 +275,11 @@ class TicketConfigView(QWidget):
         self.preview.setHtml(html)
 
     def _test_print(self):
+        if not has_permission(self.user, "settings.tickets.edit"):
+            from app.ui.components.glass_message_box import GlassMessageBox
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar o probar la configuración de tickets.")
+            return
+
         try:
             test_ticket = TicketData(
                 operation_id=0,
