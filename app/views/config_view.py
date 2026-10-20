@@ -387,7 +387,7 @@ class ConfigView(QWidget):
 
         if key == "garantías":
             if key not in self._pages:
-                page = WarrantyConfigView()
+                page = WarrantyConfigView(user=self.user)
                 page.back_requested.connect(self.show_overview)
                 self._pages[key] = page
                 self.pages.addWidget(page)
