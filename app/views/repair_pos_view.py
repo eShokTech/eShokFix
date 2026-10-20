@@ -890,7 +890,7 @@ class RepairPOSDialog(GlassDialog):
 
     def _edit_warranty(self):
         current_user = self.user or {}
-        is_admin = str(current_user.get("role", "")).upper() == "ADMIN"
+        is_admin = has_permission(current_user, "services.warranty.override")
 
         if not is_admin:
             dialog = GlassDialog(parent=self, title="Autorización de administrador")
@@ -1734,6 +1734,9 @@ class RepairPOSDialog(GlassDialog):
         return lines
 
     def submit(self, print_ticket):
+        if not has_permission(self.user, "services.payment.collect"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cobrar reparaciones.")
+            return
         lines = self.collect_lines()
 
         try:
