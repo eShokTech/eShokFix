@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.models.promotion import Promotion
+from app.services.permission_service import has_permission
 from app.services.promotion_service import (
     BENEFIT_FIXED, BENEFIT_PERCENTAGE, create_promotion,
     list_promotions, update_promotion,
@@ -169,6 +170,7 @@ class PromotionConfigView(QWidget):
         save = GlassButton("Guardar promoción", variant=GlassButton.PRIMARY)
         save.setMinimumWidth(165)
         save.clicked.connect(self.save_promotion)
+        save.setEnabled(has_permission(self.user, "settings.promotions.manage"))
         actions.addStretch()
         actions.addWidget(self.active_button)
         actions.addWidget(save)
@@ -273,6 +275,10 @@ class PromotionConfigView(QWidget):
         self._refresh_benefit_value()
 
     def save_promotion(self):
+        if not has_permission(self.user, "settings.promotions.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para crear o modificar promociones.")
+            return
+
         try:
             name = self.name.text().strip()
             if not name:
