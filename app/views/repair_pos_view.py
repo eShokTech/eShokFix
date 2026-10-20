@@ -24,6 +24,7 @@ from app.services.evidence_service import get_service_order_evidence_count
 from app.services.warranty_rule_service import resolve_warranty_for_service
 from app.services import promotion_service
 from app.services import commercial_rules_service
+from app.services.permission_service import has_permission
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_combo_box import GlassComboBox
@@ -704,6 +705,9 @@ class RepairPOSDialog(GlassDialog):
         self._refresh_warranty_preview()
 
     def _handle_discount_notice(self):
+        if not has_permission(self.user, 'services.discount.apply'):
+            GlassMessageBox.warning(self, 'Acción no permitida', 'No tienes permiso para aplicar promociones o descuentos en reparaciones.')
+            return
         if self.fidelity_applied:
             GlassMessageBox.information(
                 self, "Beneficios alternativos",
@@ -742,6 +746,9 @@ class RepairPOSDialog(GlassDialog):
         self.refresh_payment_totals()
 
     def _handle_fidelity_notice(self):
+        if not has_permission(self.user, 'services.fidelity.apply'):
+            GlassMessageBox.warning(self, 'Acción no permitida', 'No tienes permiso para aplicar o retirar Fidelidad en reparaciones.')
+            return
         if self.promotion_id is not None:
             GlassMessageBox.information(
                 self, "Beneficios alternativos",
