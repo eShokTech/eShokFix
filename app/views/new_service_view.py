@@ -1016,7 +1016,7 @@ class NewServiceView(QWidget):
         )
 
         subtitle = QLabel(
-            "Define el precio y el anticipo antes de crear el expediente."
+            "Define el precio y el anticipo antes de crear el expediente." if (has_permission(self.user, "services.price.quote") or has_permission(self.user, "services.price.override")) else "La cotización y el anticipo los establecerá un técnico o administrador."
         )
         subtitle.setObjectName("Subtitle")
 
@@ -1246,6 +1246,13 @@ class NewServiceView(QWidget):
         self.advance_input.valueChanged.connect(
             self.update_balance
         )
+
+        can_set_quote = has_permission(self.user, "services.price.quote") or has_permission(self.user, "services.price.override")
+        self.price_input.setEnabled(can_set_quote)
+        self.advance_input.setEnabled(can_set_quote)
+        if not can_set_quote:
+            self.price_input.setToolTip("La cotización la establecerá un técnico o administrador.")
+            self.advance_input.setToolTip("El anticipo se captura cuando exista una cotización autorizada.")
 
         self.price_equivalent = QLabel("")
         self.price_equivalent.setObjectName(
@@ -1944,24 +1951,19 @@ class NewServiceView(QWidget):
         return True
 
     def validate_payment(self):
+        can_set_quote = has_permission(self.user, "services.price.quote") or has_permission(self.user, "services.price.override")
+        if not can_set_quote:
+            self.price_input.setValue(0)
+            self.advance_input.setValue(0)
+            return True
+
         if self.price_input.value() <= 0:
-            GlassMessageBox.warning(
-                self,
-                "Cobro",
-                "Indica la cotización.",
-            )
+            GlassMessageBox.warning(self, "Cobro", "Indica la cotización.")
             self.price_input.setFocus()
             return False
 
-        if (
-            self.advance_input.value()
-            > self.price_input.value()
-        ):
-            GlassMessageBox.warning(
-                self,
-                "Cobro",
-                "El anticipo no puede ser mayor que la cotización.",
-            )
+        if self.advance_input.value() > self.price_input.value():
+            GlassMessageBox.warning(self, "Cobro", "El anticipo no puede ser mayor que la cotización.")
             self.advance_input.setFocus()
             return False
 
