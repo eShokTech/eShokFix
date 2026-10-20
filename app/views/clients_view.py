@@ -299,6 +299,7 @@ class ClientsView(QWidget):
         self.new_button.setMinimumHeight(44)
         self.new_button.setObjectName("primaryButton")
         self.new_button.clicked.connect(self.new_client)
+        self.new_button.setEnabled(has_permission(self.user, "clients.create"))
         header.addWidget(self.new_button)
         main_layout.addLayout(header)
 
@@ -628,10 +629,10 @@ class ClientsView(QWidget):
             f"Notas: {client.notes or 'Sin notas'}"
         )
 
-        self.edit_button.setEnabled(True)
-        self.delete_button.setEnabled(True)
+        self.edit_button.setEnabled(has_permission(self.user, "clients.edit"))
+        self.delete_button.setEnabled(has_permission(self.user, "clients.delete"))
         self.fidelity_button.setEnabled(True)
-        self.add_device_button.setEnabled(True)
+        self.add_device_button.setEnabled(has_permission(self.user, "clients.add_device"))
         self.load_devices()
 
     def show_fidelity(self):
