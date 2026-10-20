@@ -1,7 +1,7 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QSplitter,
+    QFrame, QLineEdit, QListWidget, QListWidgetItem, QScrollArea, QSplitter,
     QVBoxLayout, QWidget,
 )
 
@@ -137,7 +137,7 @@ class UserManagementView(QWidget):
 
         self.permission_scroll = QScrollArea()
         self.permission_scroll.setWidgetResizable(True)
-        self.permission_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+        self.permission_scroll.setFrameShape(QFrame.Shape.NoFrame)
         permission_body = QWidget()
         self.permission_layout = QVBoxLayout(permission_body)
         self.permission_layout.setContentsMargins(2, 2, 8, 8)
