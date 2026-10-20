@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.models.evidence import ServiceOrderEvidence
+from app.services.permission_service import has_permission
 from app.services.evidence_service import (
     create_evidence,
     delete_evidence,
@@ -60,8 +61,10 @@ class EvidenceView(QWidget):
         self,
         order_id: int,
         parent=None,
+        user=None,
     ):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
 
         self.order_id = order_id
         self.selected_evidence = None
@@ -858,6 +861,10 @@ class EvidenceView(QWidget):
     # ================================================================
 
     def add_evidence(self):
+        if not has_permission(self.user, "services.evidence.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar evidencias del expediente.")
+            return
+
         """Selecciona, almacena y registra una o varias evidencias."""
 
         order = get_service_order(
@@ -1527,6 +1534,10 @@ class EvidenceView(QWidget):
     # ================================================================
 
     def edit_evidence(self):
+        if not has_permission(self.user, "services.evidence.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar evidencias del expediente.")
+            return
+
         """Edita el tipo y la descripción de la evidencia seleccionada."""
 
         if self.selected_evidence is None:
@@ -1702,6 +1713,10 @@ class EvidenceView(QWidget):
             )
 
     def delete_selected_evidence(self):
+        if not has_permission(self.user, "services.evidence.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar evidencias del expediente.")
+            return
+
         """Elimina la evidencia seleccionada de la BD y del almacenamiento."""
 
         if self.selected_evidence is None:
