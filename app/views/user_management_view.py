@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.permission_service import (
     PERMISSION_GROUPS, get_user_permissions,
 )
@@ -65,6 +66,7 @@ class UserManagementView(QWidget):
         header.addLayout(title_box, 1)
         self.roles_button = GlassButton("Crear / editar roles", variant=GlassButton.SECONDARY)
         self.roles_button.clicked.connect(self.manage_roles)
+        self.roles_button.setEnabled(has_permission(self.current_user, "roles.manage"))
         header.addWidget(self.roles_button)
         self.new_button = GlassButton("+ Nuevo usuario", variant=GlassButton.PRIMARY)
         self.new_button.clicked.connect(self.new_user)
@@ -203,6 +205,10 @@ class UserManagementView(QWidget):
         return next((r["name"] for r in self.role_records if r["role_key"] == role_key), ROLE_LABELS.get(role_key, role_key))
 
     def manage_roles(self):
+        if not has_permission(self.current_user, "roles.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para administrar roles.")
+            return
+
         dialog = RoleManagerDialog(self)
         dialog.exec()
         selected = self.role.currentData() or "USER"
@@ -316,6 +322,10 @@ class UserManagementView(QWidget):
             widget.setEnabled(enabled)
 
     def save_user(self):
+        if not has_permission(self.current_user, "users.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para administrar usuarios.")
+            return
+
         username = self.username.text().strip()
         password = self.password.text()
         role = self.role.currentData()
