@@ -819,7 +819,7 @@ class RepairPOSDialog(GlassDialog):
                     self.fidelity_discount, self.order.currency_code
                 )
             )
-            self.fidelity_notice.setEnabled(True)
+            self.fidelity_notice.setEnabled(has_permission(self.user, "services.fidelity.apply"))
             self.fidelity_notice.show()
         elif self.promotion_id is not None:
             self.fidelity_notice.setText("FIDELIDAD  ·  NO COMBINABLE CON PROMOCIÓN")
@@ -843,7 +843,7 @@ class RepairPOSDialog(GlassDialog):
             self.discount_notice.show()
             self._stop_discount_blink()
         elif self.promotion_id is not None and self.discount_value > 0:
-            self.discount_notice.setEnabled(True)
+            self.discount_notice.setEnabled(has_permission(self.user, "services.promotion.apply"))
             self.discount_notice.setText(
                 "BENEFICIO APLICADO  ·  $ {:,.2f} {}".format(
                     self.discount_value, self.order.currency_code
