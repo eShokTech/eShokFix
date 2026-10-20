@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 
 from app.services.permission_service import (
     PERMISSION_GROUPS, default_permissions_for_role, get_user_permissions,
+    has_saved_user_permissions,
 )
 from app.services.user_management_service import (
     VALID_ROLES, create_user as create_user_record, list_users, update_user,
@@ -229,7 +230,7 @@ class UserManagementView(QWidget):
             default_permissions_for_role("ADMIN") if user["role"] == "ADMIN"
             else get_user_permissions(user["id"])
         )
-        if user["role"] != "ADMIN" and not permissions:
+        if user["role"] != "ADMIN" and not has_saved_user_permissions(user["id"]):
             permissions = default_permissions_for_role(user["role"])
         for key, check in self.permission_checks.items():
             check.setChecked(key in permissions)
