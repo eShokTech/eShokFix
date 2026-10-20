@@ -75,8 +75,8 @@ def create_user(username: str, password: str, role: str, permissions=None):
 def update_user(user_id: int, role: str, permissions, active: bool, new_password: str = ""):
     user_id = int(user_id)
     role = (role or "USER").upper()
-    if role not in VALID_ROLES:
-        raise ValueError("El rol seleccionado no es válido.")
+    if get_role(role) is None:
+        raise ValueError("El rol seleccionado no existe o está desactivado.")
 
     connection = get_connection()
     try:
