@@ -10,10 +10,11 @@ from app.services.permission_service import (
     has_saved_user_permissions,
 )
 from app.services.user_management_service import (
-    VALID_ROLES, create_user as create_user_record, list_users, update_user,
+    create_user as create_user_record, list_users, update_user,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
+from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
 
 
