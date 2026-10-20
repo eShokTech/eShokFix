@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.inventory_service import (
     MOVEMENT_ADJUSTMENT,
     MOVEMENT_IN,
@@ -391,6 +392,16 @@ class InventoryView(QWidget):
         if hasattr(window, "change_page"):
             window.change_page(4)
 
+    def _ensure_action_permission(self, permission_key, action_label):
+        if has_permission(self.user, permission_key):
+            return True
+        GlassMessageBox.warning(
+            self, "Acción no permitida",
+            f"Tu rol no tiene permiso para {action_label}. Solicita autorización al administrador.",
+        )
+        return False
+
+
     def refresh_data(self):
         if hasattr(self, "table"):
             show_prices = self.settings.value("inventory/show_cost_price_columns", True, type=bool)
@@ -521,11 +532,17 @@ class InventoryView(QWidget):
             self._open_history(item)
 
     def _open_categories(self):
+        if not self._ensure_action_permission("inventory.category.manage", "administrar categorías de inventario"):
+            return
+
         # TODO AUDITORÍA DE USUARIOS: crear categorías debe ser exclusivo de ADMIN.
         dialog = InventoryCategoriesDialog(self, user=self.user)
         dialog.exec()
 
     def _open_manager(self):
+        if not self._ensure_action_permission("inventory.product.create", "agregar productos o piezas al catálogo"):
+            return
+
         dialog = InventoryManagerDialog(self)
         dialog.setWindowTitle("Administrar inventario")
         if dialog.exec():
@@ -535,14 +552,23 @@ class InventoryView(QWidget):
             self.refresh_data()
 
     def _open_edit(self, item):
+        if not self._ensure_action_permission("inventory.product.edit", "editar productos del inventario"):
+            return
+
         dialog = InventoryItemEditDialog(item, user=self.user, parent=self)
         if dialog.exec():
             self.refresh_data()
 
     def _open_history(self, item):
+        if not self._ensure_action_permission("inventory.history.view", "consultar historial de movimientos"):
+            return
+
         InventoryMovementHistoryDialog(item, parent=self).exec()
 
     def _open_movement(self, item):
+        if not self._ensure_action_permission("inventory.stock.adjust", "ajustar manualmente las existencias"):
+            return
+
         if not item.requires_inventory:
             GlassMessageBox.information(
                 self, "Sin control de inventario",
