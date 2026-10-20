@@ -328,6 +328,12 @@ class MainWindow(QMainWindow):
         handled = False
 
         if destination == "WARRANTY" and destination_id:
+            if not has_permission(self.user, "warranties.view"):
+                GlassMessageBox.warning(
+                    self, "Acceso restringido",
+                    "Tu usuario no tiene permiso para consultar garantías.",
+                )
+                return
             dialog = WarrantyDetailDialog(int(destination_id), self)
             dialog.exec()
             handled = True
@@ -335,6 +341,12 @@ class MainWindow(QMainWindow):
             self.change_page(3)
             handled = True
         elif destination == "EXPEDIENTE" and destination_id:
+            if not has_permission(self.user, "services.view"):
+                GlassMessageBox.warning(
+                    self, "Acceso restringido",
+                    "Tu usuario no tiene permiso para consultar órdenes de servicio.",
+                )
+                return
             self.change_page(2)
             self.services_page.open_expediente_by_id(int(destination_id))
             handled = True
@@ -356,6 +368,13 @@ class MainWindow(QMainWindow):
             GlassMessageBox.information(self, title, message)
 
     def open_expediente_from_clients(self, order_id):
+        if not has_permission(self.user, "services.view"):
+            GlassMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Tu usuario no tiene permiso para consultar órdenes de servicio.",
+            )
+            return
         self.change_page(2)
         self.services_page.open_expediente_by_id(order_id)
 
