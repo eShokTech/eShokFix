@@ -1,65 +1,86 @@
-"""Centralized permission definitions and enforcement for eShokFix."""
+"""Catálogo central de permisos de acción para eShokFix.
+
+Las secciones principales siempre son accesibles. Este catálogo solo contiene
+acciones operativas, financieras, técnicas y administrativas.
+"""
 
 from app.database.database import get_connection
 
 
-# Permissions are enforced at the action entry point, not only by hiding UI.
 PERMISSION_GROUPS = {
-    "Inicio": [
-        ("home.view", "Abrir Inicio"),
-    ],
     "Clientes": [
-        ("clients.view", "Acceder a Clientes"),
-        ("clients.create", "Crear clientes"),
-        ("clients.edit", "Editar datos de clientes"),
+        ("clients.create", "Registrar clientes nuevos"),
+        ("clients.edit", "Modificar datos de clientes"),
         ("clients.delete", "Eliminar clientes"),
+        ("clients.add_device", "Registrar equipos adicionales a un cliente"),
+        ("clients.fidelity.manage", "Modificar manualmente datos o ajustes de Fidelidad"),
     ],
     "Servicios y expedientes": [
-        ("services.view", "Acceder a Servicios y expedientes"),
-        ("services.create", "Crear expedientes"),
-        ("services.edit", "Editar expedientes"),
-        ("services.change_status", "Cambiar estado de expedientes"),
-        ("services.assign", "Asignar técnico"),
-        ("services.close", "Marcar reparación como lista para entrega"),
-        ("services.discount.apply", "Aplicar promociones o descuentos en reparaciones"),
+        ("services.create", "Crear expedientes de reparación"),
+        ("services.edit", "Modificar datos del expediente"),
+        ("services.diagnosis.edit", "Modificar diagnóstico y notas técnicas"),
+        ("services.status.change", "Cambiar estados del expediente"),
+        ("services.technician.assign", "Asignar o cambiar al técnico responsable"),
+        ("services.evidence.manage", "Agregar o modificar evidencias"),
+        ("services.mark_ready", "Marcar una reparación como lista para entrega"),
+        ("services.cancel", "Cancelar un expediente"),
+        ("services.payment.collect", "Cobrar una reparación en POS"),
+        ("services.promotion.apply", "Aplicar promociones predefinidas al cobro"),
         ("services.fidelity.apply", "Aplicar o retirar beneficios de Fidelidad en reparaciones"),
-        ("services.warranty.override", "Modificar la garantía de un cobro"),
+        ("services.warranty.override", "Cambiar manualmente la garantía de un cobro"),
     ],
-    "Inventario": [
-        ("inventory.view", "Acceder a Inventario"),
-        ("inventory.create", "Crear productos"),
-        ("inventory.edit", "Editar productos y precios"),
-        ("inventory.delete", "Desactivar o eliminar productos"),
-        ("inventory.stock.adjust", "Ajustar existencias manualmente"),
-    ],
-    "POS y ventas": [
-        ("pos.view", "Acceder al punto de venta"),
+    "POS de ventas": [
         ("pos.sale.create", "Registrar ventas"),
         ("pos.discount.apply", "Aplicar descuentos manuales en ventas"),
-        ("pos.price.override", "Modificar el precio de una venta"),
-        ("pos.sale.cancel", "Cancelar ventas"),
+        ("pos.price.override", "Modificar precios de venta al cobrar"),
+        ("pos.sale.cancel", "Cancelar o anular una venta"),
         ("pos.sale.return", "Procesar devoluciones"),
         ("pos.fidelity.apply", "Aplicar beneficios de Fidelidad en ventas"),
+        ("pos.ticket.history", "Consultar historial y reimprimir tickets"),
     ],
-    "Caja": [
-        ("cash_cut.view", "Acceder al corte de caja"),
-        ("cash_cut.close", "Realizar y cerrar corte de caja"),
-        ("cash.movement.create", "Registrar entradas o salidas manuales de caja"),
+    "POS Técnico": [
+        ("technical_pos.finalize", "Finalizar la operación técnica de una reparación"),
+        ("technical_pos.parts.manage", "Agregar, editar o retirar piezas de una reparación"),
+        ("technical_pos.costs.manage", "Modificar costos y conceptos de mano de obra"),
+        ("technical_pos.technician.assign", "Asignar al técnico responsable de la operación"),
+        ("technical_pos.inventory.use", "Elegir piezas del inventario para una reparación"),
+        ("technical_pos.supplier.use", "Registrar piezas compradas a proveedor"),
+        ("technical_pos.price.override", "Modificar manualmente el precio final técnico"),
     ],
-    "Reportes": [
-        ("reports.view", "Acceder a Reportes"),
-        ("reports.export", "Exportar reportes"),
+    "Inventario": [
+        ("inventory.product.create", "Agregar productos o piezas al catálogo"),
+        ("inventory.product.edit", "Editar datos de productos"),
+        ("inventory.cost.view", "Consultar costos y márgenes de compra"),
+        ("inventory.cost.edit", "Modificar costos de compra"),
+        ("inventory.price.edit", "Modificar precios de venta del catálogo"),
+        ("inventory.stock.adjust", "Registrar entradas, salidas o ajustes manuales de existencias"),
+        ("inventory.category.manage", "Crear o administrar categorías"),
+        ("inventory.product.deactivate", "Desactivar productos del catálogo"),
+        ("inventory.history.view", "Consultar historial de movimientos y cambios de precio"),
+    ],
+    "Caja y cortes": [
+        ("cash.movement.create", "Registrar entradas o salidas manuales de efectivo"),
+        ("cash.cut.close", "Realizar y cerrar un corte de caja"),
+        ("cash.cut.reopen", "Reabrir o corregir un corte ya cerrado"),
+        ("cash.cut.detail.view", "Consultar el detalle completo de cortes anteriores"),
     ],
     "Garantías": [
-        ("warranties.view", "Acceder al centro de garantías"),
         ("warranties.resolve", "Resolver o cerrar reclamaciones de garantía"),
+        ("warranties.conditions.edit", "Modificar condiciones de una garantía"),
     ],
-    "Configuración": [
-        ("settings.manage", "Modificar configuración del taller"),
-        ("users.manage", "Administrar usuarios y permisos"),
-        ("commercial_rules.manage", "Modificar reglas comerciales y Fidelidad"),
-        ("promotions.manage", "Crear o modificar promociones"),
-        ("payments.manage", "Modificar métodos de pago y monedas"),
+    "Reportes y auditoría": [
+        ("reports.export", "Exportar reportes a archivos"),
+        ("audit.view", "Consultar el registro de auditoría"),
+    ],
+    "Configuración y administración": [
+        ("settings.inventory.edit", "Modificar opciones de inventario"),
+        ("settings.tickets.edit", "Modificar formatos y políticas de tickets"),
+        ("settings.promotions.manage", "Crear, editar o desactivar promociones"),
+        ("settings.commercial_rules.manage", "Modificar reglas comerciales y Fidelidad"),
+        ("settings.payments.manage", "Modificar métodos de pago y monedas"),
+        ("settings.warranties.manage", "Modificar reglas de garantía"),
+        ("users.manage", "Crear, editar y desactivar usuarios"),
+        ("roles.manage", "Crear y modificar roles predefinidos"),
     ],
 }
 
@@ -69,16 +90,27 @@ ALL_PERMISSION_KEYS = tuple(
 
 ROLE_DEFAULTS = {
     "ADMIN": set(ALL_PERMISSION_KEYS),
+    # El cajero atiende, captura y cobra, pero no altera precios, descuentos,
+    # costos, inventario, configuraciones ni operaciones técnicas internas.
     "CAJERO": {
-        "home.view", "clients.view", "clients.create", "clients.edit",
-        "services.view", "pos.view", "pos.sale.create", "cash_cut.view",
-        "pos.fidelity.apply",
+        "clients.create", "clients.edit", "clients.add_device",
+        "services.create", "services.edit", "services.status.change",
+        "services.payment.collect", "pos.sale.create", "pos.ticket.history",
+        "cash.cut.close",
     },
+    # El técnico trabaja expedientes y operación técnica, pero no administra caja
+    # ni define precios comerciales, promociones o configuración.
     "TECNICO": {
-        "home.view", "services.view", "services.edit", "services.change_status",
-        "services.assign", "warranties.view",
+        "clients.create", "clients.edit", "clients.add_device",
+        "services.create", "services.edit", "services.diagnosis.edit",
+        "services.status.change", "services.technician.assign",
+        "services.evidence.manage", "services.mark_ready",
+        "technical_pos.finalize", "technical_pos.parts.manage",
+        "technical_pos.costs.manage", "technical_pos.technician.assign",
+        "technical_pos.inventory.use", "technical_pos.supplier.use",
     },
-    "USER": {"home.view"},
+    # Personal personalizado parte sin acciones de riesgo autorizadas.
+    "USER": set(),
 }
 
 
@@ -93,7 +125,19 @@ def get_user_permissions(user_id: int) -> set[str]:
             "SELECT permission_key FROM user_permissions WHERE user_id = ? AND allowed = 1",
             (int(user_id),),
         ).fetchall()
-        return {row[0] for row in rows}
+        return {row[0] for row in rows if row[0] in ALL_PERMISSION_KEYS}
+    finally:
+        connection.close()
+
+
+def has_saved_user_permissions(user_id: int) -> bool:
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT 1 FROM user_permissions WHERE user_id = ? LIMIT 1",
+            (int(user_id),),
+        ).fetchone()
+        return row is not None
     finally:
         connection.close()
 
@@ -129,7 +173,7 @@ def replace_user_permissions(user_id: int, permissions) -> None:
 
 
 def has_permission(user, permission_key: str) -> bool:
-    """Return whether a logged-in user may perform a protected action."""
+    """Comprueba una acción; no se usa para decidir si una ventana puede abrirse."""
     if not user:
         return False
     role = str(user.get("role") or "USER").upper()
