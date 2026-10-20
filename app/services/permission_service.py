@@ -94,7 +94,7 @@ ROLE_DEFAULTS = {
     # costos, inventario, configuraciones ni operaciones técnicas internas.
     "CAJERO": {
         "clients.create", "clients.edit", "clients.add_device",
-        "services.create", "services.edit", "services.status.change",
+        "services.create", "services.edit",
         "services.payment.collect", "pos.sale.create", "pos.ticket.history",
         "cash.cut.close",
     },
@@ -104,7 +104,7 @@ ROLE_DEFAULTS = {
         "clients.create", "clients.edit", "clients.add_device",
         "services.create", "services.edit", "services.diagnosis.edit",
         "services.status.change", "services.technician.assign",
-        "services.evidence.manage", "services.mark_ready",
+        "services.evidence.manage", "services.mark_ready", "services.status.change",
         "technical_pos.finalize", "technical_pos.parts.manage",
         "technical_pos.costs.manage", "technical_pos.technician.assign",
         "technical_pos.inventory.use", "technical_pos.supplier.use",
