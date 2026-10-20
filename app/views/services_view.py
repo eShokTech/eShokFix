@@ -24,6 +24,7 @@ from app.utils.identifiers import (
     format_device_code,
     format_order_code,
 )
+from app.services.permission_service import has_permission
 from app.services.service_order_service import (
     get_service_orders,
     get_available_actions,
@@ -1251,7 +1252,18 @@ class ServicesView(QWidget):
     # STATUS ACTIONS
     # =========================================================
 
+    def _ensure_action_permission(self, permission_key, action_label):
+        if has_permission(self.user, permission_key):
+            return True
+        GlassMessageBox.warning(
+            self, "Acción no permitida",
+            f"Tu rol no tiene permiso para {action_label}. Solicita autorización al administrador.",
+        )
+        return False
+
     def open_repair_pos(self):
+        if not self._ensure_action_permission('services.payment.collect', 'cobrar reparaciones'):
+            return
         if self.selected_order_id is None:
             return
 
@@ -1315,6 +1327,11 @@ class ServicesView(QWidget):
         self.open_new_service(prefill_order=order)
 
     def execute_status_action(self, action):
+        if not self._ensure_action_permission("services.status.change", "cambiar estados de expedientes"):
+            return
+        if "LISTO" in str(action).upper() or "READY" in str(action).upper():
+            if not self._ensure_action_permission("services.mark_ready", "marcar reparaciones como listas para entrega"):
+                return
         if self.selected_order_id is None:
             return
 
@@ -1651,6 +1668,8 @@ class ServicesView(QWidget):
     # =========================================================
 
     def open_new_service(self, prefill_order=None):
+        if not self._ensure_action_permission("services.create", "crear expedientes de reparación"):
+            return
         if self._service_form is not None:
             return
 
