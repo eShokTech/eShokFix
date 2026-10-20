@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
+from app.services.permission_service import has_permission
 from app.services.notification_service import (
     get_pending_popups,
     get_unread_count,
@@ -394,6 +395,29 @@ class MainWindow(QMainWindow):
 
     def change_page(self, index: int, source_widget=None):
         if index < 0 or index >= self.stack.count():
+            return
+
+        permission_by_page = {
+            0: "home.view",
+            1: "clients.view",
+            2: "services.view",
+            3: "inventory.view",
+            4: "pos.view",
+            5: "reports.view",
+            6: "settings.view",
+            7: "warranties.view",
+            8: "cash_cut.view",
+        }
+        required_permission = permission_by_page.get(index)
+        if required_permission and not has_permission(self.user, required_permission):
+            if source_widget is not None and hasattr(source_widget, "set_active"):
+                source_widget.set_active(False)
+            GlassMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Tu usuario no tiene permiso para acceder a este apartado. "
+                "Solicita autorización al administrador.",
+            )
             return
 
         if index == self.stack.currentIndex():
