@@ -200,6 +200,10 @@ class InventoryMovementDialog(GlassDialog):
         }.get(self.selected_movement, "movimiento")
 
     def _save(self):
+        if not has_permission(self.user, "inventory.stock.adjust"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para ajustar existencias de inventario.")
+            return
+
         reference = self.reference.text().strip()
         if not reference:
             GlassMessageBox.warning(
