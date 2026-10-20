@@ -404,7 +404,7 @@ class MainWindow(QMainWindow):
             3: "inventory.view",
             4: "pos.view",
             5: "reports.view",
-            6: "settings.view",
+            6: "settings.manage",
             7: "warranties.view",
             8: "cash_cut.view",
         }
