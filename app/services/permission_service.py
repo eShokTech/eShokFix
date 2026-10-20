@@ -183,21 +183,33 @@ def has_permission(user, permission_key: str) -> bool:
         return False
 
     user_id = user.get("id")
-    if user_id is not None:
+    if role == "USER":
+        if user_id is None:
+            return False
         connection = get_connection()
         try:
             row = connection.execute(
                 "SELECT allowed FROM user_permissions WHERE user_id = ? AND permission_key = ?",
                 (int(user_id), permission_key),
             ).fetchone()
-            if row is not None:
-                return bool(row[0])
-            any_saved = connection.execute(
-                "SELECT 1 FROM user_permissions WHERE user_id = ? LIMIT 1",
-                (int(user_id),),
-            ).fetchone()
-            if any_saved:
-                return False
+            return bool(row[0]) if row is not None else False
         finally:
             connection.close()
+
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT allowed FROM role_permissions WHERE role_key = ? AND permission_key = ?",
+            (role, permission_key),
+        ).fetchone()
+        if row is not None:
+            return bool(row[0])
+        any_saved = connection.execute(
+            "SELECT 1 FROM role_permissions WHERE role_key = ? LIMIT 1",
+            (role,),
+        ).fetchone()
+        if any_saved:
+            return False
+    finally:
+        connection.close()
     return permission_key in default_permissions_for_role(role)
