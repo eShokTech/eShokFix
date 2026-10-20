@@ -165,6 +165,12 @@ class UserEditorDialog(GlassDialog):
         permissions = {
             key for key, check in self.permission_checks.items() if check.isChecked()
         }
+        if not permissions:
+            GlassMessageBox.warning(
+                self, "Faltan permisos",
+                "Asigna al menos un permiso para que el usuario pueda utilizar eShokFix.",
+            )
+            return
         try:
             if self.user:
                 update_user(
