@@ -93,8 +93,8 @@ ALL_PERMISSION_KEYS = tuple(
 
 ROLE_DEFAULTS = {
     "ADMIN": set(ALL_PERMISSION_KEYS),
-    # El cajero atiende, captura y cobra, pero no altera precios, descuentos,
-    # costos, inventario, configuraciones ni operaciones técnicas internas.
+    # El cajero atiende, captura y cobra. Solo puede aplicar beneficios ya configurados;
+    # no puede introducir descuentos manuales ni alterar precios o costos.
     "CAJERO": {
         "clients.create", "clients.edit", "clients.add_device",
         "services.create", "services.payment.collect", "services.piece_source.customer",
@@ -108,7 +108,7 @@ ROLE_DEFAULTS = {
         "clients.create", "clients.edit", "clients.add_device",
         "services.create", "services.edit", "services.price.quote", "services.diagnosis.edit",
         "services.status.change", "services.technician.assign",
-        "services.evidence.manage", "services.mark_ready", "services.status.change",
+        "services.evidence.manage", "services.mark_ready",
         "services.piece_source.customer",
         "technical_pos.finalize", "technical_pos.parts.manage",
         "technical_pos.costs.manage", "technical_pos.technician.assign",
