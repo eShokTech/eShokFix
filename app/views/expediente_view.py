@@ -1827,6 +1827,12 @@ class ExpedienteView(QWidget):
             return
 
         if order is not None and not has_permission(self.user, "services.price.override"):
+        if order is not None and not has_permission(self.user, "services.technician.assign"):
+            current_technician = str(getattr(order, "technician", "") or "").strip()
+            if self.edit_technician.text().strip() != current_technician:
+                GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para cambiar al técnico responsable.")
+                return
+
             try:
                 requested_price = float(self.edit_price.text().replace(",", "").strip() or "0")
                 requested_advance = float(self.edit_advance.text().replace(",", "").strip() or "0")
