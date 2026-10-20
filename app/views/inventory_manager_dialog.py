@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QLineEdit, QListWidget, QVBoxLayout, QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.inventory_service import (
     create_inventory_category,
     create_inventory_item,
@@ -113,6 +114,10 @@ class InventoryCategoriesDialog(GlassDialog):
             self.categories.addItem(category)
 
     def add_category(self):
+        if not has_permission(self.user, "inventory.category.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para administrar categorías.")
+            return
+
         name = self.name.text().strip()
         try:
             user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
