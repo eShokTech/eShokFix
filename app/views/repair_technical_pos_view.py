@@ -84,6 +84,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         self._apply_style()
         self._build_ui()
         if not self.customer_provided_piece:
+        if not self.customer_provided_piece and has_permission(self.user, "technical_pos.parts.manage"):
             self._add_part_row()
         if self.part_rows:
             # Muchos lectores de código de barras escriben como teclado:
@@ -202,6 +203,10 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         finish = GlassButton("Finalizar reparación", variant=GlassButton.PRIMARY)
         finish.setMinimumWidth(170)
+        finish.setEnabled(all(has_permission(self.user, key) for key in (
+            "technical_pos.finalize", "technical_pos.parts.manage",
+            "technical_pos.costs.manage", "technical_pos.technician.assign",
+        )))
         finish.clicked.connect(self._finalize)
 
         footer.addWidget(cancel)
@@ -405,6 +410,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             add = GlassButton("+ Agregar pieza", variant=GlassButton.SECONDARY)
             add.setMinimumWidth(125)
             add.clicked.connect(self._add_part_row)
+            add.setEnabled(has_permission(self.user, "technical_pos.parts.manage"))
             head.addWidget(add)
         layout.addLayout(head)
 
@@ -450,6 +456,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
         add = GlassButton("+ Agregar costo", variant=GlassButton.SECONDARY)
         add.setMinimumWidth(120)
         add.clicked.connect(lambda: self._add_cost_row())
+        add.setEnabled(has_permission(self.user, "technical_pos.costs.manage"))
         head.addWidget(add)
         layout.addLayout(head)
 
@@ -544,7 +551,9 @@ class RepairTechnicalPOSDialog(GlassDialog):
 
         header = QHBoxLayout()
         source_inventory = GlassButton("Inventario", variant=GlassButton.PRIMARY)
+        source_inventory.setEnabled(has_permission(self.user, "technical_pos.inventory.use"))
         source_supplier = GlassButton("Pieza de proveedor", variant=GlassButton.SECONDARY)
+        source_supplier.setEnabled(has_permission(self.user, "technical_pos.supplier.use"))
         for source_button in (source_inventory, source_supplier):
             source_button.setCheckable(True)
             source_button.setAutoExclusive(True)
