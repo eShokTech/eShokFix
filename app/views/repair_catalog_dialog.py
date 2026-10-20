@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.models.repair_type import RepairType, RepairTypeVariant
+from app.services.permission_service import has_permission
 from app.services.repair_type_service import (
     activate_repair_type,
     deactivate_repair_type,
@@ -271,8 +272,9 @@ class VariantDialog(GlassDialog):
 class RepairCatalogView(QWidget):
     back_requested = Signal()
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, user=None):
         super().__init__(parent)
+        self.user = user or getattr(parent, "user", None) or {}
         self.setObjectName("repairCatalogView")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self._build_ui()
@@ -501,6 +503,10 @@ class RepairCatalogView(QWidget):
         return get_repair_type(repair_id)
 
     def add_repair(self):
+        if not has_permission(self.user, "settings.repair_catalog.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar el catálogo de reparaciones.")
+            return
+
         dialog = RepairTypeDialog(parent=self.window())
         if dialog.exec() != RepairTypeDialog.DialogCode.Accepted:
             return
@@ -512,6 +518,10 @@ class RepairCatalogView(QWidget):
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
 
     def edit_repair(self):
+        if not has_permission(self.user, "settings.repair_catalog.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar el catálogo de reparaciones.")
+            return
+
         repair = self.selected()
         if not repair:
             return
@@ -527,6 +537,10 @@ class RepairCatalogView(QWidget):
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
 
     def toggle_active(self):
+        if not has_permission(self.user, "settings.repair_catalog.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar el catálogo de reparaciones.")
+            return
+
         repair = self.selected()
         if not repair:
             return
@@ -559,6 +573,10 @@ class RepairCatalogView(QWidget):
             GlassMessageBox.warning(self, f"No se pudo {action.lower()}", str(exc))
 
     def manage_variants(self):
+        if not has_permission(self.user, "settings.repair_catalog.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para modificar el catálogo de reparaciones.")
+            return
+
         repair = self.selected()
         if not repair:
             return
