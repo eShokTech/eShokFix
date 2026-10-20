@@ -12,6 +12,7 @@ from app.services.permission_service import (
 from app.services.user_management_service import (
     create_user as create_user_record, list_users, update_user,
 )
+from app.services.role_service import create_role, get_role_permissions, list_roles, update_role
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
 from app.ui.components.glass_dialog import GlassDialog
@@ -35,6 +36,7 @@ class UserManagementView(QWidget):
         super().__init__(parent)
         self.current_user = current_user or {}
         self.users = []
+        self.role_records = list_roles()
         self.current_record = None
         self.permission_checks = {}
         self._loading = False
@@ -55,7 +57,7 @@ class UserManagementView(QWidget):
         title = QLabel("Usuarios y permisos")
         title.setStyleSheet("color:#292631;font-size:25px;font-weight:800;")
         subtitle = QLabel(
-            "Selecciona una cuenta y administra sus datos, módulos y acciones desde esta misma pantalla."
+            "Selecciona una cuenta y administra sus datos y acciones permitidas desde esta misma pantalla."
         )
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet("color:#898391;font-size:12px;")
@@ -125,7 +127,7 @@ class UserManagementView(QWidget):
         right.addWidget(pass_hint)
 
         permission_header = QHBoxLayout()
-        permission_title = QLabel("PERMISOS POR MÓDULO Y ACCIÓN")
+        permission_title = QLabel("ACCIONES PERMITIDAS POR ROL")
         permission_title.setStyleSheet("color:#5f5869;font-size:11px;font-weight:900;letter-spacing:1px;")
         permission_header.addWidget(permission_title)
         permission_header.addStretch(1)
@@ -190,7 +192,7 @@ class UserManagementView(QWidget):
         self.users = list_users()
         self.user_list.clear()
         for user in self.users:
-            role_label = ROLE_LABELS.get(user["role"], user["role"])
+            role_label = self._role_name(user["role"])
             status = "Activo" if user["active"] else "Inactivo"
             item = QListWidgetItem(f'{user["username"]}\n{role_label} · {status}')
             item.setData(Qt.ItemDataRole.UserRole, user["id"])
