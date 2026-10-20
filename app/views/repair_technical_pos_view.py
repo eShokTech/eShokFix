@@ -565,6 +565,7 @@ class RepairTechnicalPOSDialog(GlassDialog):
             source_button.setMinimumWidth(130)
         source_inventory.setChecked(default_source == "INVENTORY")
         source_supplier.setChecked(default_source == "SUPPLIER")
+        header.addWidget(source_inventory, 2)
         header.addWidget(source_supplier, 2)
 
         qty_label = QLabel("Cantidad")
