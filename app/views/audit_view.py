@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from app.services.permission_service import has_permission
 from app.services.audit_service import get_events
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -238,6 +239,12 @@ class AuditView(QWidget):
         root.addWidget(card, 1)
 
     def refresh_data(self):
+        if not has_permission(self.user, "audit.view"):
+            self.events = []
+            if hasattr(self, "table"):
+                self.table.setRowCount(0)
+            return
+
         if not hasattr(self, "table"):
             return
 
@@ -272,12 +279,20 @@ class AuditView(QWidget):
                 self.table.setItem(row_index, column, QTableWidgetItem(value))
 
     def open_detail(self, row, _column):
+        if not has_permission(self.user, "audit.view"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para consultar o exportar la auditoría.")
+            return
+
         if row < 0 or row >= len(self.events):
             return
         AuditDetailDialog(self.events[row], self).exec()
 
 
     def export_csv(self):
+        if not has_permission(self.user, "audit.view"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para consultar o exportar la auditoría.")
+            return
+
         if not self.events:
             GlassMessageBox.information(
                 self,
