@@ -97,7 +97,9 @@ ROLE_DEFAULTS = {
     "CAJERO": {
         "clients.create", "clients.edit", "clients.add_device",
         "services.create", "services.payment.collect", "services.piece_source.customer",
-        "pos.sale.create", "pos.ticket.history", "cash.cut.close", "cash.cut.detail.view",
+        "services.promotion.apply", "services.fidelity.apply",
+        "pos.sale.create", "pos.fidelity.apply", "pos.ticket.history",
+        "cash.cut.close", "cash.cut.detail.view",
     },
     # El técnico trabaja expedientes y operación técnica, pero no administra caja
     # ni define precios comerciales, promociones o configuración.
