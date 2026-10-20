@@ -28,6 +28,7 @@ PERMISSION_GROUPS = {
         ("services.promotion.apply", "Aplicar promociones predefinidas al cobro"),
         ("services.fidelity.apply", "Aplicar o retirar beneficios de Fidelidad en reparaciones"),
         ("services.warranty.override", "Cambiar manualmente la garantía de un cobro"),
+        ("services.piece_source.customer", "Marcar una pieza como proporcionada por el cliente"),
     ],
     "POS de ventas": [
         ("pos.sale.create", "Registrar ventas"),
@@ -94,9 +95,8 @@ ROLE_DEFAULTS = {
     # costos, inventario, configuraciones ni operaciones técnicas internas.
     "CAJERO": {
         "clients.create", "clients.edit", "clients.add_device",
-        "services.create", "services.edit",
-        "services.payment.collect", "pos.sale.create", "pos.ticket.history",
-        "cash.cut.close",
+        "services.create", "services.payment.collect", "services.piece_source.customer",
+        "pos.sale.create", "pos.ticket.history", "cash.cut.close", "cash.cut.detail.view",
     },
     # El técnico trabaja expedientes y operación técnica, pero no administra caja
     # ni define precios comerciales, promociones o configuración.
@@ -105,6 +105,7 @@ ROLE_DEFAULTS = {
         "services.create", "services.edit", "services.diagnosis.edit",
         "services.status.change", "services.technician.assign",
         "services.evidence.manage", "services.mark_ready", "services.status.change",
+        "services.piece_source.customer",
         "technical_pos.finalize", "technical_pos.parts.manage",
         "technical_pos.costs.manage", "technical_pos.technician.assign",
         "technical_pos.inventory.use", "technical_pos.supplier.use",
