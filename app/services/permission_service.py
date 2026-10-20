@@ -18,6 +18,7 @@ PERMISSION_GROUPS = {
     "Servicios y expedientes": [
         ("services.create", "Crear expedientes de reparación"),
         ("services.edit", "Modificar datos del expediente"),
+        ("services.price.override", "Modificar manualmente la cotización o el anticipo de una reparación"),
         ("services.diagnosis.edit", "Modificar diagnóstico y notas técnicas"),
         ("services.status.change", "Cambiar estados del expediente"),
         ("services.technician.assign", "Asignar o cambiar al técnico responsable"),
