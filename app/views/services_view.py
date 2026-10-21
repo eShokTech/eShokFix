@@ -194,8 +194,8 @@ class ServicesView(QWidget):
 
         self.new_button.clicked.connect(
             lambda checked=False: self.open_new_service()
-        self.new_button.setEnabled(has_permission(self.user, "services.create"))
         )
+        self.new_button.setEnabled(has_permission(self.user, "services.create"))
 
         header.addWidget(
             self.new_button
