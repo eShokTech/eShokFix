@@ -341,13 +341,18 @@ class UserManagementView(QWidget):
             and not is_admin_account
             and self.role.currentData() != "ADMIN"
         )
+        can_edit_new = (
+            self.current_record is None
+            and self._permission_editing
+            and self.role.currentData() != "ADMIN"
+            and self._is_admin()
+        )
         for check in self.permission_checks.values():
-            check.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
-        self.all_button.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
-        self.none_button.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
+            check.setEnabled(can_edit or can_edit_new)
+        self.all_button.setEnabled(can_edit or can_edit_new)
+        self.none_button.setEnabled(can_edit or can_edit_new)
         self.edit_permissions_button.setEnabled(
-            has_selected_user and not is_admin_account
-            and has_permission(self.current_user, "users.manage")
+            has_selected_user and not is_admin_account and self._is_admin()
         )
         self.save_permissions_button.setEnabled(can_edit)
         if not self._permission_editing:
@@ -407,7 +412,7 @@ class UserManagementView(QWidget):
         self._set_permission_editing(True)
 
     def save_permissions(self):
-        if not has_permission(self.current_user, "users.manage"):
+        if not self._is_admin():
             GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede guardar permisos.")
             return
         if not self.current_record:
