@@ -1,4 +1,3 @@
-            button.setEnabled(has_permission(self.user, "settings.repair_catalog.manage"))
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -482,13 +481,14 @@ class RepairCatalogView(QWidget):
         self._refresh_status_button()
 
     def _refresh_status_button(self):
+        can_manage = has_permission(self.user, "settings.repair_catalog.manage")
         repair = self.selected()
         if repair is None:
             self.status_button.setText("Desactivar")
             self.status_button.setEnabled(False)
             return
-        self.status_button.setEnabled(True)
         self.status_button.setText("Desactivar" if repair.active else "Activar")
+        self.status_button.setEnabled(can_manage)
 
     def _refresh_visual_selection(self):
         selected_id = getattr(self, "_selected_repair_id", None)
