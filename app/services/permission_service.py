@@ -188,16 +188,21 @@ def has_permission(user, permission_key: str) -> bool:
         return False
 
     user_id = user.get("id")
-    if role == "USER":
-        if user_id is None:
-            return False
+    if user_id is not None:
+        # Una configuración individual guardada siempre tiene prioridad sobre el rol.
+        # Así, dos cuentas con el mismo rol pueden tener permisos distintos.
         connection = get_connection()
         try:
-            row = connection.execute(
-                "SELECT allowed FROM user_permissions WHERE user_id = ? AND permission_key = ?",
-                (int(user_id), permission_key),
+            has_individual = connection.execute(
+                "SELECT 1 FROM user_permissions WHERE user_id = ? LIMIT 1",
+                (int(user_id),),
             ).fetchone()
-            return bool(row[0]) if row is not None else False
+            if has_individual:
+                row = connection.execute(
+                    "SELECT allowed FROM user_permissions WHERE user_id = ? AND permission_key = ?",
+                    (int(user_id), permission_key),
+                ).fetchone()
+                return bool(row[0]) if row is not None else False
         finally:
             connection.close()
 
