@@ -352,9 +352,12 @@ class UserManagementView(QWidget):
         self.all_button.setEnabled(can_edit or can_edit_new)
         self.none_button.setEnabled(can_edit or can_edit_new)
         self.edit_permissions_button.setEnabled(
-            has_selected_user and not is_admin_account and self._is_admin()
+            has_selected_user
+            and not is_admin_account
+            and has_permission(self.current_user, "users.manage")
         )
-        self.save_permissions_button.setEnabled(can_edit)
+        # Guardar permisos solo se habilita durante una edición explícita.
+        self.save_permissions_button.setEnabled(can_edit and has_selected_user)
         if not self._permission_editing:
             self.permission_hint.setText("Pulsa «Editar permisos» para cambiar únicamente las acciones de esta cuenta.")
         else:
@@ -401,7 +404,7 @@ class UserManagementView(QWidget):
         self.load(select_user_id=saved["id"])
 
     def edit_permissions(self):
-        if not self._is_admin():
+        if not has_permission(self.current_user, "users.manage"):
             GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede editar permisos.")
             return
         if not self.current_record:
@@ -412,7 +415,7 @@ class UserManagementView(QWidget):
         self._set_permission_editing(True)
 
     def save_permissions(self):
-        if not self._is_admin():
+        if not has_permission(self.current_user, "users.manage"):
             GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede guardar permisos.")
             return
         if not self.current_record:
