@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
 
 from app.services.permission_service import (
     PERMISSION_GROUPS, get_user_permissions, has_permission,
+    has_saved_user_permissions, replace_user_permissions,
 )
 from app.services.user_management_service import (
     create_user as create_user_record, list_users, update_user,
@@ -38,6 +39,7 @@ class UserManagementView(QWidget):
         self.role_records = list_roles()
         self.current_record = None
         self.permission_checks = {}
+        self._permission_editing = False
         self._loading = False
         self._build_ui()
         self.load()
@@ -138,6 +140,9 @@ class UserManagementView(QWidget):
         permission_title.setStyleSheet("color:#5f5869;font-size:11px;font-weight:900;letter-spacing:1px;")
         permission_header.addWidget(permission_title)
         permission_header.addStretch(1)
+        self.edit_permissions_button = GlassButton("Editar permisos", variant=GlassButton.SECONDARY)
+        self.edit_permissions_button.clicked.connect(self.edit_permissions)
+        permission_header.addWidget(self.edit_permissions_button)
         self.all_button = GlassButton("Marcar todos", variant=GlassButton.GHOST)
         self.none_button = GlassButton("Desmarcar todos", variant=GlassButton.GHOST)
         self.all_button.clicked.connect(lambda: self._set_all(True))
@@ -173,7 +178,7 @@ class UserManagementView(QWidget):
         self.permission_layout.addStretch(1)
         self.permission_scroll.setWidget(permission_body)
         permissions.addWidget(self.permission_scroll, 1)
-        self.permission_hint = QLabel("Los roles predefinidos heredan sus permisos. Personalizado permite definir las acciones de esta cuenta.")
+        self.permission_hint = QLabel("Los permisos se editan por usuario. Los cambios no modifican a otras cuentas ni la plantilla del rol.")
         self.permission_hint.setWordWrap(True)
         self.permission_hint.setStyleSheet("color:#82778f;font-size:11px;")
         permissions.addWidget(self.permission_hint)
@@ -187,9 +192,12 @@ class UserManagementView(QWidget):
 
         footer = QHBoxLayout()
         footer.addStretch(1)
-        self.save_button = GlassButton("Guardar cambios", variant=GlassButton.PRIMARY)
+        self.save_button = GlassButton("Guardar datos", variant=GlassButton.SECONDARY)
         self.save_button.clicked.connect(self.save_user)
         footer.addWidget(self.save_button)
+        self.save_permissions_button = GlassButton("Guardar permisos", variant=GlassButton.PRIMARY)
+        self.save_permissions_button.clicked.connect(self.save_permissions)
+        footer.addWidget(self.save_permissions_button)
         root.addLayout(footer)
 
         self.role.currentIndexChanged.connect(self._role_changed)
@@ -264,8 +272,9 @@ class UserManagementView(QWidget):
         self.password.setPlaceholderText("Vacío = conservar contraseña actual")
         self.role.setCurrentIndex(max(0, self.role.findData(user["role"])))
         self.active.setChecked(user["active"])
+        has_individual_permissions = has_saved_user_permissions(user["id"])
         permissions = (
-            get_user_permissions(user["id"]) if user["role"] == "USER"
+            get_user_permissions(user["id"]) if has_individual_permissions
             else get_role_permissions(user["role"])
         )
         for key, check in self.permission_checks.items():
@@ -273,6 +282,7 @@ class UserManagementView(QWidget):
         self._loading = False
         self._apply_role_lock()
         self._set_editor_enabled(True)
+        self._set_permission_editing(False)
     def new_user(self):
         self._loading = True
         self.user_list.clearSelection()
@@ -289,6 +299,7 @@ class UserManagementView(QWidget):
         self._loading = False
         self._apply_role_lock()
         self._set_editor_enabled(True)
+        self._set_permission_editing(True)
         self.username.setFocus()
     def _role_changed(self, *_):
         if self._loading:
@@ -306,13 +317,33 @@ class UserManagementView(QWidget):
     def _apply_role_lock(self):
         role = self.role.currentData()
         is_admin = role == "ADMIN"
-        editable = role == "USER"
-        for check in self.permission_checks.values():
-            check.setEnabled(editable)
-            if is_admin:
+        if is_admin:
+            for check in self.permission_checks.values():
                 check.setChecked(True)
-        self.all_button.setEnabled(editable)
-        self.none_button.setEnabled(editable)
+        self._set_permission_editing(self._permission_editing and not is_admin)
+    def _set_permission_editing(self, enabled):
+        self._permission_editing = bool(enabled)
+        has_selected_user = self.current_record is not None
+        is_admin_account = bool(self.current_record and self.current_record.get("role") == "ADMIN")
+        can_edit = (
+            self._permission_editing
+            and has_permission(self.current_user, "users.manage")
+            and not is_admin_account
+            and self.role.currentData() != "ADMIN"
+        )
+        for check in self.permission_checks.values():
+            check.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
+        self.all_button.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
+        self.none_button.setEnabled(can_edit or (self.current_record is None and self._permission_editing and self.role.currentData() != "ADMIN"))
+        self.edit_permissions_button.setEnabled(
+            has_selected_user and not is_admin_account
+            and has_permission(self.current_user, "users.manage")
+        )
+        self.save_permissions_button.setEnabled(can_edit)
+        if not self._permission_editing:
+            self.permission_hint.setText("Pulsa «Editar permisos» para cambiar únicamente las acciones de esta cuenta.")
+        else:
+            self.permission_hint.setText("Modo de edición activo: los cambios se aplicarán únicamente al usuario seleccionado.")
     def _set_all(self, checked):
         if self.role.currentData() != "USER":
             return
@@ -321,9 +352,10 @@ class UserManagementView(QWidget):
     def _set_editor_enabled(self, enabled):
         for widget in (
             self.username, self.password, self.role, self.active,
-            self.permission_scroll, self.all_button, self.none_button, self.save_button,
+            self.save_button,
         ):
             widget.setEnabled(enabled)
+        self._set_permission_editing(self._permission_editing)
 
     def save_user(self):
         if not has_permission(self.current_user, "users.manage"):
@@ -349,8 +381,39 @@ class UserManagementView(QWidget):
         except Exception as exc:
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
             return
-        GlassMessageBox.information(self, "Usuario guardado", "Los datos y permisos se guardaron correctamente.")
+        GlassMessageBox.information(self, "Usuario guardado", "Los datos de la cuenta se guardaron correctamente.")
         self.load(select_user_id=saved["id"])
+
+    def edit_permissions(self):
+        if not has_permission(self.current_user, "users.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede editar permisos.")
+            return
+        if not self.current_record:
+            return
+        if self.current_record.get("role") == "ADMIN":
+            GlassMessageBox.warning(self, "Protección de administrador", "Los permisos de la cuenta Administrador no se pueden restringir desde este editor.")
+            return
+        self._set_permission_editing(True)
+
+    def save_permissions(self):
+        if not has_permission(self.current_user, "users.manage"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede guardar permisos.")
+            return
+        if not self.current_record:
+            GlassMessageBox.warning(self, "Selecciona un usuario", "Elige una cuenta de la lista antes de guardar permisos.")
+            return
+        if self.current_record.get("role") == "ADMIN":
+            GlassMessageBox.warning(self, "Protección de administrador", "No se pueden modificar los permisos de la cuenta Administrador.")
+            return
+        permissions = {key for key, check in self.permission_checks.items() if check.isChecked()}
+        try:
+            replace_user_permissions(self.current_record["id"], permissions)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudieron guardar los permisos", str(exc))
+            return
+        self._set_permission_editing(False)
+        GlassMessageBox.information(self, "Permisos guardados", f"Los permisos de {self.current_record['username']} se guardaron correctamente. Ninguna otra cuenta fue modificada.")
+        self.load(select_user_id=self.current_record["id"])
 
 class RoleManagerDialog(GlassDialog):
     """Editor of reusable role templates; assigned users inherit the saved permissions."""
