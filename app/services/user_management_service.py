@@ -67,7 +67,7 @@ def create_user(username: str, password: str, role: str, permissions=None):
     finally:
         connection.close()
 
-    if role == "USER":
+    if role != "ADMIN":
         replace_user_permissions(user_id, set(permissions or ()))
     return get_user(user_id)
 
@@ -114,9 +114,9 @@ def update_user(user_id: int, role: str, permissions, active: bool, new_password
     finally:
         connection.close()
 
-    if role == "USER":
-        replace_user_permissions(user_id, set(permissions or ()))
-    else:
+    # Los permisos de una cuenta existente se guardan únicamente desde
+    # la acción explícita «Guardar permisos» de la interfaz.
+    if role == "ADMIN":
         connection = get_connection()
         try:
             connection.execute("DELETE FROM user_permissions WHERE user_id = ?", (user_id,))
