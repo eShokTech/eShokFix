@@ -67,7 +67,7 @@ class UserManagementView(QWidget):
 
         self.roles_button = GlassButton("Crear / editar roles", variant=GlassButton.SECONDARY)
         self.roles_button.clicked.connect(self.manage_roles)
-        self.roles_button.setEnabled(has_permission(self.current_user, "roles.manage"))
+        self.roles_button.setEnabled(self._is_admin())
         header.addWidget(self.roles_button)
         self.new_button = GlassButton("+ Nuevo usuario", variant=GlassButton.PRIMARY)
         self.new_button.clicked.connect(self.new_user)
@@ -202,6 +202,9 @@ class UserManagementView(QWidget):
 
         self.role.currentIndexChanged.connect(self._role_changed)
         self._set_editor_enabled(False)
+    def _is_admin(self):
+        return str((self.current_user or {}).get("role") or "").upper() == "ADMIN"
+
     def _populate_role_combo(self, selected_key=None):
         self.role.blockSignals(True)
         self.role.clear()
@@ -217,7 +220,7 @@ class UserManagementView(QWidget):
         return next((r["name"] for r in self.role_records if r["role_key"] == role_key), ROLE_LABELS.get(role_key, role_key))
 
     def manage_roles(self):
-        if not has_permission(self.current_user, "roles.manage"):
+        if not self._is_admin():
             GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para administrar roles.")
             return
 
@@ -334,7 +337,7 @@ class UserManagementView(QWidget):
         is_admin_account = bool(self.current_record and self.current_record.get("role") == "ADMIN")
         can_edit = (
             self._permission_editing
-            and has_permission(self.current_user, "users.manage")
+            and self._is_admin()
             and not is_admin_account
             and self.role.currentData() != "ADMIN"
         )
@@ -366,7 +369,7 @@ class UserManagementView(QWidget):
         self._set_permission_editing(self._permission_editing)
 
     def save_user(self):
-        if not has_permission(self.current_user, "users.manage"):
+        if not self._is_admin():
             GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no tiene permiso para administrar usuarios.")
             return
 
@@ -393,7 +396,7 @@ class UserManagementView(QWidget):
         self.load(select_user_id=saved["id"])
 
     def edit_permissions(self):
-        if not has_permission(self.current_user, "users.manage"):
+        if not self._is_admin():
             GlassMessageBox.warning(self, "Acción no permitida", "Solo un administrador autorizado puede editar permisos.")
             return
         if not self.current_record:
