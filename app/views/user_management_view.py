@@ -58,7 +58,7 @@ class UserManagementView(QWidget):
         title_box = QVBoxLayout()
         title = QLabel("Usuarios y permisos")
         title.setStyleSheet("color:#292631;font-size:24px;font-weight:800;")
-        subtitle = QLabel("Elige una cuenta a la izquierda, edita sus datos al centro y sus acciones a la derecha.")
+        subtitle = QLabel("Selecciona una cuenta y usa «Editar permisos» para ajustar sus acciones sin afectar a otros usuarios.")
         subtitle.setWordWrap(True)
         subtitle.setStyleSheet("color:#898391;font-size:12px;")
         title_box.addWidget(title)
@@ -305,14 +305,21 @@ class UserManagementView(QWidget):
         if self._loading:
             return
         role = self.role.currentData()
-        if role == "USER":
-            if self.current_record is None or self.current_record["role"] != "USER":
-                for check in self.permission_checks.values():
-                    check.setChecked(False)
-        else:
-            permissions = get_role_permissions(role)
-            for key, check in self.permission_checks.items():
-                check.setChecked(key in permissions)
+        # Una cuenta con permisos individuales conserva su selección aunque cambie de rol.
+        # Para usuarios nuevos o aún no personalizados, el rol solo sirve como punto de partida.
+        has_individual = bool(
+            self.current_record
+            and has_saved_user_permissions(self.current_record["id"])
+        )
+        if not has_individual:
+            if role == "USER":
+                if self.current_record is None or self.current_record["role"] != "USER":
+                    for check in self.permission_checks.values():
+                        check.setChecked(False)
+            else:
+                permissions = get_role_permissions(role)
+                for key, check in self.permission_checks.items():
+                    check.setChecked(key in permissions)
         self._apply_role_lock()
     def _apply_role_lock(self):
         role = self.role.currentData()
@@ -345,10 +352,11 @@ class UserManagementView(QWidget):
         else:
             self.permission_hint.setText("Modo de edición activo: los cambios se aplicarán únicamente al usuario seleccionado.")
     def _set_all(self, checked):
-        if self.role.currentData() != "USER":
+        if not self._permission_editing or self.role.currentData() == "ADMIN":
             return
         for check in self.permission_checks.values():
-            check.setChecked(checked)
+            if check.isEnabled():
+                check.setChecked(checked)
     def _set_editor_enabled(self, enabled):
         for widget in (
             self.username, self.password, self.role, self.active,
