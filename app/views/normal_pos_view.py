@@ -1,4 +1,3 @@
-        self.user = getattr(parent, "user", None) or {}
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
@@ -1060,6 +1059,7 @@ class ClientSelectDialog(GlassDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent, "Clientes")
+        self.user = getattr(parent, "user", None) or {}
         self.client_id = None
         self.client_name = "Cliente: Ocasional"
         self.resize(820, 610)
