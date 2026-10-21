@@ -345,7 +345,7 @@ class UserManagementView(QWidget):
             self.current_record is None
             and self._permission_editing
             and self.role.currentData() != "ADMIN"
-            and self._is_admin()
+            and has_permission(self.current_user, "users.manage")
         )
         for check in self.permission_checks.values():
             check.setEnabled(can_edit or can_edit_new)
