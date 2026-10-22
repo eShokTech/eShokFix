@@ -6,6 +6,7 @@ on:
       - main
       - work/fidelidad
       - work/atomicidad-pos-normal
+      - work/mobile-api-v1
   pull_request:
     branches:
       - main
