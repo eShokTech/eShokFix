@@ -156,6 +156,8 @@ def test_finalize_closes_everything(connection, order):
     assert result.advance_recognized == pytest.approx(500)
     assert result.final_payment == pytest.approx(1500)
     assert result.warranty_days == 90
+    # La conexión pertenece al llamador: el cierre no debe confirmarla.
+    assert connection.in_transaction
 
     assert connection.execute(
         "SELECT status, balance, delivered_at FROM service_orders WHERE id=?", (order,)
@@ -305,6 +307,13 @@ def test_no_warranty_rule_creates_no_official_warranty(connection, order):
 
 
 def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch):
+    # Simula trabajo pendiente del llamador que el servicio no debe confirmar
+    # ni descartar al gestionar su propio cierre.
+    connection.execute(
+        "UPDATE service_orders SET notes = ? WHERE id = ?",
+        ("cambio pendiente del llamador", order),
+    )
+
     def fail(*args, **kwargs):
         raise RuntimeError("fallo controlado")
     monkeypatch.setattr(repair_finalization_service, "apply_final_warranty", fail)
@@ -329,6 +338,11 @@ def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch)
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties"
     ).fetchone()[0] == 0
+    # El rollback del savepoint no debe borrar el cambio previo del llamador.
+    assert connection.execute(
+        "SELECT notes FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == "cambio pendiente del llamador"
+    assert connection.in_transaction
 
 
 def test_finalize_leaves_inventory_for_pos_tecnico(connection, order):

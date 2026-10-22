@@ -209,7 +209,17 @@ def finalize_normal_sale(
     if owns:
         connection = get_connection()
 
+    savepoint_created = False
     try:
+        # SAVEPOINT por sí solo inicia una transacción implícita; al liberar
+        # el savepoint exterior SQLite la confirma. Si la conexión es del
+        # llamador y todavía no tiene transacción, abrimos una para conservar
+        # el control transaccional del lado llamador.
+        if not owns and not connection.in_transaction:
+            connection.execute("BEGIN")
+        connection.execute("SAVEPOINT normal_sale_finalize")
+        savepoint_created = True
+
         draft = prepare_normal_sale(
             items,
             client_id=client_id,
@@ -415,6 +425,8 @@ def finalize_normal_sale(
                 connection=connection,
             )
 
+        connection.execute("RELEASE SAVEPOINT normal_sale_finalize")
+        savepoint_created = False
         if owns:
             connection.commit()
 
@@ -426,6 +438,10 @@ def finalize_normal_sale(
             "print_ticket": draft.print_ticket,
         }
     except Exception:
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT normal_sale_finalize")
+            connection.execute("RELEASE SAVEPOINT normal_sale_finalize")
+            savepoint_created = False
         if owns:
             connection.rollback()
         raise

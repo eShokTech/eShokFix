@@ -229,3 +229,40 @@ def test_shrinkage_creates_inventory_merma_and_reduces_stock(monkeypatch):
         assert usage["usage_type"] == "SHRINKAGE"
     finally:
         conn.close()
+
+def test_create_inventory_item_respects_external_transaction():
+    conn = connection()
+    try:
+        conn.execute(
+            "INSERT INTO service_orders (folio) VALUES (?)",
+            ("ORD-TRANSACTION",),
+        )
+        conn.commit()
+
+        conn.execute(
+            "UPDATE service_orders SET notes = ? WHERE id = 1",
+            ("cambio pendiente del llamador",),
+        )
+
+        item = inventory_service.create_inventory_item(
+            "Producto transaccional",
+            stock=2,
+            unit_cost=10,
+            sale_price=20,
+            connection=conn,
+        )
+
+        assert item.id is not None
+        assert conn.in_transaction
+        assert inventory_service.get_inventory_item(item.id, conn) is not None
+
+        # El rollback del llamador debe revertir tanto su cambio como
+        # la creación del producto, porque ambos pertenecen a su transacción.
+        conn.rollback()
+
+        assert inventory_service.get_inventory_item(item.id, conn) is None
+        assert conn.execute(
+            "SELECT notes FROM service_orders WHERE id = 1"
+        ).fetchone()[0] == ""
+    finally:
+        conn.close()

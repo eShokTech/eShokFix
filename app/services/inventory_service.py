@@ -184,7 +184,12 @@ def create_inventory_item(
     owns = connection is None
     if owns:
         connection = get_connection()
+
+    savepoint_created = False
     try:
+        connection.execute("SAVEPOINT create_inventory_item")
+        savepoint_created = True
+
         now = datetime.now().isoformat(timespec="seconds")
         columns = [
             "sku", "name", "category", "stock", "minimum_stock", "unit_cost",
@@ -240,13 +245,22 @@ def create_inventory_item(
                 reference="Alta de inventario",
                 connection=connection,
             )
-        connection.commit()
         item = get_inventory_item(item_id, connection)
         if item is None:
             raise RuntimeError("La pieza fue creada pero no pudo recuperarse.")
+
+        connection.execute("RELEASE SAVEPOINT create_inventory_item")
+        savepoint_created = False
+        if owns:
+            connection.commit()
         return item
     except Exception:
-        connection.rollback()
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT create_inventory_item")
+            connection.execute("RELEASE SAVEPOINT create_inventory_item")
+            savepoint_created = False
+        if owns:
+            connection.rollback()
         raise
     finally:
         if owns:

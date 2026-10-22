@@ -218,7 +218,16 @@ def finalize_repair(
     if owns_connection:
         connection = get_connection()
 
+    savepoint_created = False
     try:
+        # Si la conexión externa todavía no tiene transacción, iniciarla
+        # explícitamente: liberar un savepoint exterior confirmaría los cambios
+        # en SQLite y quitaría al llamador el control de la transacción.
+        if not owns_connection and not connection.in_transaction:
+            connection.execute("BEGIN")
+        connection.execute("SAVEPOINT repair_finalization")
+        savepoint_created = True
+
         order = _ensure_order_is_listo(connection, service_order_id)
 
         # Revalidamos importes contra la fila que será actualizada dentro
@@ -568,7 +577,10 @@ def finalize_repair(
                     connection=connection,
                 )
 
-        connection.commit()
+        connection.execute("RELEASE SAVEPOINT repair_finalization")
+        savepoint_created = False
+        if owns_connection:
+            connection.commit()
 
         return RepairFinalizationResult(
             service_order_id=service_order_id,
@@ -588,7 +600,12 @@ def finalize_repair(
         )
 
     except Exception:
-        connection.rollback()
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT repair_finalization")
+            connection.execute("RELEASE SAVEPOINT repair_finalization")
+            savepoint_created = False
+        if owns_connection:
+            connection.rollback()
         raise
 
     finally:
