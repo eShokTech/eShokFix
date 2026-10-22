@@ -861,6 +861,10 @@ class GlassHeader(QWidget):
                 color: #633FA0;
                 border: 1px solid rgba(147, 103, 207, 100);
                 border-radius: 17px;
+                min-width: 34px;
+                max-width: 34px;
+                min-height: 34px;
+                max-height: 34px;
                 padding: 0;
                 margin: 0;
                 font-family: "Segoe UI";
