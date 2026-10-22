@@ -159,6 +159,8 @@ def test_normal_sale_closes_financially_and_deducts_inventory(connection):
     assert result["operation"].operation_type == "VENTA"
     assert result["operation"].status == "CLOSED"
     assert result["operation"].total == pytest.approx(200)
+    # La transacción sigue bajo control del llamador.
+    assert connection.in_transaction
     assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(3)
 
     sale_row = connection.execute(
