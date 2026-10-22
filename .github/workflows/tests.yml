@@ -46,7 +46,25 @@ jobs:
           python -m pip install -r requirements.txt pytest
 
       - name: Initialize test database
-        run: python -m app.database.migrations
+        run: |
+          python - <<'PY'
+          from app.database.database import get_connection
+          from app.database.migrations import get_migration_files, get_migration_version
+
+          connection = get_connection()
+          try:
+              for migration_file in get_migration_files():
+                  sql = migration_file.read_text(encoding="utf-8")
+                  connection.executescript(sql)
+                  version = get_migration_version(migration_file)
+                  connection.execute(
+                      "INSERT OR IGNORE INTO schema_version (version) VALUES (?)",
+                      (version,),
+                  )
+                  connection.commit()
+          finally:
+              connection.close()
+          PY
 
       - name: Compile application
         run: python -m compileall -q app
