@@ -377,3 +377,60 @@ def test_partial_normal_sale_does_not_consume_fidelity_or_inventory(
         "SELECT COUNT(*) FROM financial_operations"
     ).fetchone()[0] == 0
     assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(2)
+
+def test_normal_sale_rolls_back_all_changes_if_stock_changes_during_finalize(
+    connection, monkeypatch
+):
+    item = inventory_service.create_inventory_item(
+        "Adaptador USB-C",
+        stock=1,
+        unit_cost=25,
+        sale_price=100,
+        connection=connection,
+    )
+    original_prepare = normal_pos_service.prepare_normal_sale
+
+    def prepare_then_simulate_stock_change(*args, **kwargs):
+        draft = original_prepare(*args, **kwargs)
+        # Simula que la existencia cambia después de validar el borrador,
+        # pero antes de que el cierre vuelva a comprobarla.
+        connection.execute(
+            "UPDATE inventory_items SET stock = 0 WHERE id = ?",
+            (item.id,),
+        )
+        return draft
+
+    monkeypatch.setattr(
+        normal_pos_service,
+        "prepare_normal_sale",
+        prepare_then_simulate_stock_change,
+    )
+
+    with pytest.raises(ValueError, match="No hay existencia suficiente"):
+        normal_pos_service.finalize_normal_sale(
+            [{"inventory_item_id": item.id, "quantity": 1}],
+            payment_lines=[
+                RepairPaymentLine(
+                    payment_method="EFECTIVO",
+                    currency_code="MXN",
+                    received_amount=100,
+                    exchange_rate=1,
+                )
+            ],
+            changed_by=1,
+            connection=connection,
+        )
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_operations"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_payments"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM cash_movements"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM normal_sale_items"
+    ).fetchone()[0] == 0
+    assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(1)
