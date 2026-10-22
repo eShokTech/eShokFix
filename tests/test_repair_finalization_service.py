@@ -249,6 +249,10 @@ def test_finalize_rejects_partial_payment(connection, order):
     assert connection.execute(
         "SELECT status, balance FROM service_orders WHERE id=?", (order,)
     ).fetchone() == ("LISTO", 1500)
+    assert connection.execute(
+        "SELECT notes FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == "cambio pendiente del llamador"
+    assert connection.in_transaction
 
 
 def test_finalize_multiple_payments_and_change(connection, order):
@@ -305,6 +309,13 @@ def test_no_warranty_rule_creates_no_official_warranty(connection, order):
 
 
 def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch):
+    # Simula trabajo pendiente del llamador que el servicio no debe confirmar
+    # ni descartar al gestionar su propio cierre.
+    connection.execute(
+        "UPDATE service_orders SET notes = ? WHERE id = ?",
+        ("cambio pendiente del llamador", order),
+    )
+
     def fail(*args, **kwargs):
         raise RuntimeError("fallo controlado")
     monkeypatch.setattr(repair_finalization_service, "apply_final_warranty", fail)
