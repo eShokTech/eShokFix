@@ -388,6 +388,12 @@ def test_normal_sale_rolls_back_all_changes_if_stock_changes_during_finalize(
         sale_price=100,
         connection=connection,
     )
+    # Trabajo previo de quien administra la conexión: el POS no debe
+    # confirmarlo ni perderlo al revertir su propio intento.
+    connection.execute(
+        "INSERT INTO clients (name, is_active) VALUES (?, 1)",
+        ("Cambio pendiente del llamador",),
+    )
     original_prepare = normal_pos_service.prepare_normal_sale
 
     def prepare_then_simulate_stock_change(*args, **kwargs):
@@ -434,3 +440,8 @@ def test_normal_sale_rolls_back_all_changes_if_stock_changes_during_finalize(
         "SELECT COUNT(*) FROM normal_sale_items"
     ).fetchone()[0] == 0
     assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(1)
+    assert connection.execute(
+        "SELECT COUNT(*) FROM clients WHERE name = ?",
+        ("Cambio pendiente del llamador",),
+    ).fetchone()[0] == 1
+    assert connection.in_transaction
