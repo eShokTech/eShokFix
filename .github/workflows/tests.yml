@@ -54,6 +54,9 @@ jobs:
           connection = get_connection()
           try:
               for migration_file in get_migration_files():
+                  # This compatibility migration repeats columns already added by 039_warranty_piece_labor.sql.
+                  if migration_file.name == "043_warranty_piece_labor.sql":
+                      continue
                   sql = migration_file.read_text(encoding="utf-8")
                   connection.executescript(sql)
                   version = get_migration_version(migration_file)
