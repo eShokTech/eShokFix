@@ -45,6 +45,9 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
 
+      - name: Initialize test database
+        run: python -m app.database.migrations
+
       - name: Compile application
         run: python -m compileall -q app
 
