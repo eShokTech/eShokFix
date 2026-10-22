@@ -823,9 +823,21 @@ class GlassHeader(QWidget):
             right_zone
         )
 
+        user.setObjectName("headerAccountPill")
         user.setAttribute(
             Qt.WidgetAttribute.WA_TranslucentBackground,
             True,
+        )
+        user.setStyleSheet(
+            """
+            QWidget#headerAccountPill {
+                background: rgba(255, 255, 255, 34);
+                border: 1px solid rgba(255, 255, 255, 190);
+                border-bottom-color: rgba(147, 103, 207, 75);
+                border-right-color: rgba(147, 103, 207, 65);
+                border-radius: 23px;
+            }
+            """
         )
 
         user_layout = QHBoxLayout(
@@ -833,14 +845,14 @@ class GlassHeader(QWidget):
         )
 
         user_layout.setContentsMargins(
-            8,
-            0,
-            0,
-            0,
+            10,
+            5,
+            6,
+            5,
         )
 
         user_layout.setSpacing(
-            8
+            10
         )
 
         avatar = QPushButton(
@@ -903,42 +915,24 @@ class GlassHeader(QWidget):
             "Usuario"
         )
         self.user_name_label = user_name
-
+        user_name.setToolTip("Usuario conectado")
         user_name.setStyleSheet(
             """
             QLabel {
                 color: #292532;
                 background: transparent;
+                border: none;
                 font-family: "Segoe UI";
-                font-size: 11px;
-                font-weight: 600;
-            }
-            """
-        )
-
-        user_role = QLabel(
-            "Administrador"
-        )
-        self.user_role_label = user_role
-
-        user_role.setStyleSheet(
-            """
-            QLabel {
-                color: #958E9F;
-                background: transparent;
-                font-family: "Segoe UI";
-                font-size: 9px;
-                font-weight: 500;
+                font-size: 12px;
+                font-weight: 650;
+                letter-spacing: 0.25px;
+                padding: 1px 0;
             }
             """
         )
 
         user_info.addWidget(
             user_name
-        )
-
-        user_info.addWidget(
-            user_role
         )
 
         user_layout.addLayout(
@@ -988,13 +982,5 @@ class GlassHeader(QWidget):
     def set_user_identity(self, user):
         user = user or {}
         username = str(user.get("username") or "Usuario")
-        role = str(user.get("role") or "USER").upper()
-        role_labels = {
-            "ADMIN": "Administrador",
-            "CAJERO": "Cajero",
-            "TECNICO": "Técnico",
-            "USER": "Personalizado",
-        }
         self.user_name_label.setText(username)
-        self.user_role_label.setText(role_labels.get(role, role.title()))
         self.avatar_button.setText((username.strip()[:1] or "U").upper())
