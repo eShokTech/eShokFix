@@ -211,9 +211,12 @@ def finalize_normal_sale(
 
     savepoint_created = False
     try:
-        # El POS puede recibir una conexión compartida por la interfaz u otro
-        # servicio. El SAVEPOINT mantiene atómico el cobro completo sin
-        # apropiarse de la transacción externa.
+        # SAVEPOINT por sí solo inicia una transacción implícita; al liberar
+        # el savepoint exterior SQLite la confirma. Si la conexión es del
+        # llamador y todavía no tiene transacción, abrimos una para conservar
+        # el control transaccional del lado llamador.
+        if not owns and not connection.in_transaction:
+            connection.execute("BEGIN")
         connection.execute("SAVEPOINT normal_sale_finalize")
         savepoint_created = True
 
