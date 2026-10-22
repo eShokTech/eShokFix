@@ -234,6 +234,12 @@ def test_create_inventory_item_respects_external_transaction():
     conn = connection()
     try:
         conn.execute(
+            "INSERT INTO service_orders (folio) VALUES (?)",
+            ("ORD-TRANSACTION",),
+        )
+        conn.commit()
+
+        conn.execute(
             "UPDATE service_orders SET notes = ? WHERE id = 1",
             ("cambio pendiente del llamador",),
         )
