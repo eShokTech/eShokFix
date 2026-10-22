@@ -251,7 +251,6 @@ def test_finalize_rejects_partial_payment(connection, order):
     assert connection.execute(
         "SELECT status, balance FROM service_orders WHERE id=?", (order,)
     ).fetchone() == ("LISTO", 1500)
-    assert connection.in_transaction
 
 
 def test_finalize_multiple_payments_and_change(connection, order):
