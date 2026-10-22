@@ -416,31 +416,34 @@ class MainWindow(QMainWindow):
         self.services_page.open_expediente_by_id(order_id)
 
     def eventFilter(self, watched, event):
-        if (
-            self.notification_dock is not None
-            and self.notification_dock.isVisible()
-            and event.type() == QEvent.Type.MouseButtonPress
-        ):
+        if event.type() == QEvent.Type.MouseButtonPress:
             position = event.globalPosition().toPoint()
 
-            dock_top_left = self.notification_dock.mapToGlobal(
-                QPoint(0, 0)
-            )
-            dock_rect = QRect(
-                dock_top_left,
-                self.notification_dock.size(),
-            )
+            if (
+                self.notification_dock is not None
+                and self.notification_dock.isVisible()
+            ):
+                dock_top_left = self.notification_dock.mapToGlobal(QPoint(0, 0))
+                dock_rect = QRect(dock_top_left, self.notification_dock.size())
+                button_top_left = self.glass_header.notification_button.mapToGlobal(QPoint(0, 0))
+                button_rect = QRect(
+                    button_top_left,
+                    self.glass_header.notification_button.size(),
+                )
+                if not dock_rect.contains(position) and not button_rect.contains(position):
+                    self.notification_dock.close_dock()
 
-            button_top_left = self.glass_header.notification_button.mapToGlobal(
-                QPoint(0, 0)
-            )
-            button_rect = QRect(
-                button_top_left,
-                self.glass_header.notification_button.size(),
-            )
-
-            if not dock_rect.contains(position) and not button_rect.contains(position):
-                self.notification_dock.close_dock()
+            popup = getattr(self, "account_menu_popup", None)
+            if popup is not None and popup.isVisible():
+                popup_top_left = popup.mapToGlobal(QPoint(0, 0))
+                popup_rect = QRect(popup_top_left, popup.size())
+                avatar_top_left = self.glass_header.avatar_button.mapToGlobal(QPoint(0, 0))
+                avatar_rect = QRect(
+                    avatar_top_left,
+                    self.glass_header.avatar_button.size(),
+                )
+                if not popup_rect.contains(position) and not avatar_rect.contains(position):
+                    popup.dismiss()
 
         return super().eventFilter(watched, event)
 
