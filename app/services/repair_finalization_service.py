@@ -220,8 +220,11 @@ def finalize_repair(
 
     savepoint_created = False
     try:
-        # El cierre puede ejecutarse dentro de una transacción de la interfaz.
-        # El SAVEPOINT protege el cierre sin confirmar ni borrar cambios ajenos.
+        # Si la conexión externa todavía no tiene transacción, iniciarla
+        # explícitamente: liberar un savepoint exterior confirmaría los cambios
+        # en SQLite y quitaría al llamador el control de la transacción.
+        if not owns_connection and not connection.in_transaction:
+            connection.execute("BEGIN")
         connection.execute("SAVEPOINT repair_finalization")
         savepoint_created = True
 
