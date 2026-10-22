@@ -156,6 +156,8 @@ def test_finalize_closes_everything(connection, order):
     assert result.advance_recognized == pytest.approx(500)
     assert result.final_payment == pytest.approx(1500)
     assert result.warranty_days == 90
+    # La conexión pertenece al llamador: el cierre no debe confirmarla.
+    assert connection.in_transaction
 
     assert connection.execute(
         "SELECT status, balance, delivered_at FROM service_orders WHERE id=?", (order,)
