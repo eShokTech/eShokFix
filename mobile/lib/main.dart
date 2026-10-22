@@ -331,7 +331,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Text('Tu taller, contigo.', textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 15, color: muted)),
                   const SizedBox(height: 34),
-                  const Text('Bienvenido de vuelta', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w750, color: ink)),
+                  const Text('Bienvenido de vuelta', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w700, color: ink)),
                   const SizedBox(height: 7),
                   const Text('Inicia sesión para consultar tus órdenes y expedientes.',
                     style: TextStyle(fontSize: 14, color: muted, height: 1.4)),
