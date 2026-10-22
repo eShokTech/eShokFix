@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 
 from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
+from app.services.permission_service import has_permission
 from app.services.notification_service import (
     get_pending_popups,
     get_unread_count,
@@ -126,6 +127,16 @@ class MainWindow(QMainWindow):
         main_layout.setSpacing(0)
 
         self.glass_header = GlassHeader(central_widget)
+        self.glass_header.set_user_identity(self.user)
+        self.glass_header.users_button.setEnabled(
+            has_permission(self.user, "users.manage")
+        )
+        self.glass_header.users_button.clicked.connect(
+            self.open_user_management
+        )
+        self.glass_header.switch_user_button.clicked.connect(
+            self.switch_user
+        )
         main_layout.addWidget(self.glass_header)
 
         self.stack = QStackedWidget()
@@ -213,6 +224,38 @@ class MainWindow(QMainWindow):
         )
 
         self.stack.setCurrentIndex(0)
+
+    def open_user_management(self):
+        if not has_permission(self.user, "users.manage"):
+            GlassMessageBox.warning(
+                self,
+                "Acceso restringido",
+                "Solo acceso con permiso de administrador.",
+            )
+            return
+        self.change_page(6)
+        self.settings_page.open_section(
+            "Usuarios y permisos",
+            "Administra las cuentas y sus acciones permitidas.",
+        )
+
+    def switch_user(self):
+        dialog = LoginDialog(self)
+        dialog.setWindowTitle("Cambiar de usuario")
+        if dialog.exec() != LoginDialog.DialogCode.Accepted:
+            return
+
+        authenticated_user = getattr(dialog, "authenticated_user", None)
+        if not authenticated_user:
+            return
+
+        app = QApplication.instance()
+        new_window = MainWindow(user=authenticated_user)
+        new_window.showMaximized()
+        if app is not None:
+            app._main_window = new_window
+        self._switching_user = True
+        self.close()
 
     def _sync_notifications(self):
         try:
@@ -443,6 +486,13 @@ class MainWindow(QMainWindow):
         animation.start()
 
     def closeEvent(self, event):
+        if getattr(self, "_switching_user", False):
+            app = QApplication.instance()
+            if app is not None:
+                app.removeEventFilter(self)
+            event.accept()
+            return
+
         result = GlassMessageBox.question(
             self,
             "Cerrar eShokFix",
