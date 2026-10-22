@@ -40,6 +40,7 @@ class UserManagementView(QWidget):
         self.current_record = None
         self.permission_checks = {}
         self._permission_editing = False
+        self._data_dirty = False
         self._loading = False
         self._build_ui()
         self.load()
@@ -192,12 +193,14 @@ class UserManagementView(QWidget):
 
         footer = QHBoxLayout()
         footer.addStretch(1)
-        self.save_button = GlassButton("Guardar datos", variant=GlassButton.SECONDARY)
-        self.save_button.clicked.connect(self.save_user)
+        self.save_button = GlassButton("Guardar cambios", variant=GlassButton.PRIMARY)
+        self.save_button.clicked.connect(self._save_changes)
+        self.save_button.setEnabled(False)
         footer.addWidget(self.save_button)
-        self.save_permissions_button = GlassButton("Guardar permisos", variant=GlassButton.PRIMARY)
-        self.save_permissions_button.clicked.connect(self.save_permissions)
-        footer.addWidget(self.save_permissions_button)
+        self.username.textChanged.connect(self._mark_data_dirty)
+        self.password.textChanged.connect(self._mark_data_dirty)
+        self.role.currentIndexChanged.connect(self._mark_data_dirty)
+        self.active.toggled.connect(self._mark_data_dirty)
         root.addLayout(footer)
 
         self.role.currentIndexChanged.connect(self._role_changed)
@@ -283,6 +286,7 @@ class UserManagementView(QWidget):
         for key, check in self.permission_checks.items():
             check.setChecked(key in permissions)
         self._loading = False
+        self._data_dirty = False
         self._apply_role_lock()
         self._set_editor_enabled(True)
         self._set_permission_editing(False)
@@ -300,6 +304,7 @@ class UserManagementView(QWidget):
         for check in self.permission_checks.values():
             check.setChecked(False)
         self._loading = False
+        self._data_dirty = True
         self._apply_role_lock()
         self._set_editor_enabled(True)
         self._set_permission_editing(True)
@@ -337,7 +342,7 @@ class UserManagementView(QWidget):
         is_admin_account = bool(self.current_record and self.current_record.get("role") == "ADMIN")
         can_edit = (
             self._permission_editing
-            and self._is_admin()
+            and has_permission(self.current_user, "users.manage")
             and not is_admin_account
             and self.role.currentData() != "ADMIN"
         )
@@ -357,11 +362,19 @@ class UserManagementView(QWidget):
             and has_permission(self.current_user, "users.manage")
         )
         # Guardar permisos solo se habilita durante una edición explícita.
-        self.save_permissions_button.setEnabled(can_edit and has_selected_user)
+        if self._permission_editing and has_selected_user and can_edit:
+            self.save_button.setText("Guardar permisos")
+            self.save_button.setEnabled(True)
+        elif self._data_dirty:
+            self.save_button.setText("Guardar cambios")
+            self.save_button.setEnabled(True)
+        else:
+            self.save_button.setText("Guardar cambios")
+            self.save_button.setEnabled(False)
         if not self._permission_editing:
             self.permission_hint.setText("Pulsa «Editar permisos» para cambiar únicamente las acciones de esta cuenta.")
         else:
-            self.permission_hint.setText("Modo de edición activo: los cambios se aplicarán únicamente al usuario seleccionado.")
+            self.permission_hint.setText("Modo de edición activo: el botón «Guardar permisos» guardará solo las acciones de esta cuenta.")
     def _set_all(self, checked):
         if not self._permission_editing or self.role.currentData() == "ADMIN":
             return
@@ -369,12 +382,23 @@ class UserManagementView(QWidget):
             if check.isEnabled():
                 check.setChecked(checked)
     def _set_editor_enabled(self, enabled):
-        for widget in (
-            self.username, self.password, self.role, self.active,
-            self.save_button,
-        ):
+        for widget in (self.username, self.password, self.role, self.active):
             widget.setEnabled(enabled)
         self._set_permission_editing(self._permission_editing)
+
+    def _mark_data_dirty(self, *_):
+        if self._loading:
+            return
+        self._data_dirty = True
+        if not self._permission_editing:
+            self.save_button.setText("Guardar cambios")
+            self.save_button.setEnabled(True)
+
+    def _save_changes(self):
+        if self._permission_editing and self.current_record is not None:
+            self.save_permissions()
+        else:
+            self.save_user()
 
     def save_user(self):
         if not self._is_admin():
@@ -401,6 +425,7 @@ class UserManagementView(QWidget):
             GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
             return
         GlassMessageBox.information(self, "Usuario guardado", "Los datos de la cuenta se guardaron correctamente.")
+        self._data_dirty = False
         self.load(select_user_id=saved["id"])
 
     def edit_permissions(self):
@@ -431,6 +456,7 @@ class UserManagementView(QWidget):
             GlassMessageBox.warning(self, "No se pudieron guardar los permisos", str(exc))
             return
         self._set_permission_editing(False)
+        self._data_dirty = False
         GlassMessageBox.information(self, "Permisos guardados", f"Los permisos de {self.current_record['username']} se guardaron correctamente. Ninguna otra cuenta fue modificada.")
         self.load(select_user_id=self.current_record["id"])
 
