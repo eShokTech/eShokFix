@@ -801,6 +801,24 @@ class GlassHeader(QWidget):
         )
 
         # -----------------------------------------------------
+        # USERS
+        # -----------------------------------------------------
+
+        self.users_button = GlassButton(
+            "Usuarios",
+            right_zone,
+            variant=GlassButton.SECONDARY,
+        )
+        self.users_button.setFixedHeight(36)
+        self.users_button.setMinimumWidth(76)
+        self.users_button.setToolTip("Administrar usuarios y permisos")
+        right_layout.addWidget(
+            self.users_button,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
+        )
+
+        # -----------------------------------------------------
         # SETTINGS
         # -----------------------------------------------------
 
@@ -808,6 +826,7 @@ class GlassHeader(QWidget):
             right_zone
         )
 
+        self.settings_button.setToolTip("Configuración")
         right_layout.addWidget(
             self.settings_button,
             0,
@@ -885,6 +904,7 @@ class GlassHeader(QWidget):
         user_name = QLabel(
             "Usuario"
         )
+        self.user_name_label = user_name
 
         user_name.setStyleSheet(
             """
@@ -901,6 +921,7 @@ class GlassHeader(QWidget):
         user_role = QLabel(
             "Administrador"
         )
+        self.user_role_label = user_role
 
         user_role.setStyleSheet(
             """
@@ -934,6 +955,19 @@ class GlassHeader(QWidget):
             user
         )
 
+        self.switch_user_button = GlassButton(
+            "⇄",
+            right_zone,
+            variant=GlassButton.GHOST,
+        )
+        self.switch_user_button.setFixedSize(34, 34)
+        self.switch_user_button.setToolTip("Cambiar de usuario")
+        right_layout.addWidget(
+            self.switch_user_button,
+            0,
+            Qt.AlignmentFlag.AlignVCenter,
+        )
+
         # =====================================================
         # FINAL DISTRIBUTION
         # =====================================================
@@ -965,3 +999,16 @@ class GlassHeader(QWidget):
             Qt.AlignmentFlag.AlignRight
             | Qt.AlignmentFlag.AlignVCenter,
         )
+
+    def set_user_identity(self, user):
+        user = user or {}
+        username = str(user.get("username") or "Usuario")
+        role = str(user.get("role") or "USER").upper()
+        role_labels = {
+            "ADMIN": "Administrador",
+            "CAJERO": "Cajero",
+            "TECNICO": "Técnico",
+            "USER": "Personalizado",
+        }
+        self.user_name_label.setText(username)
+        self.user_role_label.setText(role_labels.get(role, role.title()))
