@@ -79,7 +79,7 @@ class AccountMenuPopup(QFrame):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
         body = QRect(3, 10, self.width() - 6, self.height() - 14)
-        anchor = int(getattr(self, "_pointer_x", self.width() / 2))
+        anchor = int(getattr(self, "_pointer_x", self.x() + self.width() / 2) - self.x())
         anchor = max(30, min(self.width() - 30, anchor))
 
         shape = QPainterPath()
