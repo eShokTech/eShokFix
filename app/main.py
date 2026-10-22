@@ -17,7 +17,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
     QMessageBox,
-    QMenu,
     QStackedWidget,
     QGraphicsOpacityEffect,
     QVBoxLayout,
@@ -35,6 +34,7 @@ from app.services.notification_service import (
 )
 from app.ui.components.app_canvas import AppCanvas
 from app.ui.components.glass_header import GlassHeader
+from app.ui.components.account_menu_popup import AccountMenuPopup
 from app.ui.components.glass_message_box import GlassMessageBox
 from app.ui.components.glass_startup import GlassStartup
 from app.views.clients_view import ClientsView
@@ -198,6 +198,18 @@ class MainWindow(QMainWindow):
         )
         self.notification_dock.hide()
 
+        self.account_menu_popup = AccountMenuPopup(
+            can_manage_users=has_permission(self.user, "users.manage"),
+            parent=central_widget,
+        )
+        self.account_menu_popup.manage_users_requested.connect(
+            self.open_user_management
+        )
+        self.account_menu_popup.switch_user_requested.connect(
+            self.switch_user
+        )
+        self.account_menu_popup.hide()
+
         self.services_page.clients_requested.connect(
             lambda: self.change_page(1)
         )
@@ -221,50 +233,11 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(0)
 
     def open_account_menu(self):
-        menu = QMenu(self)
-        menu.setStyleSheet(
-            """
-            QMenu {
-                background: rgba(250, 248, 253, 248);
-                color: #30263A;
-                border: 1px solid rgba(147, 103, 207, 100);
-                border-radius: 12px;
-                padding: 7px;
-                font-family: "Segoe UI";
-                font-size: 10pt;
-            }
-            QMenu::item {
-                background: transparent;
-                border-radius: 7px;
-                padding: 9px 22px;
-                margin: 2px;
-            }
-            QMenu::item:selected {
-                background: rgba(147, 103, 207, 42);
-                color: #633FA0;
-            }
-            QMenu::separator {
-                height: 1px;
-                background: rgba(147, 103, 207, 65);
-                margin: 5px 8px;
-            }
-            """
-        )
-
-        if has_permission(self.user, "users.manage"):
-            manage_action = menu.addAction("Administrar usuarios y permisos")
-            manage_action.triggered.connect(self.open_user_management)
-            menu.addSeparator()
-
-        switch_action = menu.addAction("Cambiar de usuario")
-        switch_action.triggered.connect(self.switch_user)
-
-        avatar = self.glass_header.avatar_button
-        menu.exec(
-            avatar.mapToGlobal(
-                QPoint(avatar.width(), avatar.height())
-            )
-        )
+        popup = self.account_menu_popup
+        if popup.isVisible():
+            popup.dismiss()
+            return
+        popup.show_animated(self.glass_header.avatar_button)
 
     def open_user_management(self):
         if not has_permission(self.user, "users.manage"):
