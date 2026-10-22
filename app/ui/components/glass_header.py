@@ -801,24 +801,6 @@ class GlassHeader(QWidget):
         )
 
         # -----------------------------------------------------
-        # USERS
-        # -----------------------------------------------------
-
-        self.users_button = GlassButton(
-            "Usuarios",
-            right_zone,
-            variant=GlassButton.SECONDARY,
-        )
-        self.users_button.setFixedHeight(36)
-        self.users_button.setMinimumWidth(76)
-        self.users_button.setToolTip("Administrar usuarios y permisos")
-        right_layout.addWidget(
-            self.users_button,
-            0,
-            Qt.AlignmentFlag.AlignVCenter,
-        )
-
-        # -----------------------------------------------------
         # SETTINGS
         # -----------------------------------------------------
 
@@ -861,29 +843,41 @@ class GlassHeader(QWidget):
             8
         )
 
-        avatar = QLabel(
-            "A"
+        avatar = QPushButton(
+            "A",
+            user,
         )
-
-        avatar.setAlignment(
-            Qt.AlignmentFlag.AlignCenter
-        )
-
-        avatar.setFixedSize(
-            34,
-            34,
-        )
-
+        self.avatar_button = avatar
+        avatar.setObjectName("accountAvatarButton")
+        avatar.setAccessibleName("Opciones de cuenta")
+        avatar.setToolTip("Opciones de cuenta")
+        avatar.setCursor(Qt.CursorShape.PointingHandCursor)
+        avatar.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        avatar.setFixedSize(34, 34)
         avatar.setStyleSheet(
             """
-            QLabel {
+            QPushButton#accountAvatarButton {
                 background: rgba(147, 103, 207, 48);
                 color: #633FA0;
-                border: 1px solid rgba(147, 103, 207, 75);
+                border: 1px solid rgba(147, 103, 207, 100);
                 border-radius: 17px;
+                padding: 0;
+                margin: 0;
                 font-family: "Segoe UI";
                 font-size: 12px;
                 font-weight: 700;
+            }
+            QPushButton#accountAvatarButton:hover {
+                background: rgba(147, 103, 207, 82);
+                border: 1px solid rgba(124, 92, 230, 190);
+            }
+            QPushButton#accountAvatarButton:pressed {
+                background: rgba(99, 63, 160, 100);
+                color: #FFFFFF;
+                border: 1px solid rgba(99, 63, 160, 220);
+            }
+            QPushButton#accountAvatarButton:focus {
+                outline: none;
             }
             """
         )
@@ -955,19 +949,6 @@ class GlassHeader(QWidget):
             user
         )
 
-        self.switch_user_button = GlassButton(
-            "⇄",
-            right_zone,
-            variant=GlassButton.GHOST,
-        )
-        self.switch_user_button.setFixedSize(34, 34)
-        self.switch_user_button.setToolTip("Cambiar de usuario")
-        right_layout.addWidget(
-            self.switch_user_button,
-            0,
-            Qt.AlignmentFlag.AlignVCenter,
-        )
-
         # =====================================================
         # FINAL DISTRIBUTION
         # =====================================================
@@ -1012,3 +993,4 @@ class GlassHeader(QWidget):
         }
         self.user_name_label.setText(username)
         self.user_role_label.setText(role_labels.get(role, role.title()))
+        self.avatar_button.setText((username.strip()[:1] or "U").upper())
