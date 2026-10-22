@@ -209,7 +209,14 @@ def finalize_normal_sale(
     if owns:
         connection = get_connection()
 
+    savepoint_created = False
     try:
+        # El POS puede recibir una conexión compartida por la interfaz u otro
+        # servicio. El SAVEPOINT mantiene atómico el cobro completo sin
+        # apropiarse de la transacción externa.
+        connection.execute("SAVEPOINT normal_sale_finalize")
+        savepoint_created = True
+
         draft = prepare_normal_sale(
             items,
             client_id=client_id,
@@ -415,6 +422,8 @@ def finalize_normal_sale(
                 connection=connection,
             )
 
+        connection.execute("RELEASE SAVEPOINT normal_sale_finalize")
+        savepoint_created = False
         if owns:
             connection.commit()
 
@@ -426,6 +435,10 @@ def finalize_normal_sale(
             "print_ticket": draft.print_ticket,
         }
     except Exception:
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT normal_sale_finalize")
+            connection.execute("RELEASE SAVEPOINT normal_sale_finalize")
+            savepoint_created = False
         if owns:
             connection.rollback()
         raise
