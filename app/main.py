@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QMainWindow,
     QMessageBox,
+    QMenu,
     QStackedWidget,
     QGraphicsOpacityEffect,
     QVBoxLayout,
@@ -128,14 +129,8 @@ class MainWindow(QMainWindow):
 
         self.glass_header = GlassHeader(central_widget)
         self.glass_header.set_user_identity(self.user)
-        self.glass_header.users_button.setEnabled(
-            has_permission(self.user, "users.manage")
-        )
-        self.glass_header.users_button.clicked.connect(
-            self.open_user_management
-        )
-        self.glass_header.switch_user_button.clicked.connect(
-            self.switch_user
+        self.glass_header.avatar_button.clicked.connect(
+            self.open_account_menu
         )
         main_layout.addWidget(self.glass_header)
 
@@ -224,6 +219,52 @@ class MainWindow(QMainWindow):
         )
 
         self.stack.setCurrentIndex(0)
+
+    def open_account_menu(self):
+        menu = QMenu(self)
+        menu.setStyleSheet(
+            """
+            QMenu {
+                background: rgba(250, 248, 253, 248);
+                color: #30263A;
+                border: 1px solid rgba(147, 103, 207, 100);
+                border-radius: 12px;
+                padding: 7px;
+                font-family: "Segoe UI";
+                font-size: 10pt;
+            }
+            QMenu::item {
+                background: transparent;
+                border-radius: 7px;
+                padding: 9px 22px;
+                margin: 2px;
+            }
+            QMenu::item:selected {
+                background: rgba(147, 103, 207, 42);
+                color: #633FA0;
+            }
+            QMenu::separator {
+                height: 1px;
+                background: rgba(147, 103, 207, 65);
+                margin: 5px 8px;
+            }
+            """
+        )
+
+        if has_permission(self.user, "users.manage"):
+            manage_action = menu.addAction("Administrar usuarios y permisos")
+            manage_action.triggered.connect(self.open_user_management)
+            menu.addSeparator()
+
+        switch_action = menu.addAction("Cambiar de usuario")
+        switch_action.triggered.connect(self.switch_user)
+
+        avatar = self.glass_header.avatar_button
+        menu.exec(
+            avatar.mapToGlobal(
+                QPoint(avatar.width(), avatar.height())
+            )
+        )
 
     def open_user_management(self):
         if not has_permission(self.user, "users.manage"):
