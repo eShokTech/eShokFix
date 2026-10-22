@@ -218,7 +218,13 @@ def finalize_repair(
     if owns_connection:
         connection = get_connection()
 
+    savepoint_created = False
     try:
+        # El cierre puede ejecutarse dentro de una transacción de la interfaz.
+        # El SAVEPOINT protege el cierre sin confirmar ni borrar cambios ajenos.
+        connection.execute("SAVEPOINT repair_finalization")
+        savepoint_created = True
+
         order = _ensure_order_is_listo(connection, service_order_id)
 
         # Revalidamos importes contra la fila que será actualizada dentro
@@ -568,7 +574,10 @@ def finalize_repair(
                     connection=connection,
                 )
 
-        connection.commit()
+        connection.execute("RELEASE SAVEPOINT repair_finalization")
+        savepoint_created = False
+        if owns_connection:
+            connection.commit()
 
         return RepairFinalizationResult(
             service_order_id=service_order_id,
@@ -588,7 +597,12 @@ def finalize_repair(
         )
 
     except Exception:
-        connection.rollback()
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT repair_finalization")
+            connection.execute("RELEASE SAVEPOINT repair_finalization")
+            savepoint_created = False
+        if owns_connection:
+            connection.rollback()
         raise
 
     finally:
