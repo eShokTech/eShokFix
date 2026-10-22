@@ -339,6 +339,11 @@ def test_failed_warranty_rolls_back_entire_close(connection, order, monkeypatch)
     assert connection.execute(
         "SELECT COUNT(*) FROM service_order_warranties"
     ).fetchone()[0] == 0
+    # El rollback del savepoint no debe borrar el cambio previo del llamador.
+    assert connection.execute(
+        "SELECT notes FROM service_orders WHERE id=?", (order,)
+    ).fetchone()[0] == "cambio pendiente del llamador"
+    assert connection.in_transaction
 
 
 def test_finalize_leaves_inventory_for_pos_tecnico(connection, order):
