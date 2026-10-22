@@ -24,7 +24,7 @@ El propio `permission_service.py` etiqueta estas acciones como pendientes de imp
 | POS ventas | `pos.discount.apply` | Descuento manual con límites y permiso explícito. |
 | POS ventas | `pos.price.override` | Cambio autorizado de precio durante la venta, con motivo y trazabilidad. |
 | POS ventas | `pos.sale.cancel` | Cancelación/anulación ligada a reversos financieros e inventario, sin borrar el historial. |
-| POS ventas | `pos.sale.return` | Devolución parcial o total y sus efectos en caja e inventario. |
+| POS ventas | `pos.sale.return` | **No tratar como módulo ausente:** ya existen `normal_return_service.py` y `normal_return_view.py`. Confirmar que el permiso se aplica al abrir/procesar la devolución y que las pruebas cubren caja, inventario y repetición de solicitudes. El comentario del catálogo parece desactualizado. |
 | POS Técnico | `technical_pos.price.override` | Ajuste controlado del precio técnico con permisos y registro del motivo. |
 | Inventario | `inventory.product.deactivate` | Desactivar productos sin romper historial, ventas o expedientes existentes. |
 | Caja | `cash.cut.reopen` | Reapertura controlada de corte, motivo obligatorio, permisos y trazabilidad. |
@@ -34,7 +34,7 @@ El propio `permission_service.py` etiqueta estas acciones como pendientes de imp
 
 ## Orden recomendado
 
-1. **Cerrar brechas del flujo existente con impacto transversal:** devoluciones/cancelaciones de ventas, porque afectan caja, movimientos financieros, inventario y auditoría.
+1. **Completar cancelación/anulación de ventas** si la auditoría confirma que sigue ausente. La devolución parcial ya tiene vista y servicio, por lo que primero hay que comprobar permisos y cobertura de pruebas, no reconstruirla.
 2. **Reapertura de cortes:** requiere controles estrictos y no debe modificar silenciosamente operaciones cerradas.
 3. **Resolución de garantías:** conecta expediente, evidencia, cliente, piezas y decisiones de reparación.
 4. **Administración de métodos de pago/monedas:** necesario antes de ampliar los flujos de cobro a una API o móvil.
