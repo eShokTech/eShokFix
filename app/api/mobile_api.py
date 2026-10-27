@@ -454,10 +454,6 @@ def perform_order_action(
         json.dumps({"action": request.action.strip().upper(), "notes": request.notes},
                    ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     ).hexdigest()
-    if idempotency_key is not None:
-        cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
-        if cached is not None:
-            return cached
     required_permissions = {
         ACTION_START_DIAGNOSIS: "services.status.change",
         ACTION_REQUEST_AUTHORIZATION: "services.status.change",
@@ -477,6 +473,10 @@ def perform_order_action(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tu usuario no tiene permiso para ejecutar esta acción.",
         )
+    if idempotency_key is not None:
+        cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
+        if cached is not None:
+            return cached
     if get_service_order(order_id) is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
