@@ -227,6 +227,50 @@ def test_evidence_file_download_streams_only_evidence_attached_to_order(
     assert response.content == b"evidencia de prueba"
     assert response.headers["cache-control"] == "private, no-store"
 
+
+def test_sync_endpoints_require_authentication(mobile_client):
+    assert mobile_client.get("/v1/sync/status").status_code == 401
+    assert mobile_client.get("/v1/sync/pull?device_id=phone-a").status_code == 401
+    assert mobile_client.post(
+        "/v1/sync/push",
+        json={"device_id": "phone-a", "events": []},
+    ).status_code == 401
+
+
+def test_sync_push_never_claims_unsupported_mutations_were_applied(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.post(
+        "/v1/sync/push",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "phone-a",
+            "events": [{
+                "event_id": "event-1",
+                "entity_type": "service_order",
+                "entity_id": "1",
+                "operation": "upsert",
+                "payload": {"status": "ENTREGADO"},
+            }],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["accepted"] == 0
+    assert body["rejected"] == 1
+    assert body["items"][0]["status"] == "unsupported"
+
+
+def test_sync_pull_returns_bounded_empty_batch_when_no_events(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.get(
+        "/v1/sync/pull?device_id=phone-a&limit=10",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
 def test_malformed_bearer_token_is_rejected(mobile_client):
     response = mobile_client.get(
         "/v1/orders",
