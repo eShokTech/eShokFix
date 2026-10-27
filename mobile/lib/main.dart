@@ -358,7 +358,12 @@ class MobileApi {
       throw ApiException(_message(body, 'No se pudo actualizar el estado.'));
     }
     final detail = Map<String, dynamic>.from(body);
-    await (await _offlineStore).cacheOrders([detail]);
+    // The server confirmed the state transition. Cache failure is non-fatal.
+    try {
+      await (await _offlineStore).cacheOrders([detail]);
+    } catch (_) {
+      // Keep the confirmed result; a later refresh can populate the cache.
+    }
     return detail;
   }
 
