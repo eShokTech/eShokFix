@@ -4,12 +4,14 @@ import base64
 import hashlib
 import hmac
 import json
+import mimetypes
 import secrets
 import time
 from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
 
@@ -322,3 +324,53 @@ def order_evidence(
             for item in evidence
         ],
     }
+
+
+
+@app.get("/v1/orders/{order_id}/evidence/{evidence_id}/file")
+def download_order_evidence(
+    order_id: int,
+    evidence_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> FileResponse:
+    """Stream an evidence file only when it belongs to the authorized order."""
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado.",
+        )
+
+    item = next(
+        (entry for entry in get_service_order_evidence(order_id) if entry.id == evidence_id),
+        None,
+    )
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La evidencia no pertenece a este expediente o no existe.",
+        )
+
+    file_path = Path(item.file_path).expanduser()
+    try:
+        file_path = file_path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo de evidencia ya no está disponible.",
+        ) from None
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo de evidencia ya no está disponible.",
+        )
+
+    media_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=file_path.name,
+        headers={"Cache-Control": "private, no-store"},
+    )
