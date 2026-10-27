@@ -25,7 +25,7 @@ Para desarrollo en una red local con HTTP, abre `android/app/src/main/AndroidMan
 
 ## Conectar con el servidor del taller
 
-En la PC donde corre eShokFix, abre PowerShell en la carpeta raíz del repositorio:
+En la versión de desarrollo, eShokFix Desktop inicia la API móvil automáticamente después de aplicar las migraciones. Si necesitas iniciarla manualmente para diagnosticarla, abre CMD o PowerShell en la carpeta raíz del repositorio:
 
 ```powershell
 $env:MOBILE_API_HOST = "0.0.0.0"
