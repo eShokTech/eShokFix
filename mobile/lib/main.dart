@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'data/offline_store.dart';
 import 'package:http/http.dart' as http;
 
 const Color ink = Color(0xFF25213A);
@@ -67,6 +68,9 @@ class MobileApi {
 
   final String baseUrl;
   String? token;
+  Future<OfflineStore>? _offlineStoreFuture;
+  Future<OfflineStore> get _offlineStore =>
+      _offlineStoreFuture ??= OfflineStore.open();
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'mobile_access_token';
   static const _urlKey = 'mobile_api_url';
@@ -128,30 +132,55 @@ class MobileApi {
   }
 
   Future<List<Map<String, dynamic>>> orders({String query = ''}) async {
-    final response = await http
-        .get(
-          _uri('/v1/orders', query.isEmpty ? null : {'q': query}),
-          headers: _headers,
-        )
-        .timeout(const Duration(seconds: 15));
-    final body = _decode(response);
-    if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'No se pudieron cargar las órdenes.'));
+    try {
+      final response = await http
+          .get(
+            _uri('/v1/orders', query.isEmpty ? null : {'q': query}),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 15));
+      final body = _decode(response);
+      if (response.statusCode != 200) {
+        throw ApiException(_message(body, 'No se pudieron cargar las órdenes.'));
+      }
+      final items = body['items'];
+      final orders = items is List
+          ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+          : <Map<String, dynamic>>[];
+      await (await _offlineStore).cacheOrders(orders);
+      return orders;
+    } catch (error) {
+      final cached = await (await _offlineStore).cachedOrders();
+      if (cached.isNotEmpty) {
+        final needle = query.trim().toLowerCase();
+        if (needle.isEmpty) return cached;
+        return cached.where((order) => order.values
+            .map((value) => value?.toString() ?? '')
+            .join(' ')
+            .toLowerCase()
+            .contains(needle)).toList();
+      }
+      rethrow;
     }
-    final items = body['items'];
-    if (items is! List) return [];
-    return items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList();
   }
 
   Future<Map<String, dynamic>> orderDetail(int id) async {
-    final response = await http
-        .get(_uri('/v1/orders/$id'), headers: _headers)
-        .timeout(const Duration(seconds: 12));
-    final body = _decode(response);
-    if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'No se pudo abrir el expediente.'));
+    try {
+      final response = await http
+          .get(_uri('/v1/orders/$id'), headers: _headers)
+          .timeout(const Duration(seconds: 12));
+      final body = _decode(response);
+      if (response.statusCode != 200) {
+        throw ApiException(_message(body, 'No se pudo abrir el expediente.'));
+      }
+      final detail = Map<String, dynamic>.from(body);
+      await (await _offlineStore).cacheOrders([detail]);
+      return detail;
+    } catch (_) {
+      final cached = await (await _offlineStore).cachedOrder(id);
+      if (cached != null) return cached;
+      rethrow;
     }
-    return body;
   }
 
   Future<List<Map<String, dynamic>>> evidence(int id) async {
