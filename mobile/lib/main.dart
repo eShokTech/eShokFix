@@ -1042,12 +1042,23 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late Future<Map<String, dynamic>> _detail;
   late Future<List<Map<String, dynamic>>> _evidence;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _detail = widget.api.orderDetail(widget.orderId);
     _evidence = widget.api.evidence(widget.orderId);
+    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (!mounted) return;
+      setState(() => _detail = widget.api.orderDetail(widget.orderId));
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _editDiagnosis(Map<String, dynamic> order) async {
