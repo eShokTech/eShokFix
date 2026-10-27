@@ -26,6 +26,7 @@ class MobileApiServer:
         self.port = int(port or os.environ.get("MOBILE_API_PORT", "8765"))
         self._server: Any | None = None
         self._thread: threading.Thread | None = None
+        self._discovery_thread: threading.Thread | None = None
         self._discovery = LanDiscoveryServer(api_port=self.port)
 
     @property
@@ -60,8 +61,32 @@ class MobileApiServer:
             daemon=True,
         )
         self._thread.start()
-        self._discovery.start()
-        logger.info("API móvil de eShokFix solicitada en %s:%s", self.host, self.port)
+
+        def start_discovery_after_api() -> None:
+            # Do not advertise a server that failed to bind its TCP port.
+            deadline = threading.Event()
+            while not deadline.wait(0.1):
+                if server.started:
+                    self._discovery.start()
+                    logger.info(
+                        "API móvil de eShokFix disponible en %s:%s",
+                        self.host,
+                        self.port,
+                    )
+                    return
+                if not self._thread or not self._thread.is_alive():
+                    logger.warning(
+                        "No se anuncia eShokFix en la red porque la API no inició."
+                    )
+                    return
+
+        self._discovery_thread = threading.Thread(
+            target=start_discovery_after_api,
+            name="eShokFix-Mobile-Discovery-Waiter",
+            daemon=True,
+        )
+        self._discovery_thread.start()
+        logger.info("Inicio de API móvil solicitado en %s:%s", self.host, self.port)
 
     def stop(self, timeout: float = 5.0) -> None:
         """Ask Uvicorn to shut down without blocking Desktop indefinitely."""
@@ -72,5 +97,9 @@ class MobileApiServer:
             server.should_exit = True
         if thread is not None and thread.is_alive():
             thread.join(timeout=max(0.0, timeout))
+        discovery_thread = self._discovery_thread
+        if discovery_thread is not None and discovery_thread.is_alive():
+            discovery_thread.join(timeout=min(max(0.0, timeout), 1.0))
         self._thread = None
+        self._discovery_thread = None
         self._server = None
