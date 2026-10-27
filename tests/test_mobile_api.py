@@ -148,3 +148,32 @@ def test_order_detail_does_not_expose_sensitive_device_or_financial_fields(mobil
     assert "imei" not in body["device"]
     assert "password_note" not in body["device"]
     assert "public_token" not in body
+
+def test_malformed_bearer_token_is_rejected(mobile_client):
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": "Bearer not.a.valid.signature"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_disabled_user_cannot_continue_using_existing_token(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute("UPDATE users SET active = 0 WHERE username = ?", ("tecnico",))
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "La cuenta no está habilitada para esta sesión."
+
