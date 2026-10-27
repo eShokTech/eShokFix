@@ -149,7 +149,10 @@ class MobileApi {
           : <Map<String, dynamic>>[];
       await (await _offlineStore).cacheOrders(orders);
       return orders;
-    } catch (error) {
+    } on ApiException {
+      // Do not bypass authorization or server-side validation with stale data.
+      rethrow;
+    } catch (_) {
       final cached = await (await _offlineStore).cachedOrders();
       if (cached.isNotEmpty) {
         final needle = query.trim().toLowerCase();
@@ -176,6 +179,9 @@ class MobileApi {
       final detail = Map<String, dynamic>.from(body);
       await (await _offlineStore).cacheOrders([detail]);
       return detail;
+    } on ApiException {
+      // Authorization and application errors must never be hidden by the cache.
+      rethrow;
     } catch (_) {
       final cached = await (await _offlineStore).cachedOrder(id);
       if (cached != null) return cached;
