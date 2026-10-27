@@ -264,12 +264,22 @@ def test_sync_push_never_claims_unsupported_mutations_were_applied(mobile_client
 def test_sync_pull_returns_bounded_empty_batch_when_no_events(mobile_client):
     token = _login(mobile_client)
     response = mobile_client.get(
-        "/v1/sync/pull?device_id=phone-a&limit=10",
+        "/v1/sync/pull?device_id=user-1&limit=10",
         headers={"Authorization": f"Bearer {token}"},
     )
 
     assert response.status_code == 200
     assert response.json()["items"] == []
+
+
+def test_sync_pull_cannot_read_another_device_queue(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.get(
+        "/v1/sync/pull?device_id=another-user&limit=10",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
 
 def test_malformed_bearer_token_is_rejected(mobile_client):
     response = mobile_client.get(
