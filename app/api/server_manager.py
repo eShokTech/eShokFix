@@ -13,6 +13,8 @@ from typing import Any
 
 import uvicorn
 
+from app.api.lan_discovery import LanDiscoveryServer
+
 logger = logging.getLogger(__name__)
 
 
@@ -24,6 +26,7 @@ class MobileApiServer:
         self.port = int(port or os.environ.get("MOBILE_API_PORT", "8765"))
         self._server: Any | None = None
         self._thread: threading.Thread | None = None
+        self._discovery = LanDiscoveryServer(api_port=self.port)
 
     @property
     def is_running(self) -> bool:
@@ -57,10 +60,12 @@ class MobileApiServer:
             daemon=True,
         )
         self._thread.start()
+        self._discovery.start()
         logger.info("API móvil de eShokFix solicitada en %s:%s", self.host, self.port)
 
     def stop(self, timeout: float = 5.0) -> None:
         """Ask Uvicorn to shut down without blocking Desktop indefinitely."""
+        self._discovery.stop()
         server = self._server
         thread = self._thread
         if server is not None:
