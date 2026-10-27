@@ -1,22 +1,36 @@
-"""Development entry point for the eShokFix mobile API.
+"""Entry point for the persistent eShokFix mobile API process.
 
-The API listens on the LAN interface by default so the Android app can reach it.
-Use only on a trusted private network and allow TCP MOBILE_API_PORT plus UDP
-45876 through the host firewall. Do not expose this development API publicly;
-use a properly secured HTTPS deployment for access outside the local network.
+The Windows startup task runs this module independently of the desktop UI.
+Migrations are applied before the API opens the shared database, and LAN
+discovery starts only after the HTTP API has bound successfully.
 """
+from __future__ import annotations
+
+import logging
 import os
+import time
 
-import uvicorn
+from app.api.server_manager import MobileApiServer
+from app.database.migrations import run_migrations
 
-from app.api.discovery import start_discovery_server
+logger = logging.getLogger(__name__)
 
 
 def main() -> None:
-    host = os.environ.get("MOBILE_API_HOST", "0.0.0.0").strip() or "0.0.0.0"
-    port = int(os.environ.get("MOBILE_API_PORT", "8765"))
-    start_discovery_server(port)
-    uvicorn.run("app.api.mobile_api:app", host=host, port=port, reload=False)
+    logging.basicConfig(
+        level=os.environ.get("MOBILE_API_LOG_LEVEL", "INFO").upper(),
+        format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+    )
+    run_migrations()
+    server = MobileApiServer()
+    server.start()
+    try:
+        while server.is_running:
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        logger.info("Se solicitó detener la API móvil.")
+    finally:
+        server.stop()
 
 
 if __name__ == "__main__":
