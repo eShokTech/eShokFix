@@ -227,7 +227,13 @@ class MobileApi {
       final orders = items is List
           ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
           : <Map<String, dynamic>>[];
-      await (await _offlineStore).cacheOrders(orders);
+      // The server response is authoritative. A local cache failure must not
+      // turn a successful online read into a connection error.
+      try {
+        await (await _offlineStore).cacheOrders(orders);
+      } catch (_) {
+        // Keep the online result usable even if local storage is unavailable.
+      }
       return orders;
     } on ApiException {
       // Do not bypass authorization or server-side validation with stale data.
@@ -257,7 +263,12 @@ class MobileApi {
         throw ApiException(_message(body, 'No se pudo abrir el expediente.'));
       }
       final detail = Map<String, dynamic>.from(body);
-      await (await _offlineStore).cacheOrders([detail]);
+      // Do not report the server request as failed if only local caching fails.
+      try {
+        await (await _offlineStore).cacheOrders([detail]);
+      } catch (_) {
+        // The confirmed server result remains valid for this screen.
+      }
       return detail;
     } on ApiException {
       // Authorization and application errors must never be hidden by the cache.
@@ -321,7 +332,13 @@ class MobileApi {
       throw ApiException(_message(body, 'No se pudo actualizar el diagnóstico.'));
     }
     final detail = Map<String, dynamic>.from(body);
-    await (await _offlineStore).cacheOrders([detail]);
+    // The API has already confirmed success. Local cache failure must not
+    // misreport a completed business action as a network failure.
+    try {
+      await (await _offlineStore).cacheOrders([detail]);
+    } catch (_) {
+      // Keep the confirmed server result and let the next refresh recache it.
+    }
     return detail;
   }
 
