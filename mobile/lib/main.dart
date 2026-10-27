@@ -1066,7 +1066,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _evidence = widget.api.evidence(widget.orderId);
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) return;
-      setState(() => _detail = widget.api.orderDetail(widget.orderId));
+      setState(() { _detail = widget.api.orderDetail(widget.orderId); });
     });
   }
 
