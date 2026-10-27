@@ -268,7 +268,7 @@ class MobileApi {
           await _sendDiagnosisUpdate(entityId, payload['diagnosis']?.toString() ?? '');
         } else if (entityType == 'service_order_action') {
           await _sendOrderAction(entityId, payload['action']?.toString() ?? '',
-              notes: payload['notes']?.toString() ?? '');
+              notes: payload['notes']?.toString() ?? '', idempotencyKey: eventId);
         } else {
           throw const ApiException('Tipo de cambio local aún no compatible.');
         }
@@ -306,10 +306,14 @@ class MobileApi {
   }
 
   Future<Map<String, dynamic>> _sendOrderAction(
-      int id, String action, {String notes = ''}) async {
+      int id, String action, {String notes = '', String? idempotencyKey}) async {
     final response = await http.post(
       _uri('/v1/orders/$id/actions'),
-      headers: {..._headers, 'Content-Type': 'application/json'},
+      headers: {
+        ..._headers,
+        'Content-Type': 'application/json',
+        if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
+      },
       body: jsonEncode({'action': action, 'notes': notes}),
     ).timeout(const Duration(seconds: 15));
     final body = _decode(response);
