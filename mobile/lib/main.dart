@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -76,6 +78,63 @@ class MobileApi {
   static const _urlKey = 'mobile_api_url';
 
   static Future<String?> savedToken() => _storage.read(key: _tokenKey);
+
+  /// Busca el equipo de escritorio en la red local mediante UDP broadcast.
+  /// La autenticación sigue ocurriendo exclusivamente por la API HTTP.
+  static Future<String?> discoverServer({
+    Duration timeout = const Duration(seconds: 4),
+  }) async {
+    RawDatagramSocket? socket;
+    final completer = Completer<String?>();
+    StreamSubscription<RawSocketEvent>? subscription;
+    try {
+      socket = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        0,
+        reuseAddress: true,
+      );
+      socket.broadcastEnabled = true;
+      subscription = socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        Datagram? packet;
+        while ((packet = socket!.receive()) != null) {
+          try {
+            final decoded = jsonDecode(utf8.decode(packet!.data));
+            if (decoded is! Map ||
+                decoded['service'] != 'eshokfix-discovery' ||
+                decoded['version'] != 1 ||
+                decoded['host'] is! String ||
+                decoded['port'] is! int) {
+              continue;
+            }
+            final host = (decoded['host'] as String).trim();
+            final port = decoded['port'] as int;
+            if (host.isEmpty || port < 1 || port > 65535) continue;
+            if (!completer.isCompleted) {
+              completer.complete('http://$host:$port');
+            }
+            break;
+          } on FormatException {
+            continue;
+          } on TypeError {
+            continue;
+          }
+        }
+      });
+      final request = utf8.encode(jsonEncode({
+        'service': 'eshokfix-discovery',
+        'action': 'discover',
+        'version': 1,
+      }));
+      socket.send(request, InternetAddress('255.255.255.255'), 45876);
+      return await completer.future.timeout(timeout, onTimeout: () => null);
+    } on SocketException {
+      return null;
+    } finally {
+      await subscription?.cancel();
+      socket?.close();
+    }
+  }
   static Future<String?> savedUrl() => _storage.read(key: _urlKey);
 
   static Future<void> saveSession(String url, String accessToken) async {
@@ -291,6 +350,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
+  bool _discovering = false;
   bool _hidePassword = true;
   String? _error;
 
@@ -308,6 +368,20 @@ class _LoginScreenState extends State<LoginScreen> {
     _username.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  Future<void> _discover() async {
+    setState(() { _discovering = true; _error = null; });
+    final url = await MobileApi.discoverServer();
+    if (!mounted) return;
+    setState(() {
+      _discovering = false;
+      if (url != null) {
+        _url.text = url;
+      } else {
+        _error = 'No encontré el equipo. Verifica que eShokFix esté abierto, ambos equipos estén en la misma Wi-Fi y el firewall permita la búsqueda local.';
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -378,6 +452,20 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: const InputDecoration(
                       prefixIcon: Icon(Icons.dns_outlined),
                       hintText: 'http://192.168.1.20:8765',
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: (_busy || _discovering) ? null : _discover,
+                    icon: _discovering
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.wifi_find_rounded),
+                    label: Text(_discovering ? 'Buscando equipo...' : 'Buscar PC en mi red'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: purple,
+                      minimumSize: const Size.fromHeight(48),
+                      side: const BorderSide(color: purpleLight),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                   ),
                   const SizedBox(height: 16),
