@@ -648,7 +648,7 @@ class _MobileShellState extends State<MobileShell> {
     final pages = [
       HomeTab(api: widget.api, user: widget.user, onOrders: () => setState(() => _index = 1)),
       OrdersTab(api: widget.api),
-      ProfileTab(user: widget.user, baseUrl: widget.api.baseUrl, onLogout: widget.onLogout),
+      ProfileTab(api: widget.api, user: widget.user, baseUrl: widget.api.baseUrl, onLogout: widget.onLogout),
     ];
     return Scaffold(
       body: SafeArea(child: IndexedStack(index: _index, children: pages)),
@@ -1119,11 +1119,33 @@ class _OrderActionsPanel extends StatelessWidget {
   }
 }
 
-class ProfileTab extends StatelessWidget {
-  const ProfileTab({super.key, required this.user, required this.baseUrl, required this.onLogout});
+class ProfileTab extends StatefulWidget {
+  const ProfileTab({super.key, required this.api, required this.user, required this.baseUrl, required this.onLogout});
+  final MobileApi api;
   final Map<String, dynamic> user;
   final String baseUrl;
   final Future<void> Function() onLogout;
+
+  @override
+  State<ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<ProfileTab> {
+  bool _syncing = false;
+
+  Future<void> _syncPending() async {
+    setState(() => _syncing = true);
+    try {
+      final count = await widget.api.syncPendingMutations();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(count == 0 ? 'No se sincronizaron cambios. Revisa si hay operaciones pendientes o errores de permisos.' : 'Se sincronizaron $count cambio(s) con eShokFix.')));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_errorText(error))));
+    } finally {
+      if (mounted) setState(() => _syncing = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1142,9 +1164,9 @@ class ProfileTab extends StatelessWidget {
               child: const Icon(Icons.person_rounded, color: purple, size: 28)),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(user['username']?.toString() ?? 'Usuario', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
+              Text(widget.user['username']?.toString() ?? 'Usuario', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: ink)),
               const SizedBox(height: 4),
-              Text(user['role']?.toString() ?? 'USER', style: const TextStyle(color: purple, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+              Text(widget.user['role']?.toString() ?? 'USER', style: const TextStyle(color: purple, fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
             ])),
             const Icon(Icons.verified_user_outlined, color: Color(0xFF369B7A)),
           ]),
@@ -1159,9 +1181,16 @@ class ProfileTab extends StatelessWidget {
             Row(children: [
               const Icon(Icons.dns_outlined, color: purple, size: 20),
               const SizedBox(width: 10),
-              Expanded(child: Text(baseUrl, style: const TextStyle(fontSize: 13, color: ink, fontWeight: FontWeight.w600))),
+              Expanded(child: Text(widget.baseUrl, style: const TextStyle(fontSize: 13, color: ink, fontWeight: FontWeight.w600))),
             ]),
           ]),
+        ),
+        const SizedBox(height: 18),
+        FilledButton.icon(
+          onPressed: _syncing ? null : _syncPending,
+          icon: _syncing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.sync_rounded),
+          label: Text(_syncing ? 'Sincronizando cambios...' : 'Sincronizar cambios pendientes'),
+          style: FilledButton.styleFrom(backgroundColor: purple, minimumSize: const Size.fromHeight(50), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15))),
         ),
         const SizedBox(height: 24),
         OutlinedButton.icon(
@@ -1177,7 +1206,7 @@ class ProfileTab extends StatelessWidget {
                 ],
               ),
             );
-            if (confirm == true) await onLogout();
+            if (confirm == true) await widget.onLogout();
           },
           icon: const Icon(Icons.logout_rounded),
           label: const Text('Cerrar sesión'),
