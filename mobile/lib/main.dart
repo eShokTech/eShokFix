@@ -249,6 +249,41 @@ class MobileApi {
     }
   }
 
+  Future<Map<String, dynamic>> updateDiagnosis(int id, String diagnosis) async {
+    final response = await http
+        .patch(
+          _uri('/v1/orders/$id/diagnosis'),
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({'diagnosis': diagnosis}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo actualizar el diagnóstico.'));
+    }
+    final detail = Map<String, dynamic>.from(body);
+    await (await _offlineStore).cacheOrders([detail]);
+    return detail;
+  }
+
+  Future<Map<String, dynamic>> performOrderAction(
+      int id, String action, {String notes = ''}) async {
+    final response = await http
+        .post(
+          _uri('/v1/orders/$id/actions'),
+          headers: {..._headers, 'Content-Type': 'application/json'},
+          body: jsonEncode({'action': action, 'notes': notes}),
+        )
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo actualizar el estado.'));
+    }
+    final detail = Map<String, dynamic>.from(body);
+    await (await _offlineStore).cacheOrders([detail]);
+    return detail;
+  }
+
   Future<List<Map<String, dynamic>>> evidence(int id) async {
     final response = await http
         .get(_uri('/v1/orders/$id/evidence'), headers: _headers)
@@ -796,6 +831,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _evidence = widget.api.evidence(widget.orderId);
   }
 
+  Future<void> _editDiagnosis(Map<String, dynamic> order) async {
+    final controller = TextEditingController(text: order['diagnosis']?.toString() ?? '');
+    final diagnosis = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Editar diagnóstico'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: 5,
+          maxLength: 10000,
+          decoration: const InputDecoration(hintText: 'Describe el diagnóstico técnico'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (diagnosis == null || diagnosis.trim().isEmpty || !mounted) return;
+    try {
+      final updated = await widget.api.updateDiagnosis(widget.orderId, diagnosis.trim());
+      if (!mounted) return;
+      setState(() => _detail = Future.value(updated));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Diagnóstico actualizado en eShokFix.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorText(error))),
+      );
+    }
+  }
+
+  Future<void> _applyAction(String action) async {
+    try {
+      final updated = await widget.api.performOrderAction(widget.orderId, action);
+      if (!mounted) return;
+      setState(() => _detail = Future.value(updated));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Expediente actualizado en eShokFix.')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(_errorText(error))),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -848,7 +938,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 ]),
               ),
               const SizedBox(height: 24),
-              const SectionHeading(title: 'Información técnica', subtitle: 'Datos registrados en el taller'),
+              Row(
+                children: [
+                  const Expanded(child: SectionHeading(title: 'Información técnica', subtitle: 'Datos registrados en el taller')),
+                  IconButton(
+                    tooltip: 'Editar diagnóstico',
+                    onPressed: () => _editDiagnosis(order),
+                    icon: const Icon(Icons.edit_note_rounded, color: purple),
+                  ),
+                ],
+              ),
               const SizedBox(height: 12),
               DetailInfoCard(children: [
                 DetailLine(icon: Icons.search_rounded, label: 'Diagnóstico', value: _emptyAsDash(order['diagnosis'])),
@@ -858,6 +957,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 if ((order['notes']?.toString() ?? '').trim().isNotEmpty)
                   DetailLine(icon: Icons.notes_rounded, label: 'Notas', value: order['notes'].toString()),
               ]),
+              const SizedBox(height: 20),
+              const SectionHeading(title: 'Acciones del expediente', subtitle: 'Los cambios se aplican en el eShokFix del taller'),
+              const SizedBox(height: 12),
+              _OrderActionsPanel(
+                status: order['status']?.toString() ?? '',
+                onAction: (action) => _applyAction(action),
+              ),
               const SizedBox(height: 24),
               const SectionHeading(title: 'Evidencia', subtitle: 'Archivos asociados al expediente'),
               const SizedBox(height: 12),
@@ -872,10 +978,75 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 },
               ),
               const SizedBox(height: 18),
-              const InlineNotice(message: 'La app está en modo consulta. Los cambios y la captura de fotos se habilitarán en la siguiente etapa.', isError: false),
+              const InlineNotice(message: 'Los cambios se envían al servidor del taller y requieren conexión activa.', isError: false),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+
+class _OrderActionsPanel extends StatelessWidget {
+  const _OrderActionsPanel({required this.status, required this.onAction});
+
+  final String status;
+  final ValueChanged<String> onAction;
+
+  List<String> get _actions {
+    switch (status.trim().toUpperCase()) {
+      case 'REGISTRADO':
+      case 'RECIBIDO':
+        return ['INICIAR DIAGNÓSTICO', 'CANCELAR'];
+      case 'DIAGNÓSTICO':
+        return ['INICIAR REPARACIÓN', 'SOLICITAR AUTORIZACIÓN', 'CANCELAR'];
+      case 'ESPERANDO AUTORIZACIÓN':
+        return ['INICIAR REPARACIÓN', 'CANCELAR'];
+      case 'EN REPARACIÓN':
+        return ['MARCAR LISTO', 'CANCELAR'];
+      case 'LISTO':
+        return ['INICIAR REPARACIÓN', 'CANCELAR'];
+      case 'ENTREGADO':
+        return ['REGRESAR A LISTO'];
+      default:
+        return [];
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = _actions;
+    if (actions.isEmpty) {
+      return const EmptyCard(
+        icon: Icons.lock_outline_rounded,
+        title: 'Sin acciones disponibles',
+        subtitle: 'Este estado no tiene transiciones operativas disponibles.',
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: actions.map((action) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: OutlinedButton.icon(
+            onPressed: () => onAction(action),
+            icon: Icon(action == 'CANCELAR' ? Icons.cancel_outlined : Icons.arrow_forward_rounded),
+            label: Text(action),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: action == 'CANCELAR' ? const Color(0xFFB42318) : purple,
+              side: BorderSide(color: action == 'CANCELAR' ? const Color(0xFFF2C6C3) : purpleLight),
+              minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+            ),
+          ),
+        )).toList(),
       ),
     );
   }
