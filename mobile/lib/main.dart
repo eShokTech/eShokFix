@@ -640,8 +640,34 @@ class MobileShell extends StatefulWidget {
   State<MobileShell> createState() => _MobileShellState();
 }
 
-class _MobileShellState extends State<MobileShell> {
+class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _retryPendingOnResume();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _retryPendingOnResume();
+  }
+
+  Future<void> _retryPendingOnResume() async {
+    try {
+      await widget.api.syncPendingMutations();
+    } catch (_) {
+      // The durable queue remains available for the next resume or manual retry.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
