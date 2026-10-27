@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - work/mobile-api-v1
+      - work/offline-first-plan
       - work/fidelidad
     paths:
       - "mobile/**"
