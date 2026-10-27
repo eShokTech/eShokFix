@@ -128,7 +128,27 @@ class MobileApi {
         'version': 1,
       }));
       boundSocket.send(request, InternetAddress('255.255.255.255'), 45876);
-      return await completer.future.timeout(timeout, onTimeout: () => null);
+      final discoveredUrl =
+          await completer.future.timeout(timeout, onTimeout: () => null);
+      if (discoveredUrl == null) return null;
+
+      // UDP only finds a candidate. Confirm that the HTTP API is actually alive
+      // before showing the address as discovered.
+      try {
+        final response = await http
+            .get(Uri.parse('$discoveredUrl/health'))
+            .timeout(const Duration(seconds: 3));
+        if (response.statusCode != 200) return null;
+        final health = jsonDecode(response.body);
+        if (health is! Map ||
+            health['status'] != 'ok' ||
+            health['service'] != 'eshokfix-mobile-api') {
+          return null;
+        }
+        return discoveredUrl;
+      } on Exception {
+        return null;
+      }
     } on SocketException {
       return null;
     } finally {
