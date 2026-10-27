@@ -149,6 +149,84 @@ def test_order_detail_does_not_expose_sensitive_device_or_financial_fields(mobil
     assert "password_note" not in body["device"]
     assert "public_token" not in body
 
+
+def test_evidence_file_download_requires_authentication(mobile_client):
+    response = mobile_client.get("/v1/orders/1/evidence/1/file")
+
+    assert response.status_code == 401
+
+
+def test_evidence_file_download_returns_not_found_for_missing_order(mobile_client, monkeypatch):
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: None)
+
+    response = mobile_client.get(
+        "/v1/orders/999/evidence/1/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Expediente no encontrado."
+
+
+def test_evidence_file_download_returns_not_found_for_missing_evidence_file(
+    mobile_client, monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    order = SimpleNamespace(id=1)
+    evidence = SimpleNamespace(
+        id=42,
+        service_order_id=1,
+        file_path=str(tmp_path / "archivo-que-no-existe.jpg"),
+    )
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: order)
+    monkeypatch.setattr(
+        mobile_api, "get_service_order_evidence", lambda order_id: [evidence]
+    )
+
+    response = mobile_client.get(
+        "/v1/orders/1/evidence/42/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "El archivo de evidencia ya no está disponible."
+
+
+def test_evidence_file_download_streams_only_evidence_attached_to_order(
+    mobile_client, monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    file_path = tmp_path / "evidencia.txt"
+    file_path.write_text("evidencia de prueba", encoding="utf-8")
+    order = SimpleNamespace(id=1)
+    evidence = SimpleNamespace(
+        id=42,
+        service_order_id=1,
+        file_path=str(file_path),
+    )
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: order)
+    monkeypatch.setattr(
+        mobile_api, "get_service_order_evidence", lambda order_id: [evidence]
+    )
+
+    response = mobile_client.get(
+        "/v1/orders/1/evidence/42/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.content == b"evidencia de prueba"
+    assert response.headers["cache-control"] == "private, no-store"
+
 def test_malformed_bearer_token_is_rejected(mobile_client):
     response = mobile_client.get(
         "/v1/orders",
