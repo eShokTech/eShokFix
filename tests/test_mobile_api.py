@@ -228,6 +228,92 @@ def test_evidence_file_download_streams_only_evidence_attached_to_order(
     assert response.headers["cache-control"] == "private, no-store"
 
 
+
+def _create_mobile_test_order():
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        client_id = connection.execute(
+            "INSERT INTO clients (name, phone) VALUES (?, ?)",
+            ("Cliente móvil", "8991234567"),
+        ).lastrowid
+        device_id = connection.execute(
+            "INSERT INTO devices (client_id, brand, model) VALUES (?, ?, ?)",
+            (client_id, "Motorola", "Edge móvil"),
+        ).lastrowid
+        order_id = connection.execute(
+            """
+            INSERT INTO service_orders (
+                folio, client_id, device_id, failure_description, diagnosis,
+                technician, status, price, advance, balance, received_at,
+                customer_name, customer_phone, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """,
+            (
+                "ORD-MOBILE-0001", client_id, device_id, "No enciende", "Revisar",
+                "Técnico", "DIAGNÓSTICO", 0, 0, 0, "Cliente móvil", "8991234567",
+            ),
+        ).lastrowid
+        connection.commit()
+        return order_id
+    finally:
+        connection.close()
+
+
+def test_mobile_can_update_diagnosis_through_domain_service(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.patch(
+        f"/v1/orders/{order_id}/diagnosis",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"diagnosis": "Centro de carga dañado"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["diagnosis"] == "Centro de carga dañado"
+
+
+def test_mobile_can_apply_allowed_status_action(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"action": "INICIAR REPARACIÓN", "notes": "Autorizado desde móvil"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "EN REPARACIÓN"
+
+
+def test_mobile_rejects_invalid_status_transition(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"action": "MARCAR LISTO", "notes": "Prueba transición inválida"},
+    )
+
+    assert response.status_code == 422
+    assert "No se puede cambiar" in response.json()["detail"]
+
+
+def test_mobile_mutations_require_authentication(mobile_client):
+    assert mobile_client.patch(
+        "/v1/orders/1/diagnosis",
+        json={"diagnosis": "Diagnóstico no autorizado"},
+    ).status_code == 401
+    assert mobile_client.post(
+        "/v1/orders/1/actions",
+        json={"action": "INICIAR REPARACIÓN"},
+    ).status_code == 401
+
 def test_sync_endpoints_require_authentication(mobile_client):
     assert mobile_client.get("/v1/sync/status").status_code == 401
     assert mobile_client.get("/v1/sync/pull?device_id=phone-a").status_code == 401
