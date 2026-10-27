@@ -33,9 +33,9 @@ $env:MOBILE_API_PORT = "8765"
 python -m app.api.run_mobile_api
 ```
 
-Activa primero el entorno virtual de eShokFix si usas uno. Permite el puerto TCP 8765 en el firewall solo para la red privada de confianza.
+Activa primero el entorno virtual de eShokFix si usas uno. Permite el puerto TCP 8765 y UDP 45876 en el firewall solo para la red privada de confianza. UDP 45876 se utiliza únicamente para descubrir la dirección de la PC; el acceso a órdenes sigue requiriendo autenticación.
 
-Obtén la IPv4 de la PC con `ipconfig`. En la pantalla de inicio de sesión de la app, introduce `http://IP-DE-LA-PC:8765`, por ejemplo `http://192.168.1.20:8765`, junto con tu usuario y contraseña de eShokFix.
+Obtén la IPv4 de la PC con `ipconfig`. En la pantalla de inicio de sesión, pulsa **Buscar PC en mi red**. La app envía una búsqueda UDP local y, si encuentra eShokFix, completa la dirección automáticamente. Después inicia sesión con tu usuario y contraseña. Si la búsqueda no encuentra el equipo, puedes introducir manualmente `http://IP-DE-LA-PC:8765`, por ejemplo `http://192.168.1.20:8765`.
 
 No uses `127.0.0.1` en el teléfono: esa dirección apunta al propio teléfono, no a la PC. Para el emulador Android suele utilizarse `http://10.0.2.2:8765`.
 
