@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
 )
 
 from app.database.migrations import run_migrations
-from app.api.server_manager import MobileApiServer
 from app.services.setup_service import is_initial_setup_completed
 from app.services.permission_service import has_permission
 from app.services.notification_service import (
@@ -646,10 +645,6 @@ def create_app():
 
 def run_startup():
     app = create_app()
-    mobile_api = MobileApiServer()
-    app._mobile_api_server = mobile_api
-    app.aboutToQuit.connect(mobile_api.stop)
-
 
     # Las migraciones terminan antes de que el acabado platino
     # pueda revelar el login.
@@ -661,8 +656,6 @@ def run_startup():
             f"No se pudieron aplicar las migraciones:\\n{exc}"
         )
         return app.exec()
-
-    mobile_api.start()
 
     setup_complete = is_initial_setup_completed()
 
