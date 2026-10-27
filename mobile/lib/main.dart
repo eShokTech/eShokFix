@@ -88,16 +88,17 @@ class MobileApi {
     final completer = Completer<String?>();
     StreamSubscription<RawSocketEvent>? subscription;
     try {
-      socket = await RawDatagramSocket.bind(
+      final boundSocket = await RawDatagramSocket.bind(
         InternetAddress.anyIPv4,
         0,
         reuseAddress: true,
       );
-      socket.broadcastEnabled = true;
-      subscription = socket.listen((event) {
+      socket = boundSocket;
+      boundSocket.broadcastEnabled = true;
+      subscription = boundSocket.listen((event) {
         if (event != RawSocketEvent.read) return;
         Datagram? packet;
-        while ((packet = socket!.receive()) != null) {
+        while ((packet = boundSocket.receive()) != null) {
           try {
             final decoded = jsonDecode(utf8.decode(packet!.data));
             if (decoded is! Map ||
@@ -126,7 +127,7 @@ class MobileApi {
         'action': 'discover',
         'version': 1,
       }));
-      socket.send(request, InternetAddress('255.255.255.255'), 45876);
+      boundSocket.send(request, InternetAddress('255.255.255.255'), 45876);
       return await completer.future.timeout(timeout, onTimeout: () => null);
     } on SocketException {
       return null;
