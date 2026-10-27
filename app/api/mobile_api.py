@@ -22,9 +22,17 @@ from app.services.device_service import get_device
 from app.services.evidence_service import get_service_order_evidence
 from app.services.permission_service import has_permission
 from app.services.service_order_service import (
+    ACTION_CANCEL,
+    ACTION_MARK_READY,
+    ACTION_REOPEN_DELIVERED,
+    ACTION_REQUEST_AUTHORIZATION,
+    ACTION_START_DIAGNOSIS,
+    ACTION_START_REPAIR,
+    apply_service_order_action,
     get_service_order,
     search_service_orders,
 )
+from app.services.diagnosis_service import save_service_diagnosis
 
 
 API_VERSION = "v1"
@@ -325,6 +333,99 @@ def order_evidence(
         ],
     }
 
+
+
+class DiagnosisUpdateRequest(BaseModel):
+    diagnosis: str = Field(min_length=1, max_length=10000)
+
+
+class ServiceOrderActionRequest(BaseModel):
+    action: str = Field(min_length=1, max_length=64)
+    notes: str = Field(default="", max_length=2000)
+
+
+@app.patch("/v1/orders/{order_id}/diagnosis")
+def update_order_diagnosis(
+    order_id: int,
+    request: DiagnosisUpdateRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Update diagnosis through the existing domain service and its rules."""
+    if not has_permission(user, "services.diagnosis.edit"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para modificar el diagnóstico.",
+        )
+    if get_service_order(order_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado.",
+        )
+    try:
+        save_service_diagnosis(order_id, request.diagnosis)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado después de actualizar.",
+        )
+    return _order_detail(order)
+
+
+@app.post("/v1/orders/{order_id}/actions")
+def perform_order_action(
+    order_id: int,
+    request: ServiceOrderActionRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Apply a state transition through the shared business workflow."""
+    required_permissions = {
+        ACTION_START_DIAGNOSIS: "services.status.change",
+        ACTION_REQUEST_AUTHORIZATION: "services.status.change",
+        ACTION_START_REPAIR: "services.status.change",
+        ACTION_MARK_READY: "services.mark_ready",
+        ACTION_REOPEN_DELIVERED: "services.status.change",
+        ACTION_CANCEL: "services.cancel",
+    }
+    permission = required_permissions.get(request.action.strip().upper())
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La acción del expediente no es válida.",
+        )
+    if not has_permission(user, permission):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para ejecutar esta acción.",
+        )
+    if get_service_order(order_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado.",
+        )
+    try:
+        apply_service_order_action(
+            order_id,
+            request.action,
+            notes=request.notes,
+            changed_by=int(user["id"]),
+        )
+    except ValueError as exc:
+        message = str(exc)
+        code = status.HTTP_404_NOT_FOUND if "no existe" in message.lower() else status.HTTP_422_UNPROCESSABLE_ENTITY
+        raise HTTPException(status_code=code, detail=message) from exc
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado después de actualizar.",
+        )
+    return _order_detail(order)
 
 
 class SyncEventRequest(BaseModel):
