@@ -662,6 +662,8 @@ def run_startup():
         )
         return app.exec()
 
+    mobile_api.start()
+
     setup_complete = is_initial_setup_completed()
 
     if not setup_complete:
