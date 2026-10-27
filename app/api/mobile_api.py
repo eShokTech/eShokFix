@@ -327,6 +327,80 @@ def order_evidence(
 
 
 
+class SyncEventRequest(BaseModel):
+    event_id: str = Field(min_length=1, max_length=128)
+    entity_type: str = Field(min_length=1, max_length=64)
+    entity_id: str = Field(min_length=1, max_length=128)
+    operation: str = Field(pattern="^(upsert|delete)$")
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class SyncBatchRequest(BaseModel):
+    device_id: str = Field(min_length=1, max_length=128)
+    events: list[SyncEventRequest] = Field(default_factory=list, max_length=100)
+
+
+@app.get("/v1/sync/status")
+def sync_status(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    connection = get_connection()
+    try:
+        from app.services.sync_service import initialize_sync_schema
+        initialize_sync_schema(connection)
+        pending = connection.execute(
+            "SELECT COUNT(*) FROM sync_outbox WHERE delivered_at IS NULL"
+        ).fetchone()[0]
+        return {"status": "ready", "pending_server_events": int(pending or 0)}
+    finally:
+        connection.close()
+
+
+@app.post("/v1/sync/push")
+def sync_push(
+    request: SyncBatchRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Accept only a bounded, authenticated batch; never apply arbitrary mutations.
+
+    Domain writes remain disabled until each entity type is connected to its
+    permission-checked domain service. This endpoint records the request as
+    rejected rather than falsely acknowledging an unapplied business change.
+    """
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    if not request.device_id.strip():
+        raise HTTPException(status_code=422, detail="El dispositivo es obligatorio.")
+    unsupported = [
+        {"event_id": event.event_id, "status": "unsupported",
+         "detail": "Este tipo de cambio aún no está conectado a un servicio de negocio."}
+        for event in request.events
+    ]
+    return {
+        "accepted": 0,
+        "rejected": len(unsupported),
+        "items": unsupported,
+        "message": "No se aplicaron cambios de negocio; la sincronización de escritura aún está en desarrollo.",
+    }
+
+
+@app.get("/v1/sync/pull")
+def sync_pull(
+    device_id: str = Query(min_length=1, max_length=128),
+    limit: int = Query(default=100, ge=1, le=500),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Return server outbox events for the requesting device after auth checks."""
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    connection = get_connection()
+    try:
+        from app.services.sync_service import initialize_sync_schema, pending_events
+        initialize_sync_schema(connection)
+        events = pending_events(connection, device_id=device_id, limit=limit)
+        return {"device_id": device_id, "items": events, "count": len(events)}
+    finally:
+        connection.close()
+
+
+
 @app.get("/v1/orders/{order_id}/evidence/{evidence_id}/file")
 def download_order_evidence(
     order_id: int,
