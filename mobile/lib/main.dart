@@ -494,8 +494,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (!mounted) return;
     if (saved != null && saved.isNotEmpty) {
       _url.text = saved;
-      final reachable = await _checkServer(saved);
-      if (reachable) {
+      if (await _checkServer(saved)) {
         if (mounted) setState(() => _connectionStatus = 'Equipo encontrado');
         return;
       }
@@ -505,7 +504,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<bool> _checkServer(String url) async {
     try {
-      final response = await http.get(Uri.parse('${url.replaceFirst(RegExp(r'/+
+      final normalized = url.trim().replaceFirst(RegExp(r'/+
 
   @override
   void dispose() {
@@ -516,13 +515,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _discover({bool silent = false}) async {
-    if (mounted) {
-      setState(() {
-        _discovering = true;
-        if (!silent) _error = null;
-        _connectionStatus = 'Buscando tu equipo en la red…';
-      });
-    }
+    setState(() {
+      _discovering = true;
+      if (!silent) _error = null;
+      _connectionStatus = 'Buscando tu equipo en la red…';
+    });
     final url = await MobileApi.discoverServer();
     if (!mounted) return;
     setState(() {
@@ -1596,11 +1593,13 @@ String _errorText(Object? error) {
   if (error is ApiException) return error.message;
   return 'No se pudo conectar con el servidor. Revisa la red y vuelve a intentarlo.';
 }
-), '')}/health'))
+), '');
+      final response = await http.get(Uri.parse('$normalized/health'))
           .timeout(const Duration(seconds: 3));
       if (response.statusCode != 200) return false;
       final body = jsonDecode(response.body);
-      return body is Map && body['status'] == 'ok' &&
+      return body is Map &&
+          body['status'] == 'ok' &&
           body['service'] == 'eshokfix-mobile-api';
     } catch (_) {
       return false;
