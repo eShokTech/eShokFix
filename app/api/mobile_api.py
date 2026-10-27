@@ -390,12 +390,21 @@ def sync_pull(
 ) -> dict[str, Any]:
     """Return server outbox events for the requesting device after auth checks."""
     _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    # Until a device-registration table exists, scope reads to a stable
+    # identity derived from the authenticated account. Never trust a caller-
+    # supplied device_id to select another account's queue.
+    expected_device_id = f"user-{user['id']}"
+    if device_id != expected_device_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El dispositivo no está registrado para esta cuenta.",
+        )
     connection = get_connection()
     try:
         from app.services.sync_service import initialize_sync_schema, pending_events
         initialize_sync_schema(connection)
-        events = pending_events(connection, device_id=device_id, limit=limit)
-        return {"device_id": device_id, "items": events, "count": len(events)}
+        events = pending_events(connection, device_id=expected_device_id, limit=limit)
+        return {"device_id": expected_device_id, "items": events, "count": len(events)}
     finally:
         connection.close()
 
