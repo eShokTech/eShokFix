@@ -395,3 +395,46 @@ def test_disabled_user_cannot_continue_using_existing_token(mobile_client):
     assert response.status_code == 401
     assert response.json()["detail"] == "La cuenta no está habilitada para esta sesión."
 
+
+
+def test_repeated_mobile_action_with_same_idempotency_key_is_not_applied_twice(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": "offline-event-unique-001",
+    }
+    payload = {"action": "INICIAR REPARACIÓN", "notes": "Sincronización offline"}
+
+    first = mobile_client.post(
+        f"/v1/orders/{order_id}/actions", headers=headers, json=payload
+    )
+    second = mobile_client.post(
+        f"/v1/orders/{order_id}/actions", headers=headers, json=payload
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json() == first.json()
+
+
+def test_idempotency_key_cannot_be_reused_for_different_action(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": "offline-event-unique-002",
+    }
+    first = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers=headers,
+        json={"action": "INICIAR REPARACIÓN", "notes": "Primera"},
+    )
+    second = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers=headers,
+        json={"action": "INICIAR DIAGNÓSTICO", "notes": "Otra acción"},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 409
