@@ -831,11 +831,21 @@ class HomeTab extends StatefulWidget {
 
 class _HomeTabState extends State<HomeTab> {
   late Future<List<Map<String, dynamic>>> _orders;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _orders = widget.api.orders();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() => _orders = widget.api.orders());
+    });
+  }
+
+  @override
+  void dispose() {
+    _refreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _refresh() async {
@@ -954,15 +964,20 @@ class OrdersTab extends StatefulWidget {
 class _OrdersTabState extends State<OrdersTab> {
   final _search = TextEditingController();
   late Future<List<Map<String, dynamic>>> _orders;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _orders = widget.api.orders();
+    _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() => _orders = widget.api.orders(query: _search.text.trim()));
+    });
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
@@ -1637,5 +1652,8 @@ String _formatDate(dynamic value) {
 
 String _errorText(Object? error) {
   if (error is ApiException) return error.message;
-  return 'No se pudo conectar con el servidor. Revisa la red y vuelve a intentarlo.';
+  if (error is SocketException) return 'Sin conexión con el servidor: ${error.message}';
+  if (error is TimeoutException) return 'El servidor tardó demasiado en responder. El cambio podría haberse aplicado; actualiza el expediente antes de repetirlo.';
+  if (error is http.ClientException) return 'Error HTTP: ${error.message}';
+  return 'Error inesperado (${error.runtimeType}): $error';
 }
