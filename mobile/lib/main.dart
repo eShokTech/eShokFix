@@ -1071,7 +1071,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 },
               ),
               const SizedBox(height: 18),
-              const InlineNotice(message: 'Los cambios se envían al servidor del taller y requieren conexión activa.', isError: false),
+              const InlineNotice(message: 'Los cambios se aplican al recuperar conexión. Si no hay red, se guardan como pendientes para reintento.', isError: false),
             ],
           );
         },
