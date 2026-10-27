@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field
@@ -344,6 +344,71 @@ class ServiceOrderActionRequest(BaseModel):
     notes: str = Field(default="", max_length=2000)
 
 
+def _cached_idempotent_action(user_id: int, order_id: int, key: str, fingerprint: str):
+    """Return a prior response for a repeated queued action key, if present."""
+    connection = get_connection()
+    try:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_action_idempotency (
+                user_id INTEGER NOT NULL,
+                order_id INTEGER NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_fingerprint TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, order_id, idempotency_key)
+            )
+        """)
+        row = connection.execute("""
+            SELECT request_fingerprint, response_json
+            FROM mobile_action_idempotency
+            WHERE user_id = ? AND order_id = ? AND idempotency_key = ?
+        """, (user_id, order_id, key)).fetchone()
+        connection.commit()
+        if row is None:
+            return None
+        if not hmac.compare_digest(str(row[0]), fingerprint):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="La clave de idempotencia ya se usó para otra acción.",
+            )
+        return json.loads(row[1])
+    finally:
+        connection.close()
+
+
+def _store_idempotent_action(user_id: int, order_id: int, key: str,
+                             fingerprint: str, response: dict[str, Any]) -> None:
+    connection = get_connection()
+    try:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_action_idempotency (
+                user_id INTEGER NOT NULL,
+                order_id INTEGER NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_fingerprint TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, order_id, idempotency_key)
+            )
+        """)
+        connection.execute("""
+            INSERT OR IGNORE INTO mobile_action_idempotency
+                (user_id, order_id, idempotency_key, request_fingerprint, response_json)
+            VALUES (?, ?, ?, ?, ?)
+        """, (user_id, order_id, key, fingerprint,
+              json.dumps(response, ensure_ascii=False, separators=(",", ":"))))
+        row = connection.execute("""
+            SELECT request_fingerprint FROM mobile_action_idempotency
+            WHERE user_id = ? AND order_id = ? AND idempotency_key = ?
+        """, (user_id, order_id, key)).fetchone()
+        connection.commit()
+        if row is None or not hmac.compare_digest(str(row[0]), fingerprint):
+            raise HTTPException(status_code=409, detail="Conflicto de idempotencia.")
+    finally:
+        connection.close()
+
+
 @app.patch("/v1/orders/{order_id}/diagnosis")
 def update_order_diagnosis(
     order_id: int,
@@ -382,8 +447,17 @@ def perform_order_action(
     order_id: int,
     request: ServiceOrderActionRequest,
     user: dict[str, Any] = Depends(get_current_user),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=128),
 ) -> dict[str, Any]:
     """Apply a state transition through the shared business workflow."""
+    fingerprint = hashlib.sha256(
+        json.dumps({"action": request.action.strip().upper(), "notes": request.notes},
+                   ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    if idempotency_key is not None:
+        cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
+        if cached is not None:
+            return cached
     required_permissions = {
         ACTION_START_DIAGNOSIS: "services.status.change",
         ACTION_REQUEST_AUTHORIZATION: "services.status.change",
@@ -425,7 +499,10 @@ def perform_order_action(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Expediente no encontrado después de actualizar.",
         )
-    return _order_detail(order)
+    response = _order_detail(order)
+    if idempotency_key is not None:
+        _store_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint, response)
+    return response
 
 
 class SyncEventRequest(BaseModel):
