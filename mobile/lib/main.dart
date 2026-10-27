@@ -249,14 +249,53 @@ class MobileApi {
     }
   }
 
-  Future<Map<String, dynamic>> updateDiagnosis(int id, String diagnosis) async {
-    final response = await http
-        .patch(
-          _uri('/v1/orders/$id/diagnosis'),
-          headers: {..._headers, 'Content-Type': 'application/json'},
-          body: jsonEncode({'diagnosis': diagnosis}),
-        )
-        .timeout(const Duration(seconds: 15));
+  Future<int> syncPendingMutations() async {
+    final store = await _offlineStore;
+    final pending = await store.pendingMutations(limit: 100);
+    var synced = 0;
+    for (final mutation in pending) {
+      final eventId = mutation['event_id']?.toString() ?? '';
+      try {
+        final entityType = mutation['entity_type']?.toString();
+        final entityId = int.tryParse(mutation['entity_id']?.toString() ?? '');
+        final payload = mutation['payload'] is Map
+            ? Map<String, dynamic>.from(mutation['payload'] as Map)
+            : <String, dynamic>{};
+        if (entityId == null) {
+          throw const ApiException('La operación pendiente contiene un expediente inválido.');
+        }
+        if (entityType == 'service_order_diagnosis') {
+          await _sendDiagnosisUpdate(entityId, payload['diagnosis']?.toString() ?? '');
+        } else if (entityType == 'service_order_action') {
+          await _sendOrderAction(entityId, payload['action']?.toString() ?? '',
+              notes: payload['notes']?.toString() ?? '');
+        } else {
+          throw const ApiException('Tipo de cambio local aún no compatible.');
+        }
+        await store.markMutationSynced(eventId);
+        synced++;
+      } on SocketException catch (error) {
+        await store.recordMutationFailure(eventId, error.message);
+        break;
+      } on TimeoutException catch (error) {
+        await store.recordMutationFailure(eventId, error.toString());
+        break;
+      } on http.ClientException catch (error) {
+        await store.recordMutationFailure(eventId, error.message);
+        break;
+      } catch (error) {
+        await store.recordMutationFailure(eventId, error.toString());
+      }
+    }
+    return synced;
+  }
+
+  Future<Map<String, dynamic>> _sendDiagnosisUpdate(int id, String diagnosis) async {
+    final response = await http.patch(
+      _uri('/v1/orders/$id/diagnosis'),
+      headers: {..._headers, 'Content-Type': 'application/json'},
+      body: jsonEncode({'diagnosis': diagnosis}),
+    ).timeout(const Duration(seconds: 15));
     final body = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(_message(body, 'No se pudo actualizar el diagnóstico.'));
@@ -266,15 +305,13 @@ class MobileApi {
     return detail;
   }
 
-  Future<Map<String, dynamic>> performOrderAction(
+  Future<Map<String, dynamic>> _sendOrderAction(
       int id, String action, {String notes = ''}) async {
-    final response = await http
-        .post(
-          _uri('/v1/orders/$id/actions'),
-          headers: {..._headers, 'Content-Type': 'application/json'},
-          body: jsonEncode({'action': action, 'notes': notes}),
-        )
-        .timeout(const Duration(seconds: 15));
+    final response = await http.post(
+      _uri('/v1/orders/$id/actions'),
+      headers: {..._headers, 'Content-Type': 'application/json'},
+      body: jsonEncode({'action': action, 'notes': notes}),
+    ).timeout(const Duration(seconds: 15));
     final body = _decode(response);
     if (response.statusCode != 200) {
       throw ApiException(_message(body, 'No se pudo actualizar el estado.'));
@@ -282,6 +319,36 @@ class MobileApi {
     final detail = Map<String, dynamic>.from(body);
     await (await _offlineStore).cacheOrders([detail]);
     return detail;
+  }
+
+  Future<Map<String, dynamic>> updateDiagnosis(int id, String diagnosis) async {
+    try {
+      return await _sendDiagnosisUpdate(id, diagnosis);
+    } on SocketException catch (error) {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_diagnosis', entityId: '$id', operation: 'upsert', payload: {'diagnosis': diagnosis});
+      throw ApiException('Diagnóstico guardado en la cola local. Se enviará al recuperar conexión. (' + error.message + ')');
+    } on TimeoutException {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_diagnosis', entityId: '$id', operation: 'upsert', payload: {'diagnosis': diagnosis});
+      throw const ApiException('Diagnóstico guardado localmente. Se enviará al recuperar conexión.');
+    } on http.ClientException {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_diagnosis', entityId: '$id', operation: 'upsert', payload: {'diagnosis': diagnosis});
+      throw const ApiException('Diagnóstico guardado localmente. Se enviará al recuperar conexión.');
+    }
+  }
+
+  Future<Map<String, dynamic>> performOrderAction(int id, String action, {String notes = ''}) async {
+    try {
+      return await _sendOrderAction(id, action, notes: notes);
+    } on SocketException {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_action', entityId: '$id', operation: 'upsert', payload: {'action': action, 'notes': notes});
+      throw const ApiException('Acción guardada en la cola local. Se enviará al recuperar conexión.');
+    } on TimeoutException {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_action', entityId: '$id', operation: 'upsert', payload: {'action': action, 'notes': notes});
+      throw const ApiException('Acción guardada localmente. Se enviará al recuperar conexión.');
+    } on http.ClientException {
+      await (await _offlineStore).queueMutation(entityType: 'service_order_action', entityId: '$id', operation: 'upsert', payload: {'action': action, 'notes': notes});
+      throw const ApiException('Acción guardada localmente. Se enviará al recuperar conexión.');
+    }
   }
 
   Future<List<Map<String, dynamic>>> evidence(int id) async {
