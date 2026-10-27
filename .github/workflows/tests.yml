@@ -7,6 +7,7 @@ on:
       - work/fidelidad
       - work/atomicidad-pos-normal
       - work/mobile-api-v1
+      - work/offline-first-plan
   pull_request:
     branches:
       - main
