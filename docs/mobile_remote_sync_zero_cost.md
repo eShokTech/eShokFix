@@ -27,10 +27,24 @@ No abrir el puerto de la API al Internet público ni guardar credenciales en la 
 - PC apagado no causa pérdida de cambios locales.
 - La prueba de conexión remota no requiere exponer directamente el puerto TCP 8765.
 
-## Estado actual
+## Estado de implementación actualizado
 
-- API de lectura autenticada y descubrimiento en LAN existentes.
-- Cola SQLite móvil y primitivas de protocolo en servidor existentes.
-- Aún no existe sincronización bidireccional de mutaciones de negocio.
-- El endpoint de descarga de evidencia está disponible en la API; la interfaz móvil para descargar/mostrar archivos sigue pendiente.
-- La opción remota no se debe considerar lista hasta probarla en redes distintas y verificar las condiciones de cualquier relay/VPN usado.
+- La app puede consultar órdenes y expedientes con autenticación, y mantener una caché SQLite de lectura.
+- Se añadieron endpoints autenticados para guardar diagnóstico mediante `save_service_diagnosis` y aplicar acciones de estado mediante `apply_service_order_action`. Ambos respetan permisos y reglas del dominio.
+- La pantalla de detalle permite editar diagnóstico y ejecutar acciones de estado válidas.
+- La cola SQLite admite cambios de diagnóstico y acciones de estado cuando la petición falla por un problema de transporte. En la pestaña Cuenta existe un botón para reintentar cambios pendientes.
+- La cola se procesa en orden de creación y conserva los fallos para reintento. Un rechazo de permisos o de regla de negocio no se presenta como éxito.
+- Pendiente: actualizar automáticamente al recuperar red, mostrar estado/contador de pendientes, conflictos y versiones de registros, adjuntar evidencia desde móvil, y completar las demás operaciones de negocio.
+- Pendiente de validación: ejecución real de Flutter analyze y pytest sobre el commit final, y pruebas de conexión con teléfono y PC reales.
+
+## Conectar desde otra red sin publicar el puerto
+
+La app ya permite escribir una URL base. Por eso, cuando el PC y el móvil compartan una VPN privada, se puede configurar en la app la dirección VPN del PC con el puerto de la API, por ejemplo `http://100.x.y.z:8765` si la VPN asigna una IP privada de ese rango. Es solo un ejemplo, no una dirección garantizada.
+
+1. Instala y configura la misma VPN privada en el PC del taller y en el móvil.
+2. Comprueba que el plan y las condiciones permitan el uso comercial del taller; no des por hecho que todo plan gratuito lo permite.
+3. Verifica que eShokFix de escritorio mantenga activa la API móvil y que el firewall permita el tráfico únicamente desde la interfaz/red privada confiable.
+4. En la app, escribe la IP privada de la VPN del PC y el puerto configurado, y luego inicia sesión con la cuenta de eShokFix.
+5. Prueba lectura y una actualización de diagnóstico. No hagas redirección de puertos del router hacia TCP 8765.
+
+La VPN solo resuelve el camino de red. No sustituye HTTPS en redes no confiables, permisos ni pruebas de seguridad. No considerar completada esta etapa hasta probar Wi-Fi doméstica, datos móviles, cambio de red, PC apagado y reconexión.
