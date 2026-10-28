@@ -838,7 +838,7 @@ class _HomeTabState extends State<HomeTab> {
     super.initState();
     _orders = widget.api.orders();
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() => _orders = widget.api.orders());
+      if (mounted) setState(() { _orders = widget.api.orders(); });
     });
   }
 
@@ -850,7 +850,7 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _refresh() async {
     final future = widget.api.orders();
-    setState(() => _orders = future);
+    setState(() { _orders = future; });
     await future;
   }
 
@@ -971,7 +971,7 @@ class _OrdersTabState extends State<OrdersTab> {
     super.initState();
     _orders = widget.api.orders();
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() => _orders = widget.api.orders(query: _search.text.trim()));
+      if (mounted) setState(() { _orders = widget.api.orders(query: _search.text.trim()); });
     });
   }
 
@@ -983,7 +983,7 @@ class _OrdersTabState extends State<OrdersTab> {
   }
 
   void _load() {
-    setState(() => _orders = widget.api.orders(query: _search.text.trim()));
+    setState(() { _orders = widget.api.orders(query: _search.text.trim()); });
   }
 
   @override
@@ -1103,7 +1103,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     try {
       final updated = await widget.api.updateDiagnosis(widget.orderId, diagnosis.trim());
       if (!mounted) return;
-      setState(() => _detail = Future.value(updated));
+      setState(() { _detail = Future.value(updated); });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Diagnóstico actualizado en eShokFix.')),
       );
@@ -1119,7 +1119,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     try {
       final updated = await widget.api.performOrderAction(widget.orderId, action);
       if (!mounted) return;
-      setState(() => _detail = Future.value(updated));
+      setState(() { _detail = Future.value(updated); });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Expediente actualizado en eShokFix.')),
       );
@@ -1143,7 +1143,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         builder: (context, snapshot) {
           if (snapshot.hasError) return Center(child: Padding(
             padding: const EdgeInsets.all(24),
-            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () => setState(() => _detail = widget.api.orderDetail(widget.orderId))),
+            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () { setState(() { _detail = widget.api.orderDetail(widget.orderId); }); }),
           ));
           if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
           final order = snapshot.data!;
