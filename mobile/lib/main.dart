@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
+import 'data/offline_session.dart';
 import 'theme/glass_theme.dart';
 import 'package:http/http.dart' as http;
 
@@ -38,6 +39,9 @@ class MobileApi {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'mobile_access_token';
   static const _urlKey = 'mobile_api_url';
+  static const _userKey = 'mobile_cached_user';
+  static const _verifiedAtKey = 'mobile_last_verified_at';
+  bool offlineSession = false;
 
   static Future<String?> savedToken() => _storage.read(key: _tokenKey);
 
@@ -120,13 +124,51 @@ class MobileApi {
   }
   static Future<String?> savedUrl() => _storage.read(key: _urlKey);
 
-  static Future<void> saveSession(String url, String accessToken) async {
+  static Future<void> saveSession(
+      String url, String accessToken, Map<String, dynamic> user) async {
     await _storage.write(key: _urlKey, value: _cleanUrl(url));
     await _storage.write(key: _tokenKey, value: accessToken);
+    await saveVerifiedUser(user);
+  }
+
+  static Future<void> saveVerifiedUser(Map<String, dynamic> user) async {
+    await _storage.write(key: _userKey, value: jsonEncode(user));
+    await _storage.write(
+      key: _verifiedAtKey,
+      value: DateTime.now().toUtc().toIso8601String(),
+    );
+  }
+
+  static Future<Map<String, dynamic>?> savedUser() async {
+    final raw = await _storage.read(key: _userKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+    return null;
+  }
+
+  static Future<bool> canResumeOffline() async {
+    final raw = await _storage.read(key: _verifiedAtKey);
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      return OfflineSessionPolicy.canResume(
+        lastVerifiedAt: DateTime.parse(raw),
+      );
+    } on FormatException {
+      return false;
+    }
   }
 
   static Future<void> clearSession() async {
     await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _userKey);
+    await _storage.delete(key: _verifiedAtKey);
   }
 
   static String _cleanUrl(String value) =>
@@ -158,8 +200,10 @@ class MobileApi {
       throw ApiException('El servidor respondió con un formato inesperado.');
     }
     token = accessToken;
-    await saveSession(baseUrl, accessToken);
-    return Map<String, dynamic>.from(user);
+    final userData = Map<String, dynamic>.from(user);
+    await saveSession(baseUrl, accessToken, userData);
+    offlineSession = false;
+    return userData;
   }
 
   Future<Map<String, dynamic>> me() async {
@@ -168,8 +212,13 @@ class MobileApi {
         .timeout(const Duration(seconds: 12));
     final body = _decode(response);
     if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'La sesión venció. Inicia sesión de nuevo.'));
+      throw ApiException(
+        _message(body, 'La sesión venció. Inicia sesión de nuevo.'),
+        statusCode: response.statusCode,
+      );
     }
+    offlineSession = false;
+    await saveVerifiedUser(body);
     return body;
   }
 
@@ -387,8 +436,9 @@ class MobileApi {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
   @override
   String toString() => message;
 }
@@ -417,11 +467,26 @@ class _SessionGateState extends State<SessionGate> {
       final url = await MobileApi.savedUrl();
       if (token != null && url != null && url.isNotEmpty) {
         final api = MobileApi(url, token: token);
-        final user = await api.me();
-        if (mounted) setState(() { _api = api; _user = user; });
+        try {
+          final user = await api.me();
+          if (mounted) setState(() { _api = api; _user = user; });
+        } catch (error) {
+          final rejectedByServer = error is ApiException &&
+              (error.statusCode == 401 || error.statusCode == 403);
+          if (rejectedByServer) {
+            await MobileApi.clearSession();
+          } else {
+            final cachedUser = await MobileApi.savedUser();
+            final canResume = await MobileApi.canResumeOffline();
+            if (cachedUser != null && canResume) {
+              api.offlineSession = true;
+              if (mounted) {
+                setState(() { _api = api; _user = cachedUser; });
+              }
+            }
+          }
+        }
       }
-    } catch (_) {
-      await MobileApi.clearSession();
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -765,7 +830,37 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
       ProfileTab(api: widget.api, user: widget.user, baseUrl: widget.api.baseUrl, onLogout: widget.onLogout),
     ];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _index, children: pages)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (widget.api.offlineSession)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                color: const Color(0xFFFFF3D6),
+                child: const Row(
+                  children: [
+                    Icon(Icons.cloud_off_rounded, size: 17, color: Color(0xFF805A12)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'MODO SIN CONEXIÓN · Los cambios quedan guardados en este teléfono.',
+                        style: TextStyle(
+                          color: Color(0xFF805A12),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: IndexedStack(index: _index, children: pages),
+            ),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
