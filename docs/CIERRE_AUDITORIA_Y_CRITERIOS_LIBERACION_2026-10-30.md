@@ -230,3 +230,13 @@ Toda implementación debe permanecer en:
 
 El checkpoint de referencia sigue siendo:
 `b372e9ca9a23223aac453d2ed1ced7bf5d9650d5`
+
+
+## 12. Resultado de CI observado después del cierre
+
+- **Python:** ejecución `41159137566`, conclusión `success`, commit `d83c9a476db878f29f24b999aadfa98c82787ca0`.
+- **Flutter analyze + APK debug:** ejecución `41158937579`, conclusión `success`, commit `b9b5c116f4e0fab7ceb520f579100415d060382d`.
+- Artefacto APK: `eshokfix-mobile-debug-apk`, tamaño 77,442,545 bytes, SHA-256 `b1a8ac6f92d6455d5ac086b10458c737fdd3f69203e347d0a181575707fa2ac4`, caduca el 2026-11-14.
+- Las ejecuciones Python anteriores fueron canceladas por concurrencia y fueron sustituidas por la ejecución exitosa indicada arriba.
+
+**Alcance de esta evidencia:** CI verde confirma que la suite Python existente pasó y que Flutter analizó y compiló el APK debug en GitHub Actions. No demuestra que todos los módulos estén integrados ni que la app haya pasado pruebas físicas de uso, sincronización real, voz, caja, impresoras, cámara o escenarios de red. El APK es un artefacto de compilación de la rama de auditoría, no debe etiquetarse como beta final.
