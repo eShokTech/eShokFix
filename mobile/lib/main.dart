@@ -26,9 +26,6 @@ class EShokFixMobileApp extends StatelessWidget {
       title: 'eShokFix',
       debugShowCheckedModeBanner: false,
       theme: buildMobileGlassTheme(),
-      builder: (context, child) => FireflyOverlay(
-        child: child ?? const SizedBox.shrink(),
-      ),
       home: const GlassStartupGate(child: SessionGate()),
     );
   }
