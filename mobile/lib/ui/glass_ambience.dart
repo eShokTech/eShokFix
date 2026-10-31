@@ -2,9 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-const _violet = Color(0xFF6C4AB6);
-
-/// Entrada de marca sencilla: logotipo PNG completo, sin partículas ni rebotes.
+/// Pantalla de marca estática. Sin partículas, zoom, fundidos ni rebotes.
 class GlassStartupGate extends StatefulWidget {
   const GlassStartupGate({super.key, required this.child});
 
@@ -14,21 +12,14 @@ class GlassStartupGate extends StatefulWidget {
   State<GlassStartupGate> createState() => _GlassStartupGateState();
 }
 
-class _GlassStartupGateState extends State<GlassStartupGate>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _fade = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 480),
-  )..forward();
-
+class _GlassStartupGateState extends State<GlassStartupGate> {
   Timer? _exitTimer;
   bool _showSplash = true;
-  bool _splashVisible = true;
 
   @override
   void initState() {
     super.initState();
-    _exitTimer = Timer(const Duration(milliseconds: 1450), () {
+    _exitTimer = Timer(const Duration(milliseconds: 1100), () {
       if (mounted) setState(() => _showSplash = false);
     });
   }
@@ -36,7 +27,6 @@ class _GlassStartupGateState extends State<GlassStartupGate>
   @override
   void dispose() {
     _exitTimer?.cancel();
-    _fade.dispose();
     super.dispose();
   }
 
@@ -46,57 +36,31 @@ class _GlassStartupGateState extends State<GlassStartupGate>
       fit: StackFit.expand,
       children: [
         widget.child,
-        if (_splashVisible)
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !_showSplash,
-              child: AnimatedOpacity(
-                opacity: _showSplash ? 1 : 0,
-                duration: const Duration(milliseconds: 360),
-                curve: Curves.easeOut,
-                onEnd: () {
-                  if (!_showSplash && _splashVisible && mounted) {
-                    setState(() => _splashVisible = false);
-                  }
-                },
-                child: _StartupSplash(animation: _fade),
-              ),
-            ),
+        if (_showSplash)
+          const Positioned.fill(
+            child: _StaticBrandSplash(),
           ),
       ],
     );
   }
 }
 
-class _StartupSplash extends StatelessWidget {
-  const _StartupSplash({required this.animation});
-
-  final Animation<double> animation;
+class _StaticBrandSplash extends StatelessWidget {
+  const _StaticBrandSplash();
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFFF9F7FC),
+    return const ColoredBox(
+      color: Color(0xFFF9F7FC),
       child: Center(
-        child: FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 30),
-            child: Image.asset(
-              'assets/eShokFixLogo.png',
-              width: 310,
-              height: 230,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.handyman_rounded,
-                color: _violet,
-                size: 76,
-              ),
-            ),
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 30),
+          child: Image(
+            image: AssetImage('assets/eShokFixLogo.png'),
+            width: 310,
+            height: 230,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
           ),
         ),
       ),
