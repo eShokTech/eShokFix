@@ -5,14 +5,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
+import 'theme/glass_theme.dart';
 import 'package:http/http.dart' as http;
-
-const Color ink = Color(0xFF25213A);
-const Color purple = Color(0xFF6C4AB6);
-const Color purpleLight = Color(0xFFCBB9E8);
-const Color canvas = Color(0xFFF7F5FB);
-const Color muted = Color(0xFF77738B);
-const Color borderColor = Color(0xFFE9E4F2);
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,39 +21,7 @@ class EShokFixMobileApp extends StatelessWidget {
     return MaterialApp(
       title: 'eShokFix',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        useMaterial3: true,
-        scaffoldBackgroundColor: canvas,
-        colorScheme: ColorScheme.fromSeed(seedColor: purple).copyWith(
-          primary: purple,
-          surface: Colors.white,
-        ),
-        fontFamily: 'Roboto',
-        appBarTheme: const AppBarTheme(
-          backgroundColor: canvas,
-          foregroundColor: ink,
-          elevation: 0,
-          centerTitle: false,
-        ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: Colors.white,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-          hintStyle: const TextStyle(color: Color(0xFFA5A0B4)),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: borderColor),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: borderColor),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: purple, width: 1.5),
-          ),
-        ),
-      ),
+      theme: buildMobileGlassTheme(),
       home: const SessionGate(),
     );
   }
