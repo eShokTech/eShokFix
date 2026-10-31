@@ -1,4 +1,4 @@
-name: Tests
+name: Tests (audit validation)
 
 on:
   push:
@@ -6,6 +6,9 @@ on:
       - main
       - work/fidelidad
       - work/atomicidad-pos-normal
+      - work/mobile-api-v1
+      - work/offline-first-plan
+      - audit/arquitectura-emme-glassui-2026-10-30
   pull_request:
     branches:
       - main
