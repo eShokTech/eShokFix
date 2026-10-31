@@ -6,6 +6,8 @@ on:
       - work/mobile-api-v1
       - work/offline-first-plan
       - work/fidelidad
+      - beta/0.1.0-integration
+      - feature/offline-first-foundation
       - audit/arquitectura-emme-glassui-2026-10-30
     paths:
       - "mobile/**"
@@ -13,6 +15,7 @@ on:
   pull_request:
     branches:
       - work/fidelidad
+      - beta/0.1.0-integration
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
@@ -69,6 +72,8 @@ jobs:
           fi
       - name: Resolve dependencies
         run: flutter pub get
+      - name: Generate official Android launcher icons
+        run: dart run flutter_launcher_icons
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload test APK
