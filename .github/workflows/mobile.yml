@@ -74,6 +74,53 @@ jobs:
           if [ ! -f android/app/build.gradle ] && [ ! -f android/app/build.gradle.kts ]; then
             flutter create --platforms android .
           fi
+      - name: Configure static native splash with the official PNG
+        run: |
+          mkdir -p android/app/src/main/res/drawable-nodpi
+          mkdir -p android/app/src/main/res/drawable
+          mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/values-v31
+          cp ../app/assets/eShokFixLogo.png android/app/src/main/res/drawable-nodpi/eshokfix_splash_logo.png
+          cat > android/app/src/main/res/drawable/launch_background.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+              <item android:drawable="#F9F7FC" />
+              <item>
+                  <bitmap
+                      android:src="@drawable/eshokfix_splash_logo"
+                      android:gravity="center"
+                      android:filter="true" />
+              </item>
+          </layer-list>
+          XML
+          cat > android/app/src/main/res/values/styles.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:windowBackground">@drawable/launch_background</item>
+                  <item name="android:windowActionModeOverlay">true</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:windowBackground">#F9F7FC</item>
+              </style>
+          </resources>
+          XML
+          cat > android/app/src/main/res/values-v31/styles.xml <<'XML'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:windowSplashScreenBackground">#F9F7FC</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@drawable/eshokfix_splash_logo</item>
+                  <item name="android:windowSplashScreenAnimationDuration">0</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">#F9F7FC</item>
+                  <item name="android:windowBackground">#F9F7FC</item>
+                  <item name="android:windowActionModeOverlay">true</item>
+              </style>
+              <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
+                  <item name="android:windowBackground">#F9F7FC</item>
+              </style>
+          </resources>
+          XML
       - name: Copy official logo into Flutter assets
         run: |
           mkdir -p assets
