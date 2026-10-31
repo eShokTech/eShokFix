@@ -6,6 +6,7 @@ on:
       - work/mobile-api-v1
       - work/offline-first-plan
       - work/fidelidad
+      - audit/arquitectura-emme-glassui-2026-10-30
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
