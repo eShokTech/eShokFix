@@ -44,6 +44,8 @@ jobs:
         run: flutter pub get
       - name: Analyze mobile app
         run: flutter analyze
+      - name: Run mobile widget tests
+        run: flutter test
 
   android-debug-apk:
     name: Build Android APK for testing
