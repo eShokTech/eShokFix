@@ -1,6 +1,6 @@
 from urllib.parse import quote
 
-from PySide6.QtCore import QUrl, Qt, Signal
+from PySide6.QtCore import QUrl, Qt, Signal, QTimer
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
@@ -65,6 +65,12 @@ class ServicesView(QWidget):
 
         self.build_ui()
         self.load_orders()
+        # Poll the shared database while the Services view is open so changes
+        # made by the mobile app or another desktop workflow appear promptly.
+        self._orders_refresh_timer = QTimer(self)
+        self._orders_refresh_timer.setInterval(3000)
+        self._orders_refresh_timer.timeout.connect(self._refresh_orders_if_visible)
+        self._orders_refresh_timer.start()
 
     def build_ui(self):
         self.main_layout = QVBoxLayout(self)
@@ -752,6 +758,12 @@ class ServicesView(QWidget):
         self.populate_table(
             get_service_orders()
         )
+
+    def _refresh_orders_if_visible(self):
+        if not self.isVisible() or self.pages.currentWidget() is not self.services_page:
+            return
+        # Preserve the active search and status filter while refreshing.
+        self.on_search_changed(self.search_input.text())
 
     def get_search_orders(self, text):
         text = text.strip()

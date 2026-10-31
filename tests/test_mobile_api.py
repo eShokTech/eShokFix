@@ -1,0 +1,440 @@
+from __future__ import annotations
+
+import sqlite3
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.database import database
+from app.database.migrations import get_migration_files, get_migration_version
+from app.services.auth_service import hash_password
+
+
+@pytest.fixture
+def mobile_client(tmp_path, monkeypatch):
+    db_path = tmp_path / "mobile-test.db"
+    monkeypatch.setattr(database, "DATABASE_DIR", tmp_path)
+    monkeypatch.setattr(database, "DATABASE_FILE", db_path)
+
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        for migration_file in get_migration_files():
+            # This legacy compatibility migration duplicates columns from 039.
+            if migration_file.name == "043_warranty_piece_labor.sql":
+                continue
+            sql = migration_file.read_text(encoding="utf-8")
+            connection.executescript(sql)
+            connection.execute(
+                "INSERT OR IGNORE INTO schema_version (version) VALUES (?)",
+                (get_migration_version(migration_file),),
+            )
+            connection.commit()
+
+        connection.execute(
+            """
+            INSERT INTO users (username, password_hash, role, active, must_change_password)
+            VALUES (?, ?, 'TECNICO', 1, 0)
+            """,
+            ("tecnico", hash_password("ClaveSegura-2026!")),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    from app.api.mobile_api import app
+
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def _login(client: TestClient) -> str:
+    response = client.post(
+        "/v1/auth/login",
+        json={"username": "tecnico", "password": "ClaveSegura-2026!"},
+    )
+    assert response.status_code == 200
+    return response.json()["access_token"]
+
+
+def test_health_is_available_without_login(mobile_client):
+    response = mobile_client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "ok"
+
+
+def test_orders_require_authentication(mobile_client):
+    response = mobile_client.get("/v1/orders")
+
+    assert response.status_code == 401
+
+
+def test_login_rejects_wrong_password(mobile_client):
+    response = mobile_client.post(
+        "/v1/auth/login",
+        json={"username": "tecnico", "password": "incorrecta"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Usuario o contraseña incorrectos."
+
+
+def test_authenticated_user_can_list_orders(mobile_client):
+    token = _login(mobile_client)
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "items": [],
+        "page": 1,
+        "page_size": 20,
+        "total": 0,
+    }
+
+
+def test_order_detail_does_not_expose_sensitive_device_or_financial_fields(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        client_id = connection.execute(
+            "INSERT INTO clients (name, phone) VALUES (?, ?)",
+            ("Cliente de prueba", "8991234567"),
+        ).lastrowid
+        device_id = connection.execute(
+            """
+            INSERT INTO devices (client_id, brand, model, imei, password_note)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (client_id, "Motorola", "Edge de prueba", "IMEI-PRIVADO", "PIN-PRIVADO"),
+        ).lastrowid
+        order_id = connection.execute(
+            """
+            INSERT INTO service_orders (
+                folio, client_id, device_id, failure_description, diagnosis,
+                technician, status, price, advance, balance, received_at,
+                customer_name, customer_phone, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """,
+            (
+                "ORD-API-0001", client_id, device_id, "No enciende", "Revisar placa",
+                "Técnico", "DIAGNÓSTICO", 1500, 500, 1000, "Cliente de prueba", "8991234567",
+            ),
+        ).lastrowid
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        f"/v1/orders/{order_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["folio"] == "ORD-API-0001"
+    assert body["diagnosis"] == "Revisar placa"
+    assert body["device"]["model"] == "Edge de prueba"
+    assert "price" not in body
+    assert "balance" not in body
+    assert "imei" not in body["device"]
+    assert "password_note" not in body["device"]
+    assert "public_token" not in body
+
+
+def test_evidence_file_download_requires_authentication(mobile_client):
+    response = mobile_client.get("/v1/orders/1/evidence/1/file")
+
+    assert response.status_code == 401
+
+
+def test_evidence_file_download_returns_not_found_for_missing_order(mobile_client, monkeypatch):
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: None)
+
+    response = mobile_client.get(
+        "/v1/orders/999/evidence/1/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Expediente no encontrado."
+
+
+def test_evidence_file_download_returns_not_found_for_missing_evidence_file(
+    mobile_client, monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    order = SimpleNamespace(id=1)
+    evidence = SimpleNamespace(
+        id=42,
+        service_order_id=1,
+        file_path=str(tmp_path / "archivo-que-no-existe.jpg"),
+    )
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: order)
+    monkeypatch.setattr(
+        mobile_api, "get_service_order_evidence", lambda order_id: [evidence]
+    )
+
+    response = mobile_client.get(
+        "/v1/orders/1/evidence/42/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "El archivo de evidencia ya no está disponible."
+
+
+def test_evidence_file_download_streams_only_evidence_attached_to_order(
+    mobile_client, monkeypatch, tmp_path
+):
+    from types import SimpleNamespace
+    from app.api import mobile_api
+
+    token = _login(mobile_client)
+    file_path = tmp_path / "evidencia.txt"
+    file_path.write_text("evidencia de prueba", encoding="utf-8")
+    order = SimpleNamespace(id=1)
+    evidence = SimpleNamespace(
+        id=42,
+        service_order_id=1,
+        file_path=str(file_path),
+    )
+    monkeypatch.setattr(mobile_api, "get_service_order", lambda order_id: order)
+    monkeypatch.setattr(
+        mobile_api, "get_service_order_evidence", lambda order_id: [evidence]
+    )
+
+    response = mobile_client.get(
+        "/v1/orders/1/evidence/42/file",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.content == b"evidencia de prueba"
+    assert response.headers["cache-control"] == "private, no-store"
+
+
+
+def _create_mobile_test_order():
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        client_id = connection.execute(
+            "INSERT INTO clients (name, phone) VALUES (?, ?)",
+            ("Cliente móvil", "8991234567"),
+        ).lastrowid
+        device_id = connection.execute(
+            "INSERT INTO devices (client_id, brand, model) VALUES (?, ?, ?)",
+            (client_id, "Motorola", "Edge móvil"),
+        ).lastrowid
+        order_id = connection.execute(
+            """
+            INSERT INTO service_orders (
+                folio, client_id, device_id, failure_description, diagnosis,
+                technician, status, price, advance, balance, received_at,
+                customer_name, customer_phone, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+            """,
+            (
+                "ORD-MOBILE-0001", client_id, device_id, "No enciende", "Revisar",
+                "Técnico", "DIAGNÓSTICO", 0, 0, 0, "Cliente móvil", "8991234567",
+            ),
+        ).lastrowid
+        connection.commit()
+        return order_id
+    finally:
+        connection.close()
+
+
+def test_mobile_can_update_diagnosis_through_domain_service(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.patch(
+        f"/v1/orders/{order_id}/diagnosis",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"diagnosis": "Centro de carga dañado"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["diagnosis"] == "Centro de carga dañado"
+
+
+def test_mobile_can_apply_allowed_status_action(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"action": "INICIAR REPARACIÓN", "notes": "Autorizado desde móvil"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "EN REPARACIÓN"
+
+
+def test_mobile_rejects_invalid_status_transition(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers={"Authorization": f"Bearer {token}"},
+        json={"action": "MARCAR LISTO", "notes": "Prueba transición inválida"},
+    )
+
+    assert response.status_code == 422
+    assert "No se puede cambiar" in response.json()["detail"]
+
+
+def test_mobile_mutations_require_authentication(mobile_client):
+    assert mobile_client.patch(
+        "/v1/orders/1/diagnosis",
+        json={"diagnosis": "Diagnóstico no autorizado"},
+    ).status_code == 401
+    assert mobile_client.post(
+        "/v1/orders/1/actions",
+        json={"action": "INICIAR REPARACIÓN"},
+    ).status_code == 401
+
+def test_sync_endpoints_require_authentication(mobile_client):
+    assert mobile_client.get("/v1/sync/status").status_code == 401
+    assert mobile_client.get("/v1/sync/pull?device_id=phone-a").status_code == 401
+    assert mobile_client.post(
+        "/v1/sync/push",
+        json={"device_id": "phone-a", "events": []},
+    ).status_code == 401
+
+
+def test_sync_push_never_claims_unsupported_mutations_were_applied(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.post(
+        "/v1/sync/push",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "device_id": "phone-a",
+            "events": [{
+                "event_id": "event-1",
+                "entity_type": "service_order",
+                "entity_id": "1",
+                "operation": "upsert",
+                "payload": {"status": "ENTREGADO"},
+            }],
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["accepted"] == 0
+    assert body["rejected"] == 1
+    assert body["items"][0]["status"] == "unsupported"
+
+
+def test_sync_pull_returns_bounded_empty_batch_when_no_events(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.get(
+        "/v1/sync/pull?device_id=user-1&limit=10",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["items"] == []
+
+
+def test_sync_pull_cannot_read_another_device_queue(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.get(
+        "/v1/sync/pull?device_id=another-user&limit=10",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 403
+
+def test_malformed_bearer_token_is_rejected(mobile_client):
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": "Bearer not.a.valid.signature"},
+    )
+
+    assert response.status_code == 401
+
+
+def test_disabled_user_cannot_continue_using_existing_token(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute("UPDATE users SET active = 0 WHERE username = ?", ("tecnico",))
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "La cuenta no está habilitada para esta sesión."
+
+
+
+def test_repeated_mobile_action_with_same_idempotency_key_is_not_applied_twice(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": "offline-event-unique-001",
+    }
+    payload = {"action": "INICIAR REPARACIÓN", "notes": "Sincronización offline"}
+
+    first = mobile_client.post(
+        f"/v1/orders/{order_id}/actions", headers=headers, json=payload
+    )
+    second = mobile_client.post(
+        f"/v1/orders/{order_id}/actions", headers=headers, json=payload
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json() == first.json()
+
+
+def test_idempotency_key_cannot_be_reused_for_different_action(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+    headers = {
+        "Authorization": f"Bearer {token}",
+        "Idempotency-Key": "offline-event-unique-002",
+    }
+    first = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers=headers,
+        json={"action": "INICIAR REPARACIÓN", "notes": "Primera"},
+    )
+    second = mobile_client.post(
+        f"/v1/orders/{order_id}/actions",
+        headers=headers,
+        json={"action": "INICIAR DIAGNÓSTICO", "notes": "Otra acción"},
+    )
+
+    assert first.status_code == 200
+    assert second.status_code == 409

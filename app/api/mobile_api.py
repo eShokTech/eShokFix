@@ -1,0 +1,654 @@
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import json
+import mimetypes
+import secrets
+import time
+import threading
+from pathlib import Path
+from typing import Any
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
+from fastapi.responses import FileResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, Field
+
+from app.database.database import get_connection
+from app.services.auth_service import authenticate
+from app.services.client_service import get_client
+from app.services.device_service import get_device
+from app.services.evidence_service import get_service_order_evidence
+from app.services.permission_service import has_permission
+from app.services.service_order_service import (
+    ACTION_CANCEL,
+    ACTION_MARK_READY,
+    ACTION_REOPEN_DELIVERED,
+    ACTION_REQUEST_AUTHORIZATION,
+    ACTION_START_DIAGNOSIS,
+    ACTION_START_REPAIR,
+    apply_service_order_action,
+    get_service_order,
+    search_service_orders,
+)
+from app.services.diagnosis_service import save_service_diagnosis
+
+
+API_VERSION = "v1"
+TOKEN_TTL_SECONDS = 12 * 60 * 60
+SIGNING_KEY_SETTING = "mobile_api_signing_key"
+_idempotency_lock = threading.Lock()
+
+
+class _NullLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+
+MOBILE_ORDER_READ_PERMISSIONS = (
+    "services.create",
+    "services.edit",
+    "services.diagnosis.edit",
+    "services.evidence.manage",
+    "services.mark_ready",
+    "services.status.change",
+)
+
+app = FastAPI(
+    title="eShokFix Mobile API",
+    version="1.0.0",
+    description="API versionada para integrar la app móvil con eShokFix.",
+    docs_url="/api/docs",
+    redoc_url=None,
+)
+_bearer = HTTPBearer(auto_error=False)
+
+
+class LoginRequest(BaseModel):
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+
+
+def _b64url_encode(value: bytes) -> str:
+    return base64.urlsafe_b64encode(value).rstrip(b"=").decode("ascii")
+
+
+def _b64url_decode(value: str) -> bytes:
+    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+
+
+def _get_signing_key() -> bytes:
+    """Return a persistent random key stored in the local application settings."""
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT value FROM app_settings WHERE key = ?",
+            (SIGNING_KEY_SETTING,),
+        ).fetchone()
+        if row and row[0]:
+            return bytes.fromhex(row[0])
+
+        key_hex = secrets.token_hex(32)
+        connection.execute(
+            """
+            INSERT OR IGNORE INTO app_settings (key, value)
+            VALUES (?, ?)
+            """,
+            (SIGNING_KEY_SETTING, key_hex),
+        )
+        connection.commit()
+
+        row = connection.execute(
+            "SELECT value FROM app_settings WHERE key = ?",
+            (SIGNING_KEY_SETTING,),
+        ).fetchone()
+        if not row or not row[0]:
+            raise RuntimeError("No fue posible inicializar la firma de la API.")
+        return bytes.fromhex(row[0])
+    finally:
+        connection.close()
+
+
+def _issue_token(user_id: int) -> str:
+    now = int(time.time())
+    header = {"alg": "HS256", "typ": "JWT"}
+    payload = {
+        "sub": int(user_id),
+        "iat": now,
+        "exp": now + TOKEN_TTL_SECONDS,
+        "jti": secrets.token_urlsafe(12),
+    }
+    signing_input = (
+        f"{_b64url_encode(json.dumps(header, separators=(',', ':')).encode())}."
+        f"{_b64url_encode(json.dumps(payload, separators=(',', ':')).encode())}"
+    )
+    signature = hmac.new(
+        _get_signing_key(),
+        signing_input.encode("ascii"),
+        hashlib.sha256,
+    ).digest()
+    return f"{signing_input}.{_b64url_encode(signature)}"
+
+
+def _read_token(token: str) -> dict[str, Any]:
+    try:
+        header_part, payload_part, signature_part = token.split(".")
+        signing_input = f"{header_part}.{payload_part}"
+        expected_signature = hmac.new(
+            _get_signing_key(),
+            signing_input.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        supplied_signature = _b64url_decode(signature_part)
+        if not hmac.compare_digest(expected_signature, supplied_signature):
+            raise ValueError("Firma inválida.")
+
+        header = json.loads(_b64url_decode(header_part))
+        payload = json.loads(_b64url_decode(payload_part))
+        if header.get("alg") != "HS256" or header.get("typ") != "JWT":
+            raise ValueError("Cabecera inválida.")
+        if int(payload["exp"]) <= int(time.time()):
+            raise ValueError("Token expirado.")
+        if int(payload["sub"]) <= 0:
+            raise ValueError("Usuario inválido.")
+        return payload
+    except (ValueError, TypeError, KeyError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sesión inválida o vencida.",
+            headers={"WWW-Authenticate": "Bearer"},
+        ) from exc
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict[str, Any]:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Se requiere iniciar sesión.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    payload = _read_token(credentials.credentials)
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            """
+            SELECT id, username, role, active, must_change_password
+            FROM users
+            WHERE id = ?
+            """,
+            (int(payload["sub"]),),
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if row is None or not row[3] or row[4]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="La cuenta no está habilitada para esta sesión.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return {"id": row[0], "username": row[1], "role": row[2]}
+
+
+def _require_any_permission(user: dict[str, Any], permissions: tuple[str, ...]) -> None:
+    if not any(has_permission(user, key) for key in permissions):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para consultar expedientes desde la app.",
+        )
+
+
+def _order_summary(order: Any) -> dict[str, Any]:
+    return {
+        "id": order.id,
+        "folio": order.folio,
+        "status": order.status,
+        "failure_description": order.failure_description or "",
+        "technician": order.technician or "",
+        "received_at": order.received_at or "",
+        "estimated_delivery_at": order.estimated_delivery_at or "",
+        "client_name": order.customer_name or "",
+    }
+
+
+def _order_detail(order: Any) -> dict[str, Any]:
+    client = get_client(order.client_id) if order.client_id else None
+    device = get_device(order.device_id) if order.device_id else None
+    result = _order_summary(order)
+    result.update({
+        "diagnosis": order.diagnosis or "",
+        "notes": order.notes or "",
+        "customer_phone": (
+            order.customer_phone
+            or (client.phone if client else "")
+            or ""
+        ),
+        "client": {
+            "id": client.id,
+            "name": client.name,
+            "phone": client.phone or "",
+            "whatsapp": client.whatsapp or "",
+        } if client else None,
+        "device": {
+            "id": device.id,
+            "brand": device.brand or "",
+            "model": device.model or "",
+            "color": device.color or "",
+            "client_device_number": device.client_device_number,
+        } if device else None,
+    })
+    # Intentionally do not expose the device password note, IMEI, public
+    # tracking token, or financial amounts in this first mobile read contract.
+    return result
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok", "service": "eshokfix-mobile-api", "version": API_VERSION}
+
+
+@app.post("/v1/auth/login")
+def login(request: LoginRequest) -> dict[str, Any]:
+    user = authenticate(request.username, request.password)
+    if user is None:
+        # Keep the message identical for unknown users, wrong passwords and
+        # disabled accounts to avoid leaking account existence.
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Usuario o contraseña incorrectos.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if user.get("must_change_password"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Cambia tu contraseña desde eShokFix de escritorio antes de usar la app.",
+        )
+
+    token = _issue_token(user["id"])
+    return {
+        "access_token": token,
+        "token_type": "bearer",
+        "expires_in": TOKEN_TTL_SECONDS,
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+        },
+    }
+
+
+@app.get("/v1/auth/me")
+def who_am_i(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    return {"id": user["id"], "username": user["username"], "role": user["role"]}
+
+
+@app.get("/v1/orders")
+def list_orders(
+    q: str = Query(default="", max_length=120),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    orders = search_service_orders(q.strip())
+    total = len(orders)
+    start = (page - 1) * page_size
+    items = [_order_summary(order) for order in orders[start:start + page_size]]
+    return {"items": items, "page": page, "page_size": page_size, "total": total}
+
+
+@app.get("/v1/orders/{order_id}")
+def order_detail(
+    order_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expediente no encontrado.")
+    return _order_detail(order)
+
+
+@app.get("/v1/orders/{order_id}/evidence")
+def order_evidence(
+    order_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Expediente no encontrado.")
+
+    evidence = get_service_order_evidence(order_id)
+    return {
+        "order_id": order_id,
+        "items": [
+            {
+                "id": item.id,
+                "evidence_type": item.evidence_type or "",
+                "description": item.description or "",
+                "file_name": Path(item.file_path).name,
+                "created_by": item.created_by,
+                "created_at": item.created_at or "",
+            }
+            for item in evidence
+        ],
+    }
+
+
+
+class DiagnosisUpdateRequest(BaseModel):
+    diagnosis: str = Field(min_length=1, max_length=10000)
+
+
+class ServiceOrderActionRequest(BaseModel):
+    action: str = Field(min_length=1, max_length=64)
+    notes: str = Field(default="", max_length=2000)
+
+
+def _cached_idempotent_action(user_id: int, order_id: int, key: str, fingerprint: str):
+    """Return a prior response for a repeated queued action key, if present."""
+    connection = get_connection()
+    try:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_action_idempotency (
+                user_id INTEGER NOT NULL,
+                order_id INTEGER NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_fingerprint TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, order_id, idempotency_key)
+            )
+        """)
+        row = connection.execute("""
+            SELECT request_fingerprint, response_json
+            FROM mobile_action_idempotency
+            WHERE user_id = ? AND order_id = ? AND idempotency_key = ?
+        """, (user_id, order_id, key)).fetchone()
+        connection.commit()
+        if row is None:
+            return None
+        if not hmac.compare_digest(str(row[0]), fingerprint):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="La clave de idempotencia ya se usó para otra acción.",
+            )
+        return json.loads(row[1])
+    finally:
+        connection.close()
+
+
+def _store_idempotent_action(user_id: int, order_id: int, key: str,
+                             fingerprint: str, response: dict[str, Any]) -> None:
+    connection = get_connection()
+    try:
+        connection.execute("""
+            CREATE TABLE IF NOT EXISTS mobile_action_idempotency (
+                user_id INTEGER NOT NULL,
+                order_id INTEGER NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_fingerprint TEXT NOT NULL,
+                response_json TEXT NOT NULL,
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, order_id, idempotency_key)
+            )
+        """)
+        connection.execute("""
+            INSERT OR IGNORE INTO mobile_action_idempotency
+                (user_id, order_id, idempotency_key, request_fingerprint, response_json)
+            VALUES (?, ?, ?, ?, ?)
+        """, (user_id, order_id, key, fingerprint,
+              json.dumps(response, ensure_ascii=False, separators=(",", ":"))))
+        row = connection.execute("""
+            SELECT request_fingerprint FROM mobile_action_idempotency
+            WHERE user_id = ? AND order_id = ? AND idempotency_key = ?
+        """, (user_id, order_id, key)).fetchone()
+        connection.commit()
+        if row is None or not hmac.compare_digest(str(row[0]), fingerprint):
+            raise HTTPException(status_code=409, detail="Conflicto de idempotencia.")
+    finally:
+        connection.close()
+
+
+@app.patch("/v1/orders/{order_id}/diagnosis")
+def update_order_diagnosis(
+    order_id: int,
+    request: DiagnosisUpdateRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Update diagnosis through the existing domain service and its rules."""
+    if not has_permission(user, "services.diagnosis.edit"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para modificar el diagnóstico.",
+        )
+    if get_service_order(order_id) is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado.",
+        )
+    try:
+        save_service_diagnosis(order_id, request.diagnosis)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado después de actualizar.",
+        )
+    return _order_detail(order)
+
+
+@app.post("/v1/orders/{order_id}/actions")
+def perform_order_action(
+    order_id: int,
+    request: ServiceOrderActionRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=1, max_length=128),
+) -> dict[str, Any]:
+    """Apply a state transition through the shared business workflow."""
+    fingerprint = hashlib.sha256(
+        json.dumps({"action": request.action.strip().upper(), "notes": request.notes},
+                   ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    required_permissions = {
+        ACTION_START_DIAGNOSIS: "services.status.change",
+        ACTION_REQUEST_AUTHORIZATION: "services.status.change",
+        ACTION_START_REPAIR: "services.status.change",
+        ACTION_MARK_READY: "services.mark_ready",
+        ACTION_REOPEN_DELIVERED: "services.status.change",
+        ACTION_CANCEL: "services.cancel",
+    }
+    permission = required_permissions.get(request.action.strip().upper())
+    if permission is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La acción del expediente no es válida.",
+        )
+    if not has_permission(user, permission):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para ejecutar esta acción.",
+        )
+    # El proceso de escritorio sirve una sola instancia API. El lock evita que
+    # dos peticiones concurrentes del mismo proceso atraviesen simultáneamente
+    # la ventana cache->mutación->persistencia de la clave idempotente.
+    lock = _idempotency_lock if idempotency_key is not None else _NullLock()
+    with lock:
+        if idempotency_key is not None:
+            cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
+            if cached is not None:
+                return cached
+        if get_service_order(order_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Expediente no encontrado.",
+            )
+        try:
+            apply_service_order_action(
+                order_id,
+                request.action,
+                notes=request.notes,
+                changed_by=int(user["id"]),
+            )
+        except ValueError as exc:
+            message = str(exc)
+            code = status.HTTP_404_NOT_FOUND if "no existe" in message.lower() else status.HTTP_422_UNPROCESSABLE_ENTITY
+            raise HTTPException(status_code=code, detail=message) from exc
+        order = get_service_order(order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Expediente no encontrado después de actualizar.",
+            )
+        response = _order_detail(order)
+        if idempotency_key is not None:
+            _store_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint, response)
+        return response
+
+
+class SyncEventRequest(BaseModel):
+    event_id: str = Field(min_length=1, max_length=128)
+    entity_type: str = Field(min_length=1, max_length=64)
+    entity_id: str = Field(min_length=1, max_length=128)
+    operation: str = Field(pattern="^(upsert|delete)$")
+    payload: dict[str, Any] = Field(default_factory=dict)
+
+
+class SyncBatchRequest(BaseModel):
+    device_id: str = Field(min_length=1, max_length=128)
+    events: list[SyncEventRequest] = Field(default_factory=list, max_length=100)
+
+
+@app.get("/v1/sync/status")
+def sync_status(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    connection = get_connection()
+    try:
+        from app.services.sync_service import initialize_sync_schema
+        initialize_sync_schema(connection)
+        pending = connection.execute(
+            "SELECT COUNT(*) FROM sync_outbox WHERE delivered_at IS NULL"
+        ).fetchone()[0]
+        return {"status": "ready", "pending_server_events": int(pending or 0)}
+    finally:
+        connection.close()
+
+
+@app.post("/v1/sync/push")
+def sync_push(
+    request: SyncBatchRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Accept only a bounded, authenticated batch; never apply arbitrary mutations.
+
+    Domain writes remain disabled until each entity type is connected to its
+    permission-checked domain service. This endpoint records the request as
+    rejected rather than falsely acknowledging an unapplied business change.
+    """
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    if not request.device_id.strip():
+        raise HTTPException(status_code=422, detail="El dispositivo es obligatorio.")
+    unsupported = [
+        {"event_id": event.event_id, "status": "unsupported",
+         "detail": "Este tipo de cambio aún no está conectado a un servicio de negocio."}
+        for event in request.events
+    ]
+    return {
+        "accepted": 0,
+        "rejected": len(unsupported),
+        "items": unsupported,
+        "message": "No se aplicaron cambios de negocio; la sincronización de escritura aún está en desarrollo.",
+    }
+
+
+@app.get("/v1/sync/pull")
+def sync_pull(
+    device_id: str = Query(min_length=1, max_length=128),
+    limit: int = Query(default=100, ge=1, le=500),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Return server outbox events for the requesting device after auth checks."""
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    # Until a device-registration table exists, scope reads to a stable
+    # identity derived from the authenticated account. Never trust a caller-
+    # supplied device_id to select another account's queue.
+    expected_device_id = f"user-{user['id']}"
+    if device_id != expected_device_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="El dispositivo no está registrado para esta cuenta.",
+        )
+    connection = get_connection()
+    try:
+        from app.services.sync_service import initialize_sync_schema, pending_events
+        initialize_sync_schema(connection)
+        events = pending_events(connection, device_id=expected_device_id, limit=limit)
+        return {"device_id": expected_device_id, "items": events, "count": len(events)}
+    finally:
+        connection.close()
+
+
+
+@app.get("/v1/orders/{order_id}/evidence/{evidence_id}/file")
+def download_order_evidence(
+    order_id: int,
+    evidence_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> FileResponse:
+    """Stream an evidence file only when it belongs to the authorized order."""
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    order = get_service_order(order_id)
+    if order is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Expediente no encontrado.",
+        )
+
+    item = next(
+        (entry for entry in get_service_order_evidence(order_id) if entry.id == evidence_id),
+        None,
+    )
+    if item is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="La evidencia no pertenece a este expediente o no existe.",
+        )
+
+    file_path = Path(item.file_path).expanduser()
+    try:
+        file_path = file_path.resolve(strict=True)
+    except (OSError, RuntimeError):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo de evidencia ya no está disponible.",
+        ) from None
+
+    if not file_path.is_file():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="El archivo de evidencia ya no está disponible.",
+        )
+
+    media_type = mimetypes.guess_type(file_path.name)[0] or "application/octet-stream"
+    return FileResponse(
+        path=file_path,
+        media_type=media_type,
+        filename=file_path.name,
+        headers={"Cache-Control": "private, no-store"},
+    )
