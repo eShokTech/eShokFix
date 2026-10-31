@@ -41,3 +41,10 @@ def test_emme_does_not_execute_unknown_or_mutating_free_text():
     result = emme_service.execute_command("cancela la venta 123 y borra el cliente", {"id": 1, "role": "ADMIN"})
     assert result["ok"] is False
     assert result["kind"] == "unsupported"
+
+
+def test_emme_help_accepts_question_punctuation_without_permissions():
+    result = emme_service.execute_command("¿Qué puedes hacer?", {"id": 5, "role": "USER"})
+
+    assert result["ok"] is True
+    assert result["kind"] == "help"
