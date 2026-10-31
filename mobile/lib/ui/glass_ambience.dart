@@ -70,6 +70,7 @@ class _GlassStartupGateState extends State<GlassStartupGate>
   )..forward();
   Timer? _exitTimer;
   bool _showSplash = true;
+  bool _splashVisible = true;
 
   @override
   void initState() {
@@ -91,19 +92,21 @@ class _GlassStartupGateState extends State<GlassStartupGate>
         fit: StackFit.expand,
         children: [
           widget.child,
-          if (_showSplash)
+          if (_splashVisible)
             Positioned.fill(
-              child: AnimatedOpacity(
+              child: IgnorePointer(
+                ignoring: !_showSplash,
+                child: AnimatedOpacity(
                 opacity: _showSplash ? 1 : 0,
                 duration: const Duration(milliseconds: 520),
                 curve: Curves.easeOutCubic,
                 onEnd: () {
-                  if (!_showSplash && mounted) {
-                    // The splash is removed on the next frame after fading.
-                    setState(() {});
+                  if (!_showSplash && _splashVisible && mounted) {
+                    setState(() => _splashVisible = false);
                   }
                 },
                 child: _StartupSplash(animation: _entrance),
+                ),
               ),
             ),
         ],
