@@ -848,7 +848,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'MODO SIN CONEXIÓN · Los cambios quedan guardados en este teléfono.',
+                        'MODO SIN CONEXIÓN · Consultando los datos guardados en este teléfono.',
                         style: TextStyle(
                           color: Color(0xFF805A12),
                           fontSize: 11,
