@@ -32,6 +32,7 @@ HELP_TEXT = (
 def _normalize(value: str) -> str:
     value = unicodedata.normalize("NFKD", value or "")
     value = "".join(char for char in value if not unicodedata.combining(char))
+    value = re.sub(r"[¿?¡!.,;:]+", " ", value)
     return re.sub(r"\s+", " ", value).strip().lower()
 
 
