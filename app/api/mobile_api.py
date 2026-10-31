@@ -7,6 +7,7 @@ import json
 import mimetypes
 import secrets
 import time
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +39,17 @@ from app.services.diagnosis_service import save_service_diagnosis
 API_VERSION = "v1"
 TOKEN_TTL_SECONDS = 12 * 60 * 60
 SIGNING_KEY_SETTING = "mobile_api_signing_key"
+_idempotency_lock = threading.Lock()
+
+
+class _NullLock:
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        return False
+
+
 MOBILE_ORDER_READ_PERMISSIONS = (
     "services.create",
     "services.edit",
@@ -473,36 +485,41 @@ def perform_order_action(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Tu usuario no tiene permiso para ejecutar esta acción.",
         )
-    if idempotency_key is not None:
-        cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
-        if cached is not None:
-            return cached
-    if get_service_order(order_id) is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Expediente no encontrado.",
-        )
-    try:
-        apply_service_order_action(
-            order_id,
-            request.action,
-            notes=request.notes,
-            changed_by=int(user["id"]),
-        )
-    except ValueError as exc:
-        message = str(exc)
-        code = status.HTTP_404_NOT_FOUND if "no existe" in message.lower() else status.HTTP_422_UNPROCESSABLE_ENTITY
-        raise HTTPException(status_code=code, detail=message) from exc
-    order = get_service_order(order_id)
-    if order is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Expediente no encontrado después de actualizar.",
-        )
-    response = _order_detail(order)
-    if idempotency_key is not None:
-        _store_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint, response)
-    return response
+    # El proceso de escritorio sirve una sola instancia API. El lock evita que
+    # dos peticiones concurrentes del mismo proceso atraviesen simultáneamente
+    # la ventana cache->mutación->persistencia de la clave idempotente.
+    lock = _idempotency_lock if idempotency_key is not None else _NullLock()
+    with lock:
+        if idempotency_key is not None:
+            cached = _cached_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint)
+            if cached is not None:
+                return cached
+        if get_service_order(order_id) is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Expediente no encontrado.",
+            )
+        try:
+            apply_service_order_action(
+                order_id,
+                request.action,
+                notes=request.notes,
+                changed_by=int(user["id"]),
+            )
+        except ValueError as exc:
+            message = str(exc)
+            code = status.HTTP_404_NOT_FOUND if "no existe" in message.lower() else status.HTTP_422_UNPROCESSABLE_ENTITY
+            raise HTTPException(status_code=code, detail=message) from exc
+        order = get_service_order(order_id)
+        if order is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Expediente no encontrado después de actualizar.",
+            )
+        response = _order_detail(order)
+        if idempotency_key is not None:
+            _store_idempotent_action(int(user["id"]), order_id, idempotency_key, fingerprint, response)
+        return response
 
 
 class SyncEventRequest(BaseModel):
