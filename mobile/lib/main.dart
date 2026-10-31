@@ -665,7 +665,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Padding(
                         padding: const EdgeInsets.all(9),
                         child: Image.asset(
-                          '../app/assets/eShokFixLogo.png',
+                          'assets/eShokFixLogo.png',
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Icon(
                             Icons.handyman_rounded,
