@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
@@ -660,7 +662,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(26),
                         boxShadow: const [BoxShadow(color: Color(0x2C6C4AB6), blurRadius: 26, offset: Offset(0, 12))],
                       ),
-                      child: const Icon(Icons.handyman_rounded, color: Colors.white, size: 38),
+                      child: Padding(
+                        padding: const EdgeInsets.all(9),
+                        child: Image.asset(
+                          '../app/assets/eShokFixLogo.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.handyman_rounded,
+                            color: Colors.white,
+                            size: 38,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -698,14 +711,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), hintText: 'Tu usuario'),
                   ),
                   const SizedBox(height: 16),
-                  const FieldLabel('Contraseña'),
+                  const FieldLabel('PIN de acceso'),
                   TextField(
                     controller: _password,
                     obscureText: _hidePassword,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    maxLength: 8,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
+                      counterText: '',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      hintText: 'Tu contraseña',
+                      hintText: 'Tu PIN numérico',
                       suffixIcon: IconButton(
                         onPressed: () => setState(() => _hidePassword = !_hidePassword),
                         icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
