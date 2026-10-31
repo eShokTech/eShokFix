@@ -43,6 +43,10 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Copy official logo into Flutter assets
+        run: |
+          mkdir -p assets
+          cp ../app/assets/eShokFixLogo.png assets/eShokFixLogo.png
       - name: Resolve dependencies
         run: flutter pub get
       - name: Analyze mobile app
