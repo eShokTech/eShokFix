@@ -240,3 +240,30 @@ El checkpoint de referencia sigue siendo:
 - Las ejecuciones Python anteriores fueron canceladas por concurrencia y fueron sustituidas por la ejecución exitosa indicada arriba.
 
 **Alcance de esta evidencia:** CI verde confirma que la suite Python existente pasó y que Flutter analizó y compiló el APK debug en GitHub Actions. No demuestra que todos los módulos estén integrados ni que la app haya pasado pruebas físicas de uso, sincronización real, voz, caja, impresoras, cámara o escenarios de red. El APK es un artefacto de compilación de la rama de auditoría, no debe etiquetarse como beta final.
+
+
+## Actualización de implementación incremental
+
+**Última revisión:** 2026-10-31
+
+Cambios añadidos después del cierre documental inicial:
+
+- app/services/normal_return_service.py: la finalización de devoluciones utiliza SAVEPOINT y revierte los efectos parciales cuando falla el cierre financiero, también con conexión suministrada por el llamador.
+- tests/test_normal_return_service.py: prueba de regresión que fuerza un fallo al cerrar la devolución y verifica que no queden operaciones, devoluciones, movimientos de caja o inventario parciales.
+- app/services/emme_service.py: primera capa de comandos permitidos de Emme. Incluye ayuda y búsqueda de expedientes, devuelve un resumen acotado y comprueba permisos. No ejecuta SQL libre, comandos del sistema ni mutaciones.
+- tests/test_emme_service.py: pruebas para permisos, búsqueda, minimización de datos y rechazo de instrucciones no reconocidas.
+- mobile/lib/theme/glass_theme.dart: tokens y tema UIGlass ligero para Flutter, sin blur costoso, con superficies blancas, lila/púrpura, bordes finos y navegación coherente.
+- mobile/lib/main.dart: adopta el tema compartido móvil.
+- mobile/test/theme/glass_theme_test.dart: pruebas de tema y renderizado.
+- .github/workflows/mobile.yml: incorpora flutter test al flujo de CI.
+- app/api/mobile_api.py: serializa en proceso las acciones móviles que usan clave de idempotencia para evitar que peticiones simultáneas de una misma instancia atraviesen a la vez la ventana de lectura-cache/mutación/guardado.
+
+### Límites que siguen abiertos
+
+- El bloqueo de idempotencia actual protege concurrencia dentro de un único proceso API. Una instalación multi-worker necesita una reserva transaccional en base de datos y una recuperación explícita de solicitudes interrumpidas antes de declararse segura para ese despliegue.
+- Emme tiene un motor de comandos seguro, pero todavía no está conectado al núcleo animado de la cabecera, captura de voz, reconocimiento de voz ni síntesis de voz. No se declara como asistente de voz terminado.
+- UIGlass móvil ya tiene tokens y tema global, pero faltan revisar y migrar las superficies particulares de todas las pantallas y compararlas con los componentes desktop congelados.
+- La sincronización móvil soporta acciones concretas de diagnóstico y transición de expedientes por endpoints específicos. El endpoint genérico de push sigue rechazando entidades no implementadas. No hay sincronización universal de clientes, equipos, inventario, ventas, caja, garantías y configuración.
+- La validación física de impresoras, cámara, micrófono, permisos Android, descubrimiento LAN y escenarios de recuperación offline requiere ejecución en equipos reales.
+
+Los workflows de CI disparados por estos commits deben estar en estado success sobre el HEAD actual antes de congelar la beta. Una compilación o análisis aislado no sustituye la prueba funcional completa.
