@@ -96,3 +96,36 @@ def test_second_return_only_allows_remaining_quantity(connection):
     assert inventory_service.get_inventory_item(item.id,connection).stock == pytest.approx(2)
     with pytest.raises(ValueError,match="ya fue devuelta por completo"):
         normal_return_service.get_returnable_sale(result["operation"].operation_number,connection=connection)
+
+
+
+def test_failed_return_rolls_back_all_side_effects_inside_caller_transaction(connection, monkeypatch):
+    item, result = _sale(connection)
+
+    def fail_close(*args, **kwargs):
+        raise RuntimeError("fallo simulado al cerrar devolución")
+
+    monkeypatch.setattr(normal_return_service.financial_service, "close_operation", fail_close)
+
+    with pytest.raises(RuntimeError, match="fallo simulado"):
+        normal_return_service.finalize_normal_return(
+            result["operation"].operation_number,
+            [{"sale_item_id": 1, "quantity": 1}],
+            reason="Prueba de atomicidad",
+            changed_by=1,
+            connection=connection,
+        )
+
+    assert connection.execute(
+        "SELECT COUNT(*) FROM financial_operations"
+    ).fetchone()[0] == 1
+    assert connection.execute(
+        "SELECT COUNT(*) FROM normal_sale_returns"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM normal_sale_return_items"
+    ).fetchone()[0] == 0
+    assert connection.execute(
+        "SELECT COUNT(*) FROM cash_movements"
+    ).fetchone()[0] == 1
+    assert inventory_service.get_inventory_item(item.id, connection).stock == pytest.approx(0)
