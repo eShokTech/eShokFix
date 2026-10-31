@@ -9,6 +9,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
 import 'data/offline_session.dart';
 import 'theme/glass_theme.dart';
+import 'ui/glass_ambience.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
@@ -25,7 +26,10 @@ class EShokFixMobileApp extends StatelessWidget {
       title: 'eShokFix',
       debugShowCheckedModeBanner: false,
       theme: buildMobileGlassTheme(),
-      home: const SessionGate(),
+      builder: (context, child) => FireflyOverlay(
+        child: child ?? const SizedBox.shrink(),
+      ),
+      home: const GlassStartupGate(child: SessionGate()),
     );
   }
 }
