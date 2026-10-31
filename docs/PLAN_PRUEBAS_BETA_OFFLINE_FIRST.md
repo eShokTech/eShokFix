@@ -24,6 +24,13 @@ eShokFix Desktop y eShokFix Mobile deben operar de forma autónoma. Cada instala
 - **Modo aislado:** Desktop y Mobile trabajan contra sus bases locales y retienen los eventos en outbox.
 - **Reencuentro:** cada par de instalaciones intercambia eventos pendientes y deltas desde un cursor durable.
 
+## Estado de implementación (2026-10-31)
+
+- F0 iniciado en la app Android: perfil de sesión verificada almacenado en Android Secure Storage y restauración offline limitada a 30 días desde la última validación online.
+- Un rechazo explícito 401/403 del servidor invalida la sesión local y no habilita el modo offline.
+- El modo offline se identifica visualmente al abrir la aplicación sin acceso al servidor.
+- F0 todavía requiere prueba física en Android; F1 y las fases posteriores permanecen pendientes.
+
 ## Orden de implementación
 
 ### F0. Acceso local sin servidor
