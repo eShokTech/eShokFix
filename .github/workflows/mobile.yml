@@ -7,12 +7,14 @@ on:
       - work/offline-first-plan
       - work/fidelidad
       - audit/arquitectura-emme-glassui-2026-10-30
+      - beta/0.1.0-integration
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
   pull_request:
     branches:
       - work/fidelidad
+      - beta/0.1.0-integration
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
