@@ -473,9 +473,13 @@ class _SessionGateState extends State<SessionGate> {
         } catch (error) {
           final rejectedByServer = error is ApiException &&
               (error.statusCode == 401 || error.statusCode == 403);
+          final connectivityFailure = error is SocketException ||
+              error is TimeoutException ||
+              error is http.ClientException ||
+              (error is ApiException && (error.statusCode ?? 0) >= 500);
           if (rejectedByServer) {
             await MobileApi.clearSession();
-          } else {
+          } else if (connectivityFailure) {
             final cachedUser = await MobileApi.savedUser();
             final canResume = await MobileApi.canResumeOffline();
             if (cachedUser != null && canResume) {
