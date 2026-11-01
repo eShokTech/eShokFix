@@ -1438,6 +1438,7 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late Future<Map<String, dynamic>> _detail;
   late Future<List<Map<String, dynamic>>> _evidence;
+  late Future<List<Map<String, dynamic>>> _timeline;
   Timer? _refreshTimer;
 
   @override
@@ -1445,6 +1446,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     super.initState();
     _detail = widget.api.orderDetail(widget.orderId);
     _evidence = widget.api.evidence(widget.orderId);
+    _timeline = widget.api.orderTimeline(widget.orderId);
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) return;
       setState(() { _detail = widget.api.orderDetail(widget.orderId); });
@@ -1601,6 +1603,47 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   final items = evidenceSnapshot.data!;
                   if (items.isEmpty) return const EmptyCard(icon: Icons.photo_library_outlined, title: 'Sin evidencia registrada', subtitle: 'Las fotos y archivos de este expediente aparecerán aquí.');
                   return Column(children: items.map((item) => EvidenceTile(item: item)).toList());
+                },
+              ),
+              const SizedBox(height: 22),
+              const SectionHeading(title: 'Línea de tiempo', subtitle: 'Historial de cambios registrado en el servidor'),
+              const SizedBox(height: 10),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _timeline,
+                builder: (context, timelineSnapshot) {
+                  if (timelineSnapshot.hasError) {
+                    return InlineNotice(message: _errorText(timelineSnapshot.error), isError: true);
+                  }
+                  if (!timelineSnapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Center(child: CircularProgressIndicator(color: purple)),
+                    );
+                  }
+                  final entries = timelineSnapshot.data!;
+                  if (entries.isEmpty) {
+                    return const EmptyCard(icon: Icons.history_rounded, title: 'Sin movimientos', subtitle: 'Todavía no hay cambios registrados.');
+                  }
+                  return Column(
+                    children: entries.map((entry) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: borderColor), borderRadius: BorderRadius.circular(15)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Icon(Icons.circle, color: purple, size: 10),
+                        const SizedBox(width: 10),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(entry['status']?.toString() ?? entry['action']?.toString() ?? 'Movimiento', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                          if ((entry['notes']?.toString() ?? '').trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(entry['notes'].toString(), style: const TextStyle(color: muted, fontSize: 12)),
+                          ],
+                          const SizedBox(height: 4),
+                          Text(entry['created_at']?.toString() ?? entry['changed_at']?.toString() ?? '', style: const TextStyle(color: muted, fontSize: 11)),
+                        ])),
+                      ]),
+                    )).toList(),
+                  );
                 },
               ),
               const SizedBox(height: 18),
