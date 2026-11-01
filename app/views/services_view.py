@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QInputDialog,
     QPushButton,
     QSizePolicy,
     QStackedWidget,
@@ -1105,6 +1106,20 @@ class ServicesView(QWidget):
 
         for action in get_available_actions(status):
             if action == "CANCELAR":
+                button = GlassButton(
+                    self.get_action_button_text(action),
+                    variant=GlassButton.DANGER,
+                )
+                button.setObjectName("dangerActionButton")
+                button.setCursor(Qt.CursorShape.PointingHandCursor)
+                button.setMinimumHeight(36)
+                button.setEnabled(has_permission(self.user, "services.cancel"))
+                if not button.isEnabled():
+                    button.setToolTip("Tu rol no tiene permiso para cancelar expedientes.")
+                button.clicked.connect(
+                    lambda checked=False, value=action: self.execute_status_action(value)
+                )
+                self.detail_status_actions_layout.addWidget(button)
                 continue
 
             if status == STATUS_LISTO and action == "INICIAR REPARACIÓN":
@@ -1314,7 +1329,10 @@ class ServicesView(QWidget):
         self.open_new_service(prefill_order=order)
 
     def execute_status_action(self, action):
-        if not self._ensure_action_permission("services.status.change", "cambiar estados de expedientes"):
+        is_cancel = str(action).strip().upper() == "CANCELAR"
+        required_permission = "services.cancel" if is_cancel else "services.status.change"
+        permission_label = "cancelar expedientes" if is_cancel else "cambiar estados de expedientes"
+        if not self._ensure_action_permission(required_permission, permission_label):
             return
         if "LISTO" in str(action).upper() or "READY" in str(action).upper():
             if not self._ensure_action_permission("services.mark_ready", "marcar reparaciones como listas para entrega"):
@@ -1334,6 +1352,23 @@ class ServicesView(QWidget):
         if selected_order is None:
             return
 
+        cancellation_reason = ""
+        if is_cancel:
+            cancellation_reason, accepted = QInputDialog.getMultiLineText(
+                self,
+                "Motivo de cancelación",
+                "Indica por qué se cancela este expediente:",
+            )
+            cancellation_reason = cancellation_reason.strip()
+            if not accepted:
+                return
+            if not cancellation_reason:
+                GlassMessageBox.warning(
+                    self, "Motivo obligatorio",
+                    "Debes indicar un motivo para cancelar el expediente.",
+                )
+                return
+
         visual = get_status_visual(
             selected_order.status
         )
@@ -1349,6 +1384,7 @@ class ServicesView(QWidget):
                 f"¿Deseas cambiar el estado de "
                 f"{format_order_code(selected_order.folio)} "
                 f"de {visual['label']} a {target_visual}?"
+                + (f"\n\nMotivo: {cancellation_reason}" if is_cancel else "")
             ),
             QMessageBox.Yes | QMessageBox.No,
             QMessageBox.Yes,
@@ -1361,6 +1397,8 @@ class ServicesView(QWidget):
             updated_order = apply_service_order_action(
                 selected_order.id,
                 action,
+                notes=(f"Cancelación: {cancellation_reason}" if is_cancel else ""),
+                changed_by=(self.user or {}).get("id"),
             )
 
         except Exception as error:

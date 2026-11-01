@@ -1845,15 +1845,62 @@ class NewServiceView(QWidget):
         if not self.selected_device_id:
             return
 
-        GlassMessageBox.information(
+        from app.services.service_order_service import get_service_orders
+        from app.services.warranty_service import get_current_warranty
+
+        orders = [
+            order for order in get_service_orders()
+            if order.device_id == self.selected_device_id
+        ]
+        orders.sort(
+            key=lambda order: (order.received_at or order.created_at or "", order.id or 0),
+            reverse=True,
+        )
+        if not orders:
+            GlassMessageBox.information(
+                self, "Historial del equipo",
+                "Este equipo todavía no tiene expedientes registrados.",
+            )
+            return
+
+        lines = []
+        for order in orders[:20]:
+            warranty = get_current_warranty(order.id)
+            warranty_text = "Sin garantía vigente"
+            if warranty:
+                warranty_text = (
+                    f"Garantía hasta {warranty.expires_at or 'fecha no disponible'}"
+                )
+            lines.append(
+                f"{order.folio} · {order.status}\n"
+                f"{order.failure_description or 'Servicio no especificado'}\n"
+                f"Recibido: {order.received_at or order.created_at or '—'} · "
+                f"{warranty_text}"
+            )
+
+        message = "\n\n".join(lines)
+        if len(orders) > 20:
+            message += f"\n\nSe muestran los 20 más recientes de {len(orders)} expedientes."
+
+        latest_order_id = orders[0].id
+        open_latest = GlassMessageBox.question(
             self,
             "Historial del equipo",
-            "Aquí se abrirá el Expediente completo:\n\n"
-            "• Información del cliente\n"
-            "• Historial de equipos reparados\n"
-            "• Garantía vigente → verde\n"
-            "• Garantía vencida → morado",
+            message + "\n\n¿Deseas abrir el expediente más reciente?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
         )
+        if open_latest == QMessageBox.StandardButton.Yes:
+            window = self.window()
+            services_page = getattr(window, "services_page", None)
+            if services_page is not None and hasattr(window, "change_page"):
+                window.change_page(2)
+                services_page.open_expediente_by_id(latest_order_id)
+            else:
+                GlassMessageBox.warning(
+                    self, "No se pudo abrir el expediente",
+                    "El módulo de Servicios no está disponible en esta ventana.",
+                )
 
     def next_page(self):
         if not self.validate_first_page():

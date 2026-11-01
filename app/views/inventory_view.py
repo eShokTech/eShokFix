@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMessageBox,
+    QInputDialog,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -21,6 +22,7 @@ from app.services.inventory_service import (
     MOVEMENT_OUT,
     adjust_inventory_stock,
     get_inventory_items,
+    set_inventory_item_active,
 )
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_card import GlassCard
@@ -342,7 +344,7 @@ class InventoryView(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        for column, width in {0:110, 2:140, 3:95, 4:85, 5:110, 6:110, 7:310}.items():
+        for column, width in {0:110, 2:140, 3:95, 4:85, 5:110, 6:110, 7:420}.items():
             self.table.setColumnWidth(column, width)
         self.table.setStyleSheet("""
             QTableWidget {
@@ -498,6 +500,13 @@ class InventoryView(QWidget):
             movement.setMinimumWidth(100)
             movement.setEnabled(has_permission(self.user, "inventory.stock.adjust"))
             movement.clicked.connect(lambda _checked=False, selected=item: self._open_movement(selected))
+            deactivate = GlassButton("Desactivar", variant=GlassButton.DANGER)
+            deactivate.setMinimumHeight(40)
+            deactivate.setMinimumWidth(92)
+            deactivate.setEnabled(has_permission(self.user, "inventory.product.deactivate"))
+            deactivate.clicked.connect(
+                lambda _checked=False, selected=item: self._set_item_active(selected, False)
+            )
             if not item.requires_inventory:
                 movement.setText("Sin stock")
                 movement.setEnabled(False)
@@ -505,10 +514,54 @@ class InventoryView(QWidget):
             action_layout.addWidget(edit)
             action_layout.addWidget(history)
             action_layout.addWidget(movement)
+            action_layout.addWidget(deactivate)
             self.table.setCellWidget(row, 7, action_host)
             self.table.setRowHeight(row, 56)
         self.empty_label.setVisible(not rows)
         self.table.setVisible(bool(rows))
+
+    def _set_item_active(self, item, active):
+        permission = "inventory.product.deactivate"
+        if not has_permission(self.user, permission):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para desactivar productos.",
+            )
+            return
+        action = "desactivar" if not active else "reactivar"
+        reason, accepted = QInputDialog.getText(
+            self,
+            "Motivo del cambio",
+            f"Indica el motivo para {action} «{item.name}»:",
+        )
+        reason = reason.strip()
+        if not accepted:
+            return
+        if not reason:
+            GlassMessageBox.warning(
+                self, "Motivo obligatorio",
+                "Debes indicar un motivo para conservar la trazabilidad.",
+            )
+            return
+        confirmation = GlassMessageBox.question(
+            self,
+            "Confirmar desactivación",
+            f"¿Deseas desactivar «{item.name}»? No se borrarán sus movimientos ni su historial.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if confirmation != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            user_id = self.user.get("id") if isinstance(self.user, dict) else getattr(self.user, "id", None)
+            set_inventory_item_active(
+                item.id, active, changed_by=user_id, reason=reason
+            )
+            self.refresh_data()
+        except Exception as exc:
+            GlassMessageBox.warning(
+                self, "No se pudo desactivar el producto", str(exc)
+            )
 
     def _selected_item(self):
         row = self.table.currentRow()

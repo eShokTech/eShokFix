@@ -24,7 +24,7 @@ PERMISSION_GROUPS = {
         ("services.technician.assign", "Asignar o cambiar al técnico responsable"),
         ("services.evidence.manage", "Agregar o modificar evidencias"),
         ("services.mark_ready", "Marcar una reparación como lista para entrega"),
-        ("services.cancel", "Cancelar un expediente (pendiente de implementar en la interfaz)"),
+        ("services.cancel", "Cancelar un expediente con motivo obligatorio y trazabilidad"),
         ("services.payment.collect", "Cobrar una reparación en POS"),
         ("services.promotion.apply", "Aplicar promociones predefinidas al cobro"),
         ("services.fidelity.apply", "Aplicar o retirar beneficios de Fidelidad en reparaciones"),
@@ -57,7 +57,7 @@ PERMISSION_GROUPS = {
         ("inventory.price.edit", "Modificar precios de venta del catálogo"),
         ("inventory.stock.adjust", "Registrar entradas, salidas o ajustes manuales de existencias"),
         ("inventory.category.manage", "Crear o administrar categorías"),
-        ("inventory.product.deactivate", "Desactivar productos del catálogo (pendiente de implementar)"),
+        ("inventory.product.deactivate", "Desactivar productos sin borrar su historial"),
         ("inventory.history.view", "Consultar historial de movimientos y cambios de precio"),
     ],
     "Caja y cortes": [

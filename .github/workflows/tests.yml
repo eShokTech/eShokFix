@@ -6,10 +6,12 @@ on:
       - main
       - work/fidelidad
       - work/atomicidad-pos-normal
+      - beta/desktop-100
   pull_request:
     branches:
       - main
       - work/fidelidad
+      - beta/desktop-100
 
 permissions:
   contents: read

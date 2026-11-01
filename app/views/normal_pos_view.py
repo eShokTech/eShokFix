@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QPushButton,
+    QInputDialog,
+    QMessageBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -28,7 +30,7 @@ from app.services.normal_pos_service import (
     finalize_normal_sale,
     prepare_normal_sale,
 )
-from app.services import commercial_rules_service
+from app.services import commercial_rules_service, pos_parked_ticket_service
 from app.views.normal_return_view import NormalReturnDialog
 from app.views.closed_ticket_view import show_closed_ticket_message
 from app.views.ticket_history_view import TicketHistoryDialog
@@ -824,33 +826,229 @@ class NormalPOSView(QWidget):
         )
 
     def _visual_change_ticket(self):
-        self._visual_message("F5 · Cambiar", "Aquí se intercambiará entre los tickets abiertos.")
+        tickets = pos_parked_ticket_service.list_parked_tickets()
+        if not tickets:
+            GlassMessageBox.information(self, "Tickets pendientes", "No hay tickets guardados.")
+            return
+        labels = [
+            f"{ticket['ticket_name']} · {ticket['item_count']} artículo(s) · "
+            f"{ticket['client_name'] or 'Cliente ocasional'} · {ticket['updated_at']}"
+            for ticket in tickets
+        ]
+        selected, ok = QInputDialog.getItem(
+            self, "Cambiar ticket", "Selecciona el ticket que deseas recuperar:",
+            labels, 0, False,
+        )
+        if not ok:
+            return
+        ticket = tickets[labels.index(selected)]
+        if self.cart:
+            answer = QMessageBox.question(
+                self, "Guardar ticket actual",
+                "El ticket actual tiene productos. ¿Deseas guardarlo antes de cambiar?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No |
+                QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Yes,
+            )
+            if answer == QMessageBox.StandardButton.Cancel:
+                return
+            if answer == QMessageBox.StandardButton.Yes:
+                name, accepted = QInputDialog.getText(
+                    self, "Guardar ticket actual", "Nombre del ticket:"
+                )
+                if not accepted:
+                    return
+                try:
+                    pos_parked_ticket_service.save_parked_ticket(
+                        self.cart, ticket_name=name, client_id=self.client_id,
+                        created_by=(self.user or {}).get("id") if isinstance(self.user, dict) else None,
+                    )
+                except Exception as exc:
+                    GlassMessageBox.warning(self, "No se pudo guardar", str(exc))
+                    return
+        self.cart = list(ticket["cart"])
+        self.client_id = ticket["client_id"]
+        client = get_client(self.client_id) if self.client_id else None
+        self.client_ref_label.setText(
+            f"Cliente: {client.name}" if client else "Cliente: Ocasional"
+        )
+        self.refresh_cart()
+        try:
+            pos_parked_ticket_service.delete_parked_ticket(ticket["id"])
+        except Exception as exc:
+            GlassMessageBox.warning(
+                self, "Ticket recuperado con aviso",
+                f"El ticket se cargó, pero no pudo retirarse de pendientes: {exc}",
+            )
 
     def _visual_park_ticket(self):
-        self._visual_message("F6 · Pendiente", "Aquí se guardará el ticket actual sin perder lo que ya tiene cargado.")
+        if not self.cart:
+            GlassMessageBox.information(self, "Ticket pendiente", "Agrega productos antes de guardar el ticket.")
+            return
+        name, accepted = QInputDialog.getText(
+            self, "Guardar ticket pendiente", "Nombre o referencia del ticket:"
+        )
+        if not accepted:
+            return
+        try:
+            pos_parked_ticket_service.save_parked_ticket(
+                self.cart, ticket_name=name, client_id=self.client_id,
+                created_by=(self.user or {}).get("id") if isinstance(self.user, dict) else None,
+            )
+            self.clear_cart()
+            self.client_id = None
+            self.client_ref_label.setText("Cliente: Ocasional")
+            GlassMessageBox.information(self, "Ticket guardado", "El ticket quedó guardado y puedes recuperarlo con F5.")
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo guardar el ticket", str(exc))
+
+    def _open_cash_movement(self, movement_type):
+        if not has_permission(self.user, "cash.movement.create"):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para registrar movimientos manuales de efectivo.",
+            )
+            return
+        window = self.window()
+        cash_view = getattr(window, "cash_page", None)
+        if cash_view is None or not hasattr(window, "change_page"):
+            GlassMessageBox.warning(
+                self, "Caja no disponible",
+                "No se pudo abrir el módulo de caja. Entra desde el menú principal.",
+            )
+            return
+        window.change_page(8)
+        cash_view._register_manual_cash(movement_type)
 
     def _visual_cash_in(self):
-        self._visual_message("F7 · Entradas", "Aquí se registrarán entradas de efectivo de caja.")
+        self._open_cash_movement("INGRESO")
 
     def _visual_cash_out(self):
-        self._visual_message("F8 · Salidas", "Aquí se registrarán salidas de efectivo de caja.")
+        self._open_cash_movement("SALIDA")
 
     def _visual_wholesale(self):
         self._visual_message("F11 · Mayoreo", "Aquí se aplicarán los precios de mayoreo configurados en Productos.")
 
     def _visual_delete_ticket(self):
-        self._visual_message("Eliminar ticket", "Aquí aparecerá la confirmación antes de eliminar un ticket pendiente.")
+        tickets = pos_parked_ticket_service.list_parked_tickets()
+        if not tickets:
+            GlassMessageBox.information(self, "Tickets pendientes", "No hay tickets guardados para eliminar.")
+            return
+        labels = [
+            f"{ticket['ticket_name']} · {ticket['item_count']} artículo(s) · "
+            f"{ticket['updated_at']}"
+            for ticket in tickets
+        ]
+        selected, ok = QInputDialog.getItem(
+            self, "Eliminar ticket pendiente", "Selecciona el ticket:",
+            labels, 0, False,
+        )
+        if not ok:
+            return
+        ticket = tickets[labels.index(selected)]
+        answer = QMessageBox.question(
+            self, "Confirmar eliminación",
+            f"¿Eliminar definitivamente '{ticket['ticket_name']}'? Esta acción no se puede deshacer.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            pos_parked_ticket_service.delete_parked_ticket(ticket["id"])
+            GlassMessageBox.information(self, "Ticket eliminado", "El ticket pendiente fue eliminado.")
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo eliminar", str(exc))
 
     def _visual_reprint(self):
-        self._visual_message("Reimprimir último ticket", "Aquí se reimprimirá el último ticket cerrado.")
+        if not has_permission(self.user, "pos.ticket.history"):
+            GlassMessageBox.warning(self, "Acción no permitida", "Tu rol no puede reimprimir tickets.")
+            return
+        try:
+            from app.services.ticket_history_service import search_ticket_history
+            records = search_ticket_history(operation_type="VENTA", limit=1)
+            if not records:
+                GlassMessageBox.information(self, "Reimpresión", "Todavía no hay ventas cerradas para reimprimir.")
+                return
+            record = records[0]
+            from app.services.ticket_service import print_ticket
+            print_ticket(record["id"])
+            GlassMessageBox.information(
+                self, "Ticket enviado",
+                f"Se envió a impresión la venta {record['operation_number']}.",
+            )
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo imprimir", str(exc))
+
     def open_common_product(self):
-        GlassMessageBox.information(
-            self,
-            "Producto común",
-            "Este espacio queda preparado para vender un producto que no esté "
-            "registrado en el catálogo. La captura completa se habilitará en "
-            "el siguiente bloque del POS Normal.",
+        if not has_permission(self.user, "pos.sale.create"):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para agregar productos a una venta.",
+            )
+            return
+
+        dialog = GlassDialog(self, "Producto rápido")
+        dialog.setModal(True)
+        dialog.resize(480, 360)
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(24, 22, 24, 20)
+        root.setSpacing(12)
+
+        title = QLabel("Agregar producto no inventariable")
+        title.setStyleSheet("color:#292532;font-size:21px;font-weight:800;")
+        root.addWidget(title)
+        hint = QLabel(
+            "Crea un concepto vendible sin afectar existencias. "
+            "Quedará guardado en el catálogo para volver a utilizarlo."
         )
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#756A85;font-size:12px;")
+        root.addWidget(hint)
+
+        name_input = QLineEdit()
+        name_input.setPlaceholderText("Nombre del producto o concepto")
+        root.addWidget(name_input)
+
+        price_input = QDoubleSpinBox()
+        price_input.setRange(0.01, 999999999)
+        price_input.setDecimals(2)
+        price_input.setPrefix("$ ")
+        price_input.setValue(1.00)
+        root.addWidget(price_input)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.clicked.connect(dialog.reject)
+        save = GlassButton("Crear y agregar", variant=GlassButton.PRIMARY)
+        save.clicked.connect(dialog.accept)
+        footer.addWidget(cancel)
+        footer.addWidget(save)
+        root.addLayout(footer)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = name_input.text().strip()
+        if not name:
+            GlassMessageBox.warning(self, "Falta el nombre", "Escribe el nombre del producto.")
+            return
+        try:
+            from app.services.inventory_service import create_inventory_item
+            item = create_inventory_item(
+                name=name,
+                category="GENERAL",
+                stock=0,
+                minimum_stock=0,
+                unit_cost=0,
+                sale_price=price_input.value(),
+                description="Producto rápido creado desde POS",
+                requires_inventory=False,
+                changed_by=(self.user or {}).get("id") if isinstance(self.user, dict) else None,
+            )
+            self.add_item(item)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo crear el producto", str(exc))
 
     def refresh_products(self):
         # Compatibilidad con el flujo anterior. El POS actual ya no usa
