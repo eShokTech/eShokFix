@@ -133,7 +133,13 @@ def finalize_normal_return(
     if owns:
         connection = get_connection()
 
+    savepoint_created = False
     try:
+        # Mantiene la devolución atómica incluso cuando la conexión pertenece al llamador.
+        if not owns and not connection.in_transaction:
+            connection.execute("BEGIN")
+        connection.execute("SAVEPOINT normal_return_finalize")
+        savepoint_created = True
         sale = get_returnable_sale(original_operation_number, connection=connection)
         by_id = {item.sale_item_id: item for item in sale["items"]}
         clean = []
@@ -299,6 +305,8 @@ def finalize_normal_return(
                 connection=connection,
             )
 
+        connection.execute("RELEASE SAVEPOINT normal_return_finalize")
+        savepoint_created = False
         if owns:
             connection.commit()
         return {
@@ -309,6 +317,10 @@ def finalize_normal_return(
             "reason": reason,
         }
     except Exception:
+        if savepoint_created:
+            connection.execute("ROLLBACK TO SAVEPOINT normal_return_finalize")
+            connection.execute("RELEASE SAVEPOINT normal_return_finalize")
+            savepoint_created = False
         if owns:
             connection.rollback()
         raise
