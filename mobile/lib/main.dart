@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
@@ -44,6 +45,8 @@ class MobileApi {
   static const _urlKey = 'mobile_api_url';
   static const _userKey = 'mobile_cached_user';
   static const _verifiedAtKey = 'mobile_last_verified_at';
+  static const _deviceIdKey = 'mobile_installation_id';
+  static const _deviceAuthorizationKey = 'mobile_device_authorization';
   bool offlineSession = false;
 
   static Future<String?> savedToken() => _storage.read(key: _tokenKey);
@@ -127,10 +130,28 @@ class MobileApi {
   }
   static Future<String?> savedUrl() => _storage.read(key: _urlKey);
 
+  /// Persists only device identity and connection preference, never an active
+  /// interactive session. Every cold start returns to the credential screen.
+  static Future<String> installationId() async {
+    final existing = await _storage.read(key: _deviceIdKey);
+    if (existing != null && existing.length >= 32) return existing;
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    final generated = base64Url.encode(bytes).replaceAll('=', '');
+    await _storage.write(key: _deviceIdKey, value: generated);
+    return generated;
+  }
+
   static Future<void> saveSession(
-      String url, String accessToken, Map<String, dynamic> user) async {
+      String url, String accessToken, Map<String, dynamic> user,
+      {Map<String, dynamic>? device}) async {
     await _storage.write(key: _urlKey, value: _cleanUrl(url));
-    await _storage.write(key: _tokenKey, value: accessToken);
+    // accessToken is intentionally memory-only. It is not restored after the
+    // process exits, so Android always asks for credentials on a cold start.
+    await _storage.delete(key: _tokenKey);
+    if (device != null) {
+      await _storage.write(key: _deviceAuthorizationKey, value: jsonEncode(device));
+    }
     await saveVerifiedUser(user);
   }
 
@@ -190,12 +211,16 @@ class MobileApi {
         .post(
           _uri('/v1/auth/login'),
           headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({'username': username.trim(), 'password': password}),
+          body: jsonEncode({
+            'username': username.trim(),
+            'password': password,
+            'device_id': await installationId(),
+          }),
         )
         .timeout(const Duration(seconds: 12));
     final body = _decode(response);
     if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'No se pudo iniciar sesión.'));
+      throw ApiException(_message(body, 'No se pudo iniciar sesión.'), statusCode: response.statusCode);
     }
     final accessToken = body['access_token'] as String?;
     final user = body['user'];
@@ -204,7 +229,9 @@ class MobileApi {
     }
     token = accessToken;
     final userData = Map<String, dynamic>.from(user);
-    await saveSession(baseUrl, accessToken, userData);
+    final device = body['device'];
+    await saveSession(baseUrl, accessToken, userData,
+        device: device is Map ? Map<String, dynamic>.from(device) : null);
     offlineSession = false;
     return userData;
   }
@@ -465,38 +492,12 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> _restoreSession() async {
-    try {
-      final token = await MobileApi.savedToken();
-      final url = await MobileApi.savedUrl();
-      if (token != null && url != null && url.isNotEmpty) {
-        final api = MobileApi(url, token: token);
-        try {
-          final user = await api.me();
-          if (mounted) setState(() { _api = api; _user = user; });
-        } catch (error) {
-          final rejectedByServer = error is ApiException &&
-              (error.statusCode == 401 || error.statusCode == 403);
-          final connectivityFailure = error is SocketException ||
-              error is TimeoutException ||
-              error is http.ClientException ||
-              (error is ApiException && (error.statusCode ?? 0) >= 500);
-          if (rejectedByServer) {
-            await MobileApi.clearSession();
-          } else if (connectivityFailure) {
-            final cachedUser = await MobileApi.savedUser();
-            final canResume = await MobileApi.canResumeOffline();
-            if (cachedUser != null && canResume) {
-              api.offlineSession = true;
-              if (mounted) {
-                setState(() { _api = api; _user = cachedUser; });
-              }
-            }
-          }
-        }
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    // A remembered device is not a remembered user session. The installation
+    // ID and server authorization survive, but credentials are requested on
+    // every cold start. An already-running session may continue using cached
+    // records during a temporary network interruption.
+    await MobileApi.savedUrl();
+    if (mounted) setState(() => _loading = false);
   }
 
   void _onLogin(MobileApi api, Map<String, dynamic> user) {
