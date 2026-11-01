@@ -174,3 +174,29 @@ No guardar contraseñas en texto claro. Los tokens de sesión deben ser de corta
 - `mobile/lib/data/offline_store.dart`
 - `mobile/pubspec.yaml`
 - `docs/PLAN_PRUEBAS_BETA_OFFLINE_FIRST.md`
+
+## Avance de implementación al 2026-11-01
+
+### Fase 1: autenticación y autorización del dispositivo
+- [x] ID persistente de instalación en Android Secure Storage.
+- [x] Solicitud de credenciales en cada arranque en frío.
+- [x] Registro/renovación técnica de dispositivo por 30 días al iniciar sesión.
+- [x] Token vinculado al dispositivo y validación de expiración/revocación en cada petición autenticada.
+- [x] Migración 051_mobile_device_authorization.sql.
+- [ ] Validación automatizada completa y prueba física PC ↔ Android.
+- [ ] Integración con licencia comercial y política de cantidad de dispositivos.
+
+### Fase 2: primera expansión de consulta técnica
+- [x] Listado y búsqueda paginada de clientes.
+- [x] Ficha de cliente con sus equipos activos.
+- [x] Listado de equipos con datos no sensibles.
+- [x] Detalle de equipo con IMEI/serie solo en consulta específica; nunca se entrega la nota de contraseña desde la API móvil.
+- [x] Línea de tiempo de estados del expediente.
+- [x] Pruebas añadidas para privacidad de listas y timeline.
+- [ ] Alta/edición/archivo de clientes y equipos desde Android.
+- [ ] Captura de evidencia desde cámara/galería y carga segura al servidor.
+- [ ] Consulta y operación del centro de garantías.
+- [ ] Pantallas móviles conectadas a estos endpoints.
+
+### Estado real
+Los endpoints de clientes, equipos y timeline ya están en app/api/mobile_api.py. Esto no significa que las pantallas Android estén conectadas ni que la fase técnica esté terminada. POS, inventario, caja, reportes, administración, sincronización de escritura y periféricos siguen pendientes. No distribuir como beta funcional hasta ejecutar CI y pruebas reales en el A26 5G y validar los datos compartidos con Desktop.
