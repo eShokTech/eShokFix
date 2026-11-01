@@ -56,7 +56,7 @@ Estas marcas son pistas verificables, no autorización para duplicar funciones. 
 - [ ] Confirmar estrategia de backup y recuperación de SQLite antes de beta.
 
 ### PC-1. Expedientes y operación técnica
-- [ ] Revisar ciclo completo: alta de cliente/equipo, expediente, diagnóstico, cotización, anticipo, estados, evidencia, entrega y garantía.
+- [ ] Revisar ciclo completo: alta de cliente/equipo, expediente, diagnóstico, cotización, anticipo, estados, evidencia, entrega y garantía. El botón de historial del equipo ya consulta expedientes reales, estado y garantía vigente, y permite abrir el más reciente.
 - [x] Implementar cancelación segura desde Servicios: estado permitido por el servicio de dominio, permiso específico, motivo obligatorio, confirmación y usuario responsable en historial. [ ] Validar tratamiento de anticipos/operaciones vinculadas en pruebas integrales.
 - [ ] Verificar múltiples reparaciones, piezas del cliente, piezas externas, asignación de técnico y POS técnico.
 - [ ] Verificar correcciones técnicas cerradas mediante reversión/corrección auditable, nunca sobrescritura silenciosa.
