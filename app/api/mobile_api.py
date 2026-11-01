@@ -91,10 +91,10 @@ def _register_or_renew_device(user_id: int, device_id: str) -> dict[str, Any]:
     connection = get_connection()
     try:
         row = connection.execute(
-            "SELECT user_id, revoked_at FROM mobile_devices WHERE device_id = ?",
-            (device_id,),
+            "SELECT revoked_at FROM mobile_devices WHERE device_id = ? AND user_id = ?",
+            (device_id, int(user_id)),
         ).fetchone()
-        if row is not None and (int(row[0]) != int(user_id) or row[1] is not None):
+        if row is not None and row[0] is not None:
             raise HTTPException(status_code=403, detail="Este dispositivo no está autorizado para esta cuenta.")
         connection.execute(
             """
