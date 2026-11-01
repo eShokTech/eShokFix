@@ -57,7 +57,7 @@ Estas marcas son pistas verificables, no autorización para duplicar funciones. 
 
 ### PC-1. Expedientes y operación técnica
 - [ ] Revisar ciclo completo: alta de cliente/equipo, expediente, diagnóstico, cotización, anticipo, estados, evidencia, entrega y garantía.
-- [ ] Implementar cancelación segura de expediente: estado permitido, motivo obligatorio, permiso, auditoría y tratamiento correcto de anticipos/operaciones vinculadas.
+- [x] Implementar cancelación segura desde Servicios: estado permitido por el servicio de dominio, permiso específico, motivo obligatorio, confirmación y usuario responsable en historial. [ ] Validar tratamiento de anticipos/operaciones vinculadas en pruebas integrales.
 - [ ] Verificar múltiples reparaciones, piezas del cliente, piezas externas, asignación de técnico y POS técnico.
 - [ ] Verificar correcciones técnicas cerradas mediante reversión/corrección auditable, nunca sobrescritura silenciosa.
 
@@ -71,7 +71,7 @@ Estas marcas son pistas verificables, no autorización para duplicar funciones. 
 
 ### PC-3. Caja y finanzas
 - [ ] Verificar pagos mixtos, monedas, tipo de cambio histórico, cambio, referencias y métodos.
-- [ ] Verificar conciliación de movimientos y cortes con ventas, reparaciones, devoluciones y reversos.
+- [ ] Verificar conciliación de movimientos y cortes con ventas, reparaciones, devoluciones y reversos. F7/F8 del POS ahora abren el registro real de entradas/salidas del módulo Caja.
 - [ ] Implementar reapertura/corrección de corte con permiso, motivo, trazabilidad y recálculo consistente, sin borrar el corte anterior.
 - [ ] Verificar cierres parciales, diferencia de caja y reportes financieros.
 
