@@ -344,7 +344,7 @@ class InventoryView(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(False)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        for column, width in {0:110, 2:140, 3:95, 4:85, 5:110, 6:110, 7:310}.items():
+        for column, width in {0:110, 2:140, 3:95, 4:85, 5:110, 6:110, 7:420}.items():
             self.table.setColumnWidth(column, width)
         self.table.setStyleSheet("""
             QTableWidget {
