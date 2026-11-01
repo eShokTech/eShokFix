@@ -575,3 +575,75 @@ def test_revoked_device_cannot_continue_using_existing_token(mobile_client):
         headers={"Authorization": f"Bearer {token}"},
     )
     assert response.status_code == 403
+
+
+
+def test_mobile_lists_clients_without_leaking_internal_notes(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "INSERT INTO clients (name, phone, notes) VALUES (?, ?, ?)",
+            ("Cliente API", "8991112233", "Nota privada"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/clients?q=Cliente%20API",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert body["items"][0]["name"] == "Cliente API"
+    assert "notes" not in body["items"][0]
+
+
+def test_mobile_device_list_does_not_expose_imei_or_password_note(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        client_id = connection.execute(
+            "INSERT INTO clients (name) VALUES (?)", ("Cliente equipo",)
+        ).lastrowid
+        connection.execute(
+            """
+            INSERT INTO devices (client_id, brand, model, imei, password_note)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (client_id, "Samsung", "A26", "IMEI-SECRETO", "PIN-SECRETO"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        f"/v1/devices?client_id={client_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["model"] == "A26"
+    assert "imei" not in item
+    assert "password_note" not in item
+
+
+def test_mobile_order_timeline_returns_status_history(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+
+    response = mobile_client.get(
+        f"/v1/orders/{order_id}/timeline",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["order_id"] == order_id
+    assert body["items"]
+    assert body["items"][0]["status"] == "DIAGNÓSTICO"
