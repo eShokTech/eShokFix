@@ -438,3 +438,227 @@ def test_idempotency_key_cannot_be_reused_for_different_action(mobile_client):
 
     assert first.status_code == 200
     assert second.status_code == 409
+
+
+def test_login_registers_and_renews_stable_mobile_device(mobile_client):
+    device_id = "A" * 43
+    first = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+
+    assert first.status_code == 200
+    device = first.json()["device"]
+    assert device["device_id"] == device_id
+    assert device["authorized"] is True
+    assert device["authorization_days"] == 30
+    first_expiry = device["expires_at"]
+
+    second = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+
+    assert second.status_code == 200
+    assert second.json()["device"]["device_id"] == device_id
+    assert second.json()["device"]["expires_at"] >= first_expiry
+
+
+def test_same_mobile_installation_can_be_used_by_multiple_staff_accounts(mobile_client):
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            """
+            INSERT INTO users (username, password_hash, role, active, must_change_password)
+            VALUES (?, ?, 'ADMIN', 1, 0)
+            """,
+            ("admin-prueba", hash_password("OtraClaveSegura-2026!")),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    device_id = "B" * 43
+    first = mobile_client.post(
+        "/v1/auth/login",
+        json={"username": "tecnico", "password": "ClaveSegura-2026!", "device_id": device_id},
+    )
+    second = mobile_client.post(
+        "/v1/auth/login",
+        json={"username": "admin-prueba", "password": "OtraClaveSegura-2026!", "device_id": device_id},
+    )
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["device"]["device_id"] == device_id
+
+
+def test_login_without_device_id_remains_backward_compatible(mobile_client):
+    response = mobile_client.post(
+        "/v1/auth/login",
+        json={"username": "tecnico", "password": "ClaveSegura-2026!"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["device"] is None
+
+
+def test_device_authorization_expiry_blocks_existing_bearer_token(mobile_client):
+    from app.database.database import get_connection
+
+    device_id = "C" * 43
+    login = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "UPDATE mobile_devices SET expires_at = ? WHERE device_id = ?",
+            ("2000-01-01T00:00:00+00:00", device_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+    assert "venció o fue revocada" in response.json()["detail"]
+
+
+def test_revoked_device_cannot_continue_using_existing_token(mobile_client):
+    from app.database.database import get_connection
+
+    device_id = "D" * 43
+    login = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "UPDATE mobile_devices SET revoked_at = ? WHERE device_id = ?",
+            ("2026-11-01T00:00:00+00:00", device_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+
+
+
+def test_mobile_lists_clients_without_leaking_internal_notes(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "INSERT INTO clients (name, phone, notes) VALUES (?, ?, ?)",
+            ("Cliente API", "8991112233", "Nota privada"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/clients?q=Cliente%20API",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total"] == 1
+    assert body["items"][0]["name"] == "Cliente API"
+    assert "notes" not in body["items"][0]
+
+
+def test_mobile_device_list_does_not_expose_imei_or_password_note(mobile_client):
+    token = _login(mobile_client)
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        client_id = connection.execute(
+            "INSERT INTO clients (name) VALUES (?)", ("Cliente equipo",)
+        ).lastrowid
+        connection.execute(
+            """
+            INSERT INTO devices (client_id, brand, model, imei, password_note)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (client_id, "Samsung", "A26", "IMEI-SECRETO", "PIN-SECRETO"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        f"/v1/devices?client_id={client_id}",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    item = response.json()["items"][0]
+    assert item["model"] == "A26"
+    assert "imei" not in item
+    assert "password_note" not in item
+
+
+def test_mobile_order_timeline_returns_status_history(mobile_client):
+    token = _login(mobile_client)
+    order_id = _create_mobile_test_order()
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            """
+            INSERT INTO service_order_status_history
+                (service_order_id, status, changed_by, notes)
+            VALUES (?, ?, ?, ?)
+            """,
+            (order_id, "DIAGNÓSTICO", 1, "Registro de prueba"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        f"/v1/orders/{order_id}/timeline",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert body["order_id"] == order_id
+    assert body["items"]
+    assert body["items"][0]["status"] == "DIAGNÓSTICO"

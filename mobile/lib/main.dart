@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
+import 'data/offline_session.dart';
 import 'theme/glass_theme.dart';
+import 'ui/glass_ambience.dart';
 import 'package:http/http.dart' as http;
 
 void main() {
@@ -22,7 +27,7 @@ class EShokFixMobileApp extends StatelessWidget {
       title: 'eShokFix',
       debugShowCheckedModeBanner: false,
       theme: buildMobileGlassTheme(),
-      home: const SessionGate(),
+      home: const GlassStartupGate(child: SessionGate()),
     );
   }
 }
@@ -38,6 +43,11 @@ class MobileApi {
   static const _storage = FlutterSecureStorage();
   static const _tokenKey = 'mobile_access_token';
   static const _urlKey = 'mobile_api_url';
+  static const _userKey = 'mobile_cached_user';
+  static const _verifiedAtKey = 'mobile_last_verified_at';
+  static const _deviceIdKey = 'mobile_installation_id';
+  static const _deviceAuthorizationKey = 'mobile_device_authorization';
+  bool offlineSession = false;
 
   static Future<String?> savedToken() => _storage.read(key: _tokenKey);
 
@@ -120,13 +130,69 @@ class MobileApi {
   }
   static Future<String?> savedUrl() => _storage.read(key: _urlKey);
 
-  static Future<void> saveSession(String url, String accessToken) async {
+  /// Persists only device identity and connection preference, never an active
+  /// interactive session. Every cold start returns to the credential screen.
+  static Future<String> installationId() async {
+    final existing = await _storage.read(key: _deviceIdKey);
+    if (existing != null && existing.length >= 32) return existing;
+    final random = math.Random.secure();
+    final bytes = List<int>.generate(32, (_) => random.nextInt(256));
+    final generated = base64Url.encode(bytes).replaceAll('=', '');
+    await _storage.write(key: _deviceIdKey, value: generated);
+    return generated;
+  }
+
+  static Future<void> saveSession(
+      String url, String accessToken, Map<String, dynamic> user,
+      {Map<String, dynamic>? device}) async {
     await _storage.write(key: _urlKey, value: _cleanUrl(url));
-    await _storage.write(key: _tokenKey, value: accessToken);
+    // accessToken is intentionally memory-only. It is not restored after the
+    // process exits, so Android always asks for credentials on a cold start.
+    await _storage.delete(key: _tokenKey);
+    if (device != null) {
+      await _storage.write(key: _deviceAuthorizationKey, value: jsonEncode(device));
+    }
+    await saveVerifiedUser(user);
+  }
+
+  static Future<void> saveVerifiedUser(Map<String, dynamic> user) async {
+    await _storage.write(key: _userKey, value: jsonEncode(user));
+    await _storage.write(
+      key: _verifiedAtKey,
+      value: DateTime.now().toUtc().toIso8601String(),
+    );
+  }
+
+  static Future<Map<String, dynamic>?> savedUser() async {
+    final raw = await _storage.read(key: _userKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) return Map<String, dynamic>.from(decoded);
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+    return null;
+  }
+
+  static Future<bool> canResumeOffline() async {
+    final raw = await _storage.read(key: _verifiedAtKey);
+    if (raw == null || raw.isEmpty) return false;
+    try {
+      return OfflineSessionPolicy.canResume(
+        lastVerifiedAt: DateTime.parse(raw),
+      );
+    } on FormatException {
+      return false;
+    }
   }
 
   static Future<void> clearSession() async {
     await _storage.delete(key: _tokenKey);
+    await _storage.delete(key: _userKey);
+    await _storage.delete(key: _verifiedAtKey);
   }
 
   static String _cleanUrl(String value) =>
@@ -145,12 +211,16 @@ class MobileApi {
         .post(
           _uri('/v1/auth/login'),
           headers: const {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({'username': username.trim(), 'password': password}),
+          body: jsonEncode({
+            'username': username.trim(),
+            'password': password,
+            'device_id': await installationId(),
+          }),
         )
         .timeout(const Duration(seconds: 12));
     final body = _decode(response);
     if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'No se pudo iniciar sesión.'));
+      throw ApiException(_message(body, 'No se pudo iniciar sesión.'), statusCode: response.statusCode);
     }
     final accessToken = body['access_token'] as String?;
     final user = body['user'];
@@ -158,8 +228,12 @@ class MobileApi {
       throw ApiException('El servidor respondió con un formato inesperado.');
     }
     token = accessToken;
-    await saveSession(baseUrl, accessToken);
-    return Map<String, dynamic>.from(user);
+    final userData = Map<String, dynamic>.from(user);
+    final device = body['device'];
+    await saveSession(baseUrl, accessToken, userData,
+        device: device is Map ? Map<String, dynamic>.from(device) : null);
+    offlineSession = false;
+    return userData;
   }
 
   Future<Map<String, dynamic>> me() async {
@@ -168,8 +242,13 @@ class MobileApi {
         .timeout(const Duration(seconds: 12));
     final body = _decode(response);
     if (response.statusCode != 200) {
-      throw ApiException(_message(body, 'La sesión venció. Inicia sesión de nuevo.'));
+      throw ApiException(
+        _message(body, 'La sesión venció. Inicia sesión de nuevo.'),
+        statusCode: response.statusCode,
+      );
     }
+    offlineSession = false;
+    await saveVerifiedUser(body);
     return body;
   }
 
@@ -240,6 +319,71 @@ class MobileApi {
       if (cached != null) return cached;
       rethrow;
     }
+  }
+
+
+  Future<List<Map<String, dynamic>>> clients({String query = ''}) async {
+    final response = await http.get(
+      _uri('/v1/clients', query.isEmpty ? null : {'q': query, 'page_size': '100'}),
+      headers: _headers,
+    ).timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudieron cargar los clientes.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> clientDetail(int id) async {
+    final response = await http.get(_uri('/v1/clients/$id'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo abrir el cliente.'), statusCode: response.statusCode);
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> devices({String query = '', int? clientId}) async {
+    final params = <String, String>{'page_size': '100'};
+    if (query.trim().isNotEmpty) params['q'] = query.trim();
+    if (clientId != null) params['client_id'] = '$clientId';
+    final response = await http.get(_uri('/v1/devices', params), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudieron cargar los equipos.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> deviceDetail(int id) async {
+    final response = await http.get(_uri('/v1/devices/$id'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo abrir el equipo.'), statusCode: response.statusCode);
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> orderTimeline(int id) async {
+    final response = await http.get(_uri('/v1/orders/$id/timeline'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo cargar el historial.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
   }
 
   Future<int> syncPendingMutations() async {
@@ -387,8 +531,9 @@ class MobileApi {
 }
 
 class ApiException implements Exception {
-  const ApiException(this.message);
+  const ApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
   @override
   String toString() => message;
 }
@@ -412,19 +557,12 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> _restoreSession() async {
-    try {
-      final token = await MobileApi.savedToken();
-      final url = await MobileApi.savedUrl();
-      if (token != null && url != null && url.isNotEmpty) {
-        final api = MobileApi(url, token: token);
-        final user = await api.me();
-        if (mounted) setState(() { _api = api; _user = user; });
-      }
-    } catch (_) {
-      await MobileApi.clearSession();
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    // A remembered device is not a remembered user session. The installation
+    // ID and server authorization survive, but credentials are requested on
+    // every cold start. An already-running session may continue using cached
+    // records during a temporary network interruption.
+    await MobileApi.savedUrl();
+    if (mounted) setState(() => _loading = false);
   }
 
   void _onLogin(MobileApi api, Map<String, dynamic> user) {
@@ -591,7 +729,18 @@ class _LoginScreenState extends State<LoginScreen> {
                         borderRadius: BorderRadius.circular(26),
                         boxShadow: const [BoxShadow(color: Color(0x2C6C4AB6), blurRadius: 26, offset: Offset(0, 12))],
                       ),
-                      child: const Icon(Icons.handyman_rounded, color: Colors.white, size: 38),
+                      child: Padding(
+                        padding: const EdgeInsets.all(9),
+                        child: Image.asset(
+                          'assets/eShokFixLogo.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.handyman_rounded,
+                            color: Colors.white,
+                            size: 38,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 22),
@@ -629,14 +778,21 @@ class _LoginScreenState extends State<LoginScreen> {
                     decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), hintText: 'Tu usuario'),
                   ),
                   const SizedBox(height: 16),
-                  const FieldLabel('Contraseña'),
+                  const FieldLabel('PIN de acceso'),
                   TextField(
                     controller: _password,
                     obscureText: _hidePassword,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    maxLength: 8,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
+                      counterText: '',
                       prefixIcon: const Icon(Icons.lock_outline),
-                      hintText: 'Tu contraseña',
+                      hintText: 'Tu PIN numérico',
                       suffixIcon: IconButton(
                         onPressed: () => setState(() => _hidePassword = !_hidePassword),
                         icon: Icon(_hidePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined),
@@ -762,10 +918,41 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     final pages = [
       HomeTab(api: widget.api, user: widget.user, onOrders: () => setState(() => _index = 1)),
       OrdersTab(api: widget.api),
+      ClientsTab(api: widget.api),
       ProfileTab(api: widget.api, user: widget.user, baseUrl: widget.api.baseUrl, onLogout: widget.onLogout),
     ];
     return Scaffold(
-      body: SafeArea(child: IndexedStack(index: _index, children: pages)),
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (widget.api.offlineSession)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                color: const Color(0xFFFFF3D6),
+                child: const Row(
+                  children: [
+                    Icon(Icons.cloud_off_rounded, size: 17, color: Color(0xFF805A12)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'MODO SIN CONEXIÓN · Consultando los datos guardados en este teléfono.',
+                        style: TextStyle(
+                          color: Color(0xFF805A12),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: IndexedStack(index: _index, children: pages),
+            ),
+          ],
+        ),
+      ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (value) => setState(() => _index = value),
@@ -774,6 +961,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.grid_view_rounded), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Inicio'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'Órdenes'),
+          NavigationDestination(icon: Icon(Icons.people_outline_rounded), selectedIcon: Icon(Icons.people_rounded), label: 'Clientes'),
           NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Cuenta'),
         ],
       ),
@@ -915,6 +1103,237 @@ class _HomeTabState extends State<HomeTab> {
   }
 }
 
+
+class ClientsTab extends StatefulWidget {
+  const ClientsTab({super.key, required this.api});
+  final MobileApi api;
+
+  @override
+  State<ClientsTab> createState() => _ClientsTabState();
+}
+
+class _ClientsTabState extends State<ClientsTab> {
+  final _search = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _clients;
+
+  @override
+  void initState() {
+    super.initState();
+    _clients = widget.api.clients();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    setState(() => _clients = widget.api.clients(query: _search.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Clientes', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: ink, letterSpacing: -0.8)),
+            const SizedBox(height: 5),
+            const Text('Consulta clientes y sus equipos registrados.', style: TextStyle(color: muted, fontSize: 14)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _search,
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: 'Nombre, teléfono o número de cliente',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.arrow_forward_rounded)),
+              ),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _clients,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return EmptyCard(
+                  icon: Icons.people_outline_rounded,
+                  title: 'No se pudieron cargar los clientes',
+                  subtitle: _errorText(snapshot.error),
+                  actionLabel: 'Reintentar',
+                  onAction: _load,
+                );
+              }
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+              final items = snapshot.data!;
+              if (items.isEmpty) return const EmptyCard(icon: Icons.person_search_rounded, title: 'Sin resultados', subtitle: 'Prueba con otro nombre o teléfono.');
+              return RefreshIndicator(
+                color: purple,
+                onRefresh: () async => _load(),
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 9),
+                  itemBuilder: (context, index) {
+                    final client = items[index];
+                    return Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(17),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(17),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ClientDetailScreen(api: widget.api, clientId: client['id'] as int),
+                        )),
+                        child: Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(border: Border.all(color: borderColor), borderRadius: BorderRadius.circular(17)),
+                          child: Row(children: [
+                            Container(width: 43, height: 43, decoration: BoxDecoration(color: const Color(0xFFECE4FA), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.person_outline_rounded, color: purple)),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(client['name']?.toString() ?? 'Cliente', style: const TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 15)),
+                              const SizedBox(height: 4),
+                              Text(client['phone']?.toString().isNotEmpty == true ? client['phone'].toString() : 'Sin teléfono registrado', style: const TextStyle(color: muted, fontSize: 12)),
+                            ])),
+                            const Icon(Icons.chevron_right_rounded, color: muted),
+                          ]),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ClientDetailScreen extends StatefulWidget {
+  const ClientDetailScreen({super.key, required this.api, required this.clientId});
+  final MobileApi api;
+  final int clientId;
+
+  @override
+  State<ClientDetailScreen> createState() => _ClientDetailScreenState();
+}
+
+class _ClientDetailScreenState extends State<ClientDetailScreen> {
+  late Future<Map<String, dynamic>> _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _detail = widget.api.clientDetail(widget.clientId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ficha de cliente')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _detail,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir el cliente', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () => setState(() => _detail = widget.api.clientDetail(widget.clientId))),
+          ));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+          final client = snapshot.data!;
+          final devices = client['devices'] is List ? (client['devices'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DetailInfoCard(children: [
+                DetailLine(icon: Icons.person_outline_rounded, label: 'Cliente', value: client['name']?.toString() ?? 'Sin nombre'),
+                DetailLine(icon: Icons.phone_outlined, label: 'Teléfono', value: client['phone']?.toString() ?? 'Sin teléfono'),
+                DetailLine(icon: Icons.chat_outlined, label: 'WhatsApp', value: client['whatsapp']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.alternate_email_rounded, label: 'Correo', value: client['email']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.numbers_rounded, label: 'Número', value: client['client_number']?.toString() ?? 'N/D'),
+              ]),
+              const SizedBox(height: 22),
+              const SectionHeading(title: 'Equipos registrados', subtitle: 'Dispositivos asociados a este cliente'),
+              const SizedBox(height: 12),
+              if (devices.isEmpty) const EmptyCard(icon: Icons.phone_android_rounded, title: 'Sin equipos', subtitle: 'Este cliente todavía no tiene equipos activos.'),
+              ...devices.map((device) => Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: ListTile(
+                  tileColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: BorderSide(color: borderColor)),
+                  leading: const Icon(Icons.phone_iphone_rounded, color: purple),
+                  title: Text('${device['brand'] ?? ''} ${device['model'] ?? ''}'.trim(), style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
+                  subtitle: Text('Equipo #${device['client_device_number'] ?? '-'}'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => DeviceDetailScreen(api: widget.api, deviceId: device['id'] as int),
+                  )),
+                ),
+              )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class DeviceDetailScreen extends StatefulWidget {
+  const DeviceDetailScreen({super.key, required this.api, required this.deviceId});
+  final MobileApi api;
+  final int deviceId;
+
+  @override
+  State<DeviceDetailScreen> createState() => _DeviceDetailScreenState();
+}
+
+class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
+  late Future<Map<String, dynamic>> _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _detail = widget.api.deviceDetail(widget.deviceId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detalle del equipo')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _detail,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir el equipo', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () => setState(() => _detail = widget.api.deviceDetail(widget.deviceId))),
+          ));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+          final device = snapshot.data!;
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DetailInfoCard(children: [
+                DetailLine(icon: Icons.phone_iphone_rounded, label: 'Equipo', value: '${device['brand'] ?? ''} ${device['model'] ?? ''}'.trim()),
+                DetailLine(icon: Icons.palette_outlined, label: 'Color', value: device['color']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.qr_code_rounded, label: 'Número de serie', value: device['serial_number']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.tag_rounded, label: 'IMEI', value: device['imei']?.toString() ?? 'No disponible'),
+                DetailLine(icon: Icons.tag_rounded, label: 'IMEI 2', value: device['imei2']?.toString() ?? 'No disponible'),
+                DetailLine(icon: Icons.notes_rounded, label: 'Notas', value: device['notes']?.toString() ?? ''),
+              ]),
+              const SizedBox(height: 12),
+              const InlineNotice(message: 'Los datos identificadores se consultan únicamente al abrir la ficha del equipo y según los permisos del usuario.', isError: false),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class OrdersTab extends StatefulWidget {
   const OrdersTab({super.key, required this.api});
   final MobileApi api;
@@ -1019,6 +1438,7 @@ class OrderDetailScreen extends StatefulWidget {
 class _OrderDetailScreenState extends State<OrderDetailScreen> {
   late Future<Map<String, dynamic>> _detail;
   late Future<List<Map<String, dynamic>>> _evidence;
+  late Future<List<Map<String, dynamic>>> _timeline;
   Timer? _refreshTimer;
 
   @override
@@ -1026,6 +1446,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     super.initState();
     _detail = widget.api.orderDetail(widget.orderId);
     _evidence = widget.api.evidence(widget.orderId);
+    _timeline = widget.api.orderTimeline(widget.orderId);
     _refreshTimer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (!mounted) return;
       setState(() { _detail = widget.api.orderDetail(widget.orderId); });
@@ -1182,6 +1603,47 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   final items = evidenceSnapshot.data!;
                   if (items.isEmpty) return const EmptyCard(icon: Icons.photo_library_outlined, title: 'Sin evidencia registrada', subtitle: 'Las fotos y archivos de este expediente aparecerán aquí.');
                   return Column(children: items.map((item) => EvidenceTile(item: item)).toList());
+                },
+              ),
+              const SizedBox(height: 22),
+              const SectionHeading(title: 'Línea de tiempo', subtitle: 'Historial de cambios registrado en el servidor'),
+              const SizedBox(height: 10),
+              FutureBuilder<List<Map<String, dynamic>>>(
+                future: _timeline,
+                builder: (context, timelineSnapshot) {
+                  if (timelineSnapshot.hasError) {
+                    return InlineNotice(message: _errorText(timelineSnapshot.error), isError: true);
+                  }
+                  if (!timelineSnapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: Center(child: CircularProgressIndicator(color: purple)),
+                    );
+                  }
+                  final entries = timelineSnapshot.data!;
+                  if (entries.isEmpty) {
+                    return const EmptyCard(icon: Icons.history_rounded, title: 'Sin movimientos', subtitle: 'Todavía no hay cambios registrados.');
+                  }
+                  return Column(
+                    children: entries.map((entry) => Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: Colors.white, border: Border.all(color: borderColor), borderRadius: BorderRadius.circular(15)),
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Icon(Icons.circle, color: purple, size: 10),
+                        const SizedBox(width: 10),
+                        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(entry['status']?.toString() ?? entry['action']?.toString() ?? 'Movimiento', style: const TextStyle(fontWeight: FontWeight.w800, color: ink)),
+                          if ((entry['notes']?.toString() ?? '').trim().isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(entry['notes'].toString(), style: const TextStyle(color: muted, fontSize: 12)),
+                          ],
+                          const SizedBox(height: 4),
+                          Text(entry['created_at']?.toString() ?? entry['changed_at']?.toString() ?? '', style: const TextStyle(color: muted, fontSize: 11)),
+                        ])),
+                      ]),
+                    )).toList(),
+                  );
                 },
               ),
               const SizedBox(height: 18),

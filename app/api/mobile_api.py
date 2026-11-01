@@ -8,6 +8,7 @@ import mimetypes
 import secrets
 import time
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -18,8 +19,8 @@ from pydantic import BaseModel, Field
 
 from app.database.database import get_connection
 from app.services.auth_service import authenticate
-from app.services.client_service import get_client
-from app.services.device_service import get_device
+from app.services.client_service import get_client, search_clients
+from app.services.device_service import get_device, search_devices, get_devices_by_client
 from app.services.evidence_service import get_service_order_evidence
 from app.services.permission_service import has_permission
 from app.services.service_order_service import (
@@ -32,6 +33,7 @@ from app.services.service_order_service import (
     apply_service_order_action,
     get_service_order,
     search_service_orders,
+    get_service_order_status_history,
 )
 from app.services.diagnosis_service import save_service_diagnosis
 
@@ -72,6 +74,45 @@ _bearer = HTTPBearer(auto_error=False)
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
+    device_id: str | None = Field(default=None, min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+DEVICE_AUTHORIZATION_DAYS = 30
+
+
+def _register_or_renew_device(user_id: int, device_id: str) -> dict[str, Any]:
+    """Record a stable installation and renew its 30-day authorization lease.
+
+    This is device recognition, not a substitute for the account password or
+    for a future commercial license entitlement check.
+    """
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat()
+    expires_text = (now + timedelta(days=DEVICE_AUTHORIZATION_DAYS)).isoformat()
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT revoked_at FROM mobile_devices WHERE device_id = ? AND user_id = ?",
+            (device_id, int(user_id)),
+        ).fetchone()
+        if row is not None and row[0] is not None:
+            raise HTTPException(status_code=403, detail="Este dispositivo no está autorizado para esta cuenta.")
+        connection.execute(
+            """
+            INSERT INTO mobile_devices (device_id, user_id, first_seen_at, last_seen_at, expires_at, revoked_at)
+            VALUES (?, ?, ?, ?, ?, NULL)
+            ON CONFLICT(device_id, user_id) DO UPDATE SET
+                last_seen_at = excluded.last_seen_at,
+                expires_at = excluded.expires_at
+            """,
+            (device_id, int(user_id), now_text, now_text, expires_text),
+        )
+        connection.commit()
+        return {"device_id": device_id, "authorized": True,
+                "last_seen_at": now_text, "expires_at": expires_text,
+                "authorization_days": DEVICE_AUTHORIZATION_DAYS}
+    finally:
+        connection.close()
 
 
 def _b64url_encode(value: bytes) -> str:
@@ -114,7 +155,7 @@ def _get_signing_key() -> bytes:
         connection.close()
 
 
-def _issue_token(user_id: int) -> str:
+def _issue_token(user_id: int, device_id: str | None = None) -> str:
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
@@ -122,6 +163,7 @@ def _issue_token(user_id: int) -> str:
         "iat": now,
         "exp": now + TOKEN_TTL_SECONDS,
         "jti": secrets.token_urlsafe(12),
+        **({"device_id": device_id} if device_id else {}),
     }
     signing_input = (
         f"{_b64url_encode(json.dumps(header, separators=(',', ':')).encode())}."
@@ -195,6 +237,27 @@ def get_current_user(
             detail="La cuenta no está habilitada para esta sesión.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    device_id = payload.get("device_id")
+    if device_id:
+        now_text = datetime.now(timezone.utc).isoformat()
+        device_connection = get_connection()
+        try:
+            authorized_device = device_connection.execute(
+                """
+                SELECT 1 FROM mobile_devices
+                WHERE device_id = ? AND user_id = ?
+                  AND revoked_at IS NULL AND expires_at > ?
+                """,
+                (device_id, int(payload["sub"]), now_text),
+            ).fetchone()
+        finally:
+            device_connection.close()
+        if authorized_device is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="La autorización de este dispositivo venció o fue revocada. Inicia sesión para renovarla.",
+            )
 
     return {"id": row[0], "username": row[1], "role": row[2]}
 
@@ -274,7 +337,8 @@ def login(request: LoginRequest) -> dict[str, Any]:
             detail="Cambia tu contraseña desde eShokFix de escritorio antes de usar la app.",
         )
 
-    token = _issue_token(user["id"])
+    device = _register_or_renew_device(user["id"], request.device_id) if request.device_id else None
+    token = _issue_token(user["id"], request.device_id)
     return {
         "access_token": token,
         "token_type": "bearer",
@@ -284,6 +348,7 @@ def login(request: LoginRequest) -> dict[str, Any]:
             "username": user["username"],
             "role": user["role"],
         },
+        "device": device,
     }
 
 
@@ -345,6 +410,120 @@ def order_evidence(
         ],
     }
 
+
+
+
+# Clientes y equipos: lecturas móviles reutilizando los servicios de escritorio.
+# Los identificadores sensibles (IMEI, IMEI2 y notas de contraseña) se omiten
+# de las listas y solo se entregan en un detalle de equipo con permiso explícito.
+def _require_client_read(user: dict[str, Any]) -> None:
+    _require_any_permission(user, ("clients.create", "clients.edit", "clients.add_device"))
+
+
+@app.get("/v1/clients")
+def list_clients(
+    q: str = Query(default="", max_length=120),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    clients = search_clients(q.strip())
+    total = len(clients)
+    start = (page - 1) * page_size
+    return {
+        "items": [
+            {"id": item.id, "client_number": item.client_number,
+             "name": item.name, "phone": item.phone or "",
+             "whatsapp": item.whatsapp or "", "email": item.email or ""}
+            for item in clients[start:start + page_size]
+        ],
+        "page": page, "page_size": page_size, "total": total,
+    }
+
+
+@app.get("/v1/clients/{client_id}")
+def client_detail(
+    client_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    client = get_client(client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    devices = get_devices_by_client(client_id)
+    return {
+        "id": client.id, "client_number": client.client_number,
+        "name": client.name, "phone": client.phone or "",
+        "whatsapp": client.whatsapp or "", "email": client.email or "",
+        "notes": client.notes or "", "is_active": client.is_active,
+        "devices": [
+            {"id": item.id, "client_device_number": item.client_device_number,
+             "brand": item.brand or "", "model": item.model or "",
+             "color": item.color or "", "is_active": item.is_active}
+            for item in devices
+        ],
+    }
+
+
+@app.get("/v1/devices")
+def list_devices(
+    q: str = Query(default="", max_length=120),
+    client_id: int | None = Query(default=None, ge=1),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    devices = get_devices_by_client(client_id) if client_id else search_devices(q.strip())
+    if q.strip() and client_id:
+        needle = q.strip().casefold()
+        devices = [item for item in devices if needle in
+                   " ".join((item.brand, item.model, item.color)).casefold()]
+    total = len(devices)
+    start = (page - 1) * page_size
+    return {
+        "items": [
+            {"id": item.id, "client_id": item.client_id,
+             "client_device_number": item.client_device_number,
+             "brand": item.brand or "", "model": item.model or "",
+             "color": item.color or "", "is_active": item.is_active}
+            for item in devices[start:start + page_size]
+        ],
+        "page": page, "page_size": page_size, "total": total,
+    }
+
+
+@app.get("/v1/devices/{device_id}")
+def device_detail(
+    device_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not has_permission(user, "clients.add_device"):
+        raise HTTPException(status_code=403, detail="No tienes permiso para consultar el detalle del equipo.")
+    device = get_device(device_id)
+    if device is None:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+    return {
+        "id": device.id, "client_id": device.client_id,
+        "client_device_number": device.client_device_number,
+        "brand": device.brand or "", "model": device.model or "",
+        "color": device.color or "", "serial_number": device.serial_number or "",
+        "imei": device.imei or "", "imei2": device.imei2 or "",
+        "notes": device.notes or "",
+        "is_active": device.is_active,
+    }
+
+
+@app.get("/v1/orders/{order_id}/timeline")
+def order_timeline(
+    order_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    if get_service_order(order_id) is None:
+        raise HTTPException(status_code=404, detail="Expediente no encontrado.")
+    return {"order_id": order_id, "items": get_service_order_status_history(order_id)}
 
 
 class DiagnosisUpdateRequest(BaseModel):
