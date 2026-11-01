@@ -100,7 +100,7 @@ def _register_or_renew_device(user_id: int, device_id: str) -> dict[str, Any]:
             """
             INSERT INTO mobile_devices (device_id, user_id, first_seen_at, last_seen_at, expires_at, revoked_at)
             VALUES (?, ?, ?, ?, ?, NULL)
-            ON CONFLICT(device_id) DO UPDATE SET
+            ON CONFLICT(device_id, user_id) DO UPDATE SET
                 last_seen_at = excluded.last_seen_at,
                 expires_at = excluded.expires_at
             """,
