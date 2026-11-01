@@ -143,7 +143,9 @@ class NormalReturnDialog(GlassDialog):
                 total += amount
                 self.table.item(row, 4).setText(f"$ {amount:,.2f}")
         self.total.setText(f"DEVOLUCIÓN: $ {total:,.2f} MXN")
-        self.process.setEnabled(bool(self.sale and total > 0))
+        self.process.setEnabled(
+            bool(self.sale and total > 0 and has_permission(self.user, "pos.sale.return"))
+        )
 
     def finish(self):
         if not has_permission(self.user, "pos.sale.return"):
