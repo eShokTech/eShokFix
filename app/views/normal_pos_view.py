@@ -829,11 +829,29 @@ class NormalPOSView(QWidget):
     def _visual_park_ticket(self):
         self._visual_message("F6 · Pendiente", "Aquí se guardará el ticket actual sin perder lo que ya tiene cargado.")
 
+    def _open_cash_movement(self, movement_type):
+        if not has_permission(self.user, "cash.movement.create"):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para registrar movimientos manuales de efectivo.",
+            )
+            return
+        window = self.window()
+        cash_view = getattr(window, "cash_page", None)
+        if cash_view is None or not hasattr(window, "change_page"):
+            GlassMessageBox.warning(
+                self, "Caja no disponible",
+                "No se pudo abrir el módulo de caja. Entra desde el menú principal.",
+            )
+            return
+        window.change_page(8)
+        cash_view._register_manual_cash(movement_type)
+
     def _visual_cash_in(self):
-        self._visual_message("F7 · Entradas", "Aquí se registrarán entradas de efectivo de caja.")
+        self._open_cash_movement("INGRESO")
 
     def _visual_cash_out(self):
-        self._visual_message("F8 · Salidas", "Aquí se registrarán salidas de efectivo de caja.")
+        self._open_cash_movement("SALIDA")
 
     def _visual_wholesale(self):
         self._visual_message("F11 · Mayoreo", "Aquí se aplicarán los precios de mayoreo configurados en Productos.")
