@@ -19,8 +19,8 @@ from pydantic import BaseModel, Field
 
 from app.database.database import get_connection
 from app.services.auth_service import authenticate
-from app.services.client_service import get_client
-from app.services.device_service import get_device
+from app.services.client_service import get_client, search_clients
+from app.services.device_service import get_device, search_devices, get_devices_by_client
 from app.services.evidence_service import get_service_order_evidence
 from app.services.permission_service import has_permission
 from app.services.service_order_service import (
@@ -33,6 +33,7 @@ from app.services.service_order_service import (
     apply_service_order_action,
     get_service_order,
     search_service_orders,
+    get_service_order_status_history,
 )
 from app.services.diagnosis_service import save_service_diagnosis
 
@@ -409,6 +410,120 @@ def order_evidence(
         ],
     }
 
+
+
+
+# Clientes y equipos: lecturas móviles reutilizando los servicios de escritorio.
+# Los identificadores sensibles (IMEI, IMEI2 y notas de contraseña) se omiten
+# de las listas y solo se entregan en un detalle de equipo con permiso explícito.
+def _require_client_read(user: dict[str, Any]) -> None:
+    _require_any_permission(user, ("clients.create", "clients.edit", "clients.add_device"))
+
+
+@app.get("/v1/clients")
+def list_clients(
+    q: str = Query(default="", max_length=120),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    clients = search_clients(q.strip())
+    total = len(clients)
+    start = (page - 1) * page_size
+    return {
+        "items": [
+            {"id": item.id, "client_number": item.client_number,
+             "name": item.name, "phone": item.phone or "",
+             "whatsapp": item.whatsapp or "", "email": item.email or ""}
+            for item in clients[start:start + page_size]
+        ],
+        "page": page, "page_size": page_size, "total": total,
+    }
+
+
+@app.get("/v1/clients/{client_id}")
+def client_detail(
+    client_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    client = get_client(client_id)
+    if client is None:
+        raise HTTPException(status_code=404, detail="Cliente no encontrado.")
+    devices = get_devices_by_client(client_id)
+    return {
+        "id": client.id, "client_number": client.client_number,
+        "name": client.name, "phone": client.phone or "",
+        "whatsapp": client.whatsapp or "", "email": client.email or "",
+        "notes": client.notes or "", "is_active": client.is_active,
+        "devices": [
+            {"id": item.id, "client_device_number": item.client_device_number,
+             "brand": item.brand or "", "model": item.model or "",
+             "color": item.color or "", "is_active": item.is_active}
+            for item in devices
+        ],
+    }
+
+
+@app.get("/v1/devices")
+def list_devices(
+    q: str = Query(default="", max_length=120),
+    client_id: int | None = Query(default=None, ge=1),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=30, ge=1, le=100),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_client_read(user)
+    devices = get_devices_by_client(client_id) if client_id else search_devices(q.strip())
+    if q.strip() and client_id:
+        needle = q.strip().casefold()
+        devices = [item for item in devices if needle in
+                   " ".join((item.brand, item.model, item.color)).casefold()]
+    total = len(devices)
+    start = (page - 1) * page_size
+    return {
+        "items": [
+            {"id": item.id, "client_id": item.client_id,
+             "client_device_number": item.client_device_number,
+             "brand": item.brand or "", "model": item.model or "",
+             "color": item.color or "", "is_active": item.is_active}
+            for item in devices[start:start + page_size]
+        ],
+        "page": page, "page_size": page_size, "total": total,
+    }
+
+
+@app.get("/v1/devices/{device_id}")
+def device_detail(
+    device_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    if not has_permission(user, "clients.add_device"):
+        raise HTTPException(status_code=403, detail="No tienes permiso para consultar el detalle del equipo.")
+    device = get_device(device_id)
+    if device is None:
+        raise HTTPException(status_code=404, detail="Equipo no encontrado.")
+    return {
+        "id": device.id, "client_id": device.client_id,
+        "client_device_number": device.client_device_number,
+        "brand": device.brand or "", "model": device.model or "",
+        "color": device.color or "", "serial_number": device.serial_number or "",
+        "imei": device.imei or "", "imei2": device.imei2 or "",
+        "password_note": device.password_note or "", "notes": device.notes or "",
+        "is_active": device.is_active,
+    }
+
+
+@app.get("/v1/orders/{order_id}/timeline")
+def order_timeline(
+    order_id: int,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_any_permission(user, MOBILE_ORDER_READ_PERMISSIONS)
+    if get_service_order(order_id) is None:
+        raise HTTPException(status_code=404, detail="Expediente no encontrado.")
+    return {"order_id": order_id, "items": get_service_order_status_history(order_id)}
 
 
 class DiagnosisUpdateRequest(BaseModel):
