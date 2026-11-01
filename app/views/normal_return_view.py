@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.normal_return_service import finalize_normal_return, get_returnable_sale
+from app.services.permission_service import has_permission
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_dialog import GlassDialog
 from app.ui.components.glass_message_box import GlassMessageBox
@@ -81,7 +82,9 @@ class NormalReturnDialog(GlassDialog):
         footer.addWidget(cancel)
         self.process = GlassButton("Registrar devolución", variant=GlassButton.PRIMARY)
         self.process.clicked.connect(self.finish)
-        self.process.setEnabled(False)
+        self.process.setEnabled(has_permission(self.user, "pos.sale.return"))
+        if not has_permission(self.user, "pos.sale.return"):
+            self.process.setToolTip("Tu rol no tiene permiso para procesar devoluciones.")
         footer.addWidget(self.process)
         root.addLayout(footer)
 
@@ -143,6 +146,12 @@ class NormalReturnDialog(GlassDialog):
         self.process.setEnabled(bool(self.sale and total > 0))
 
     def finish(self):
+        if not has_permission(self.user, "pos.sale.return"):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para procesar devoluciones.",
+            )
+            return
         if not self.sale:
             return
         items = [
