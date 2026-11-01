@@ -67,7 +67,7 @@ Estas marcas son pistas verificables, no autorización para duplicar funciones. 
 - [ ] Completar override de precio con autorización y registro del valor anterior/nuevo y motivo.
 - [ ] Completar anulación de venta usando reversos financieros y movimientos compensatorios de inventario.
 - [ ] Auditar devoluciones existentes: permiso, límites por cantidades ya devueltas, pagos/reembolso, caja, inventario, repetición y rollback.
-- [ ] Verificar tickets e historial de tickets, reimpresión y consistencia de importes.
+- [ ] Verificar tickets e historial de tickets, reimpresión y consistencia de importes. Se agregó persistencia SQLite para tickets pendientes (migración 050), recuperación/cambio de ticket, guardado con nombre, eliminación confirmada y reimpresión del último ticket de venta desde el historial. Falta validar la experiencia Qt/Windows, permisos y recuperación ante datos históricos dañados.
 
 ### PC-3. Caja y finanzas
 - [ ] Verificar pagos mixtos, monedas, tipo de cambio histórico, cambio, referencias y métodos.
