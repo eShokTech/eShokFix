@@ -510,7 +510,7 @@ def device_detail(
         "brand": device.brand or "", "model": device.model or "",
         "color": device.color or "", "serial_number": device.serial_number or "",
         "imei": device.imei or "", "imei2": device.imei2 or "",
-        "password_note": device.password_note or "", "notes": device.notes or "",
+        "notes": device.notes or "",
         "is_active": device.is_active,
     }
 
