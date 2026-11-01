@@ -154,7 +154,7 @@ def _get_signing_key() -> bytes:
         connection.close()
 
 
-def _issue_token(user_id: int) -> str:
+def _issue_token(user_id: int, device_id: str | None = None) -> str:
     now = int(time.time())
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
@@ -162,6 +162,7 @@ def _issue_token(user_id: int) -> str:
         "iat": now,
         "exp": now + TOKEN_TTL_SECONDS,
         "jti": secrets.token_urlsafe(12),
+        **({"device_id": device_id} if device_id else {}),
     }
     signing_input = (
         f"{_b64url_encode(json.dumps(header, separators=(',', ':')).encode())}."
@@ -235,6 +236,27 @@ def get_current_user(
             detail="La cuenta no está habilitada para esta sesión.",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    device_id = payload.get("device_id")
+    if device_id:
+        now_text = datetime.now(timezone.utc).isoformat()
+        device_connection = get_connection()
+        try:
+            authorized_device = device_connection.execute(
+                """
+                SELECT 1 FROM mobile_devices
+                WHERE device_id = ? AND user_id = ?
+                  AND revoked_at IS NULL AND expires_at > ?
+                """,
+                (device_id, int(payload["sub"]), now_text),
+            ).fetchone()
+        finally:
+            device_connection.close()
+        if authorized_device is None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="La autorización de este dispositivo venció o fue revocada. Inicia sesión para renovarla.",
+            )
 
     return {"id": row[0], "username": row[1], "role": row[2]}
 
@@ -315,7 +337,7 @@ def login(request: LoginRequest) -> dict[str, Any]:
         )
 
     device = _register_or_renew_device(user["id"], request.device_id) if request.device_id else None
-    token = _issue_token(user["id"])
+    token = _issue_token(user["id"], request.device_id)
     return {
         "access_token": token,
         "token_type": "bearer",
