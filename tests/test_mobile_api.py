@@ -472,7 +472,7 @@ def test_login_registers_and_renews_stable_mobile_device(mobile_client):
     assert second.json()["device"]["expires_at"] >= first_expiry
 
 
-def test_mobile_device_cannot_be_reassigned_to_another_account(mobile_client):
+def test_same_mobile_installation_can_be_used_by_multiple_staff_accounts(mobile_client):
     from app.database.database import get_connection
 
     connection = get_connection()
@@ -491,24 +491,15 @@ def test_mobile_device_cannot_be_reassigned_to_another_account(mobile_client):
     device_id = "B" * 43
     first = mobile_client.post(
         "/v1/auth/login",
-        json={
-            "username": "tecnico",
-            "password": "ClaveSegura-2026!",
-            "device_id": device_id,
-        },
+        json={"username": "tecnico", "password": "ClaveSegura-2026!", "device_id": device_id},
     )
-    assert first.status_code == 200
-
     second = mobile_client.post(
         "/v1/auth/login",
-        json={
-            "username": "admin-prueba",
-            "password": "OtraClaveSegura-2026!",
-            "device_id": device_id,
-        },
+        json={"username": "admin-prueba", "password": "OtraClaveSegura-2026!", "device_id": device_id},
     )
-    assert second.status_code == 403
-    assert second.json()["detail"] == "Este dispositivo no está autorizado para esta cuenta."
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert second.json()["device"]["device_id"] == device_id
 
 
 def test_login_without_device_id_remains_backward_compatible(mobile_client):
