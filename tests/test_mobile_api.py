@@ -519,3 +519,68 @@ def test_login_without_device_id_remains_backward_compatible(mobile_client):
 
     assert response.status_code == 200
     assert response.json()["device"] is None
+
+
+def test_device_authorization_expiry_blocks_existing_bearer_token(mobile_client):
+    from app.database.database import get_connection
+
+    device_id = "C" * 43
+    login = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "UPDATE mobile_devices SET expires_at = ? WHERE device_id = ?",
+            ("2000-01-01T00:00:00+00:00", device_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
+    assert "venció o fue revocada" in response.json()["detail"]
+
+
+def test_revoked_device_cannot_continue_using_existing_token(mobile_client):
+    from app.database.database import get_connection
+
+    device_id = "D" * 43
+    login = mobile_client.post(
+        "/v1/auth/login",
+        json={
+            "username": "tecnico",
+            "password": "ClaveSegura-2026!",
+            "device_id": device_id,
+        },
+    )
+    assert login.status_code == 200
+    token = login.json()["access_token"]
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            "UPDATE mobile_devices SET revoked_at = ? WHERE device_id = ?",
+            ("2026-11-01T00:00:00+00:00", device_id),
+        )
+        connection.commit()
+    finally:
+        connection.close()
+
+    response = mobile_client.get(
+        "/v1/orders",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 403
