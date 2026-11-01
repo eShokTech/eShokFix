@@ -321,6 +321,71 @@ class MobileApi {
     }
   }
 
+
+  Future<List<Map<String, dynamic>>> clients({String query = ''}) async {
+    final response = await http.get(
+      _uri('/v1/clients', query.isEmpty ? null : {'q': query, 'page_size': '100'}),
+      headers: _headers,
+    ).timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudieron cargar los clientes.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> clientDetail(int id) async {
+    final response = await http.get(_uri('/v1/clients/$id'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo abrir el cliente.'), statusCode: response.statusCode);
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> devices({String query = '', int? clientId}) async {
+    final params = <String, String>{'page_size': '100'};
+    if (query.trim().isNotEmpty) params['q'] = query.trim();
+    if (clientId != null) params['client_id'] = '$clientId';
+    final response = await http.get(_uri('/v1/devices', params), headers: _headers)
+        .timeout(const Duration(seconds: 15));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudieron cargar los equipos.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
+  Future<Map<String, dynamic>> deviceDetail(int id) async {
+    final response = await http.get(_uri('/v1/devices/$id'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo abrir el equipo.'), statusCode: response.statusCode);
+    }
+    return body;
+  }
+
+  Future<List<Map<String, dynamic>>> orderTimeline(int id) async {
+    final response = await http.get(_uri('/v1/orders/$id/timeline'), headers: _headers)
+        .timeout(const Duration(seconds: 12));
+    final body = _decode(response);
+    if (response.statusCode != 200) {
+      throw ApiException(_message(body, 'No se pudo cargar el historial.'), statusCode: response.statusCode);
+    }
+    final items = body['items'];
+    return items is List
+        ? items.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
   Future<int> syncPendingMutations() async {
     final store = await _offlineStore;
     final pending = await store.pendingMutations(limit: 100);
@@ -853,6 +918,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
     final pages = [
       HomeTab(api: widget.api, user: widget.user, onOrders: () => setState(() => _index = 1)),
       OrdersTab(api: widget.api),
+      ClientsTab(api: widget.api),
       ProfileTab(api: widget.api, user: widget.user, baseUrl: widget.api.baseUrl, onLogout: widget.onLogout),
     ];
     return Scaffold(
@@ -895,6 +961,7 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.grid_view_rounded), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Inicio'),
           NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'Órdenes'),
+          NavigationDestination(icon: Icon(Icons.people_outline_rounded), selectedIcon: Icon(Icons.people_rounded), label: 'Clientes'),
           NavigationDestination(icon: Icon(Icons.person_outline_rounded), selectedIcon: Icon(Icons.person_rounded), label: 'Cuenta'),
         ],
       ),
@@ -1033,6 +1100,237 @@ class _HomeTabState extends State<HomeTab> {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => OrderDetailScreen(api: widget.api, orderId: order['id'] as int),
     ));
+  }
+}
+
+
+class ClientsTab extends StatefulWidget {
+  const ClientsTab({super.key, required this.api});
+  final MobileApi api;
+
+  @override
+  State<ClientsTab> createState() => _ClientsTabState();
+}
+
+class _ClientsTabState extends State<ClientsTab> {
+  final _search = TextEditingController();
+  late Future<List<Map<String, dynamic>>> _clients;
+
+  @override
+  void initState() {
+    super.initState();
+    _clients = widget.api.clients();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _load() {
+    setState(() => _clients = widget.api.clients(query: _search.text.trim()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Clientes', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: ink, letterSpacing: -0.8)),
+            const SizedBox(height: 5),
+            const Text('Consulta clientes y sus equipos registrados.', style: TextStyle(color: muted, fontSize: 14)),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _search,
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: 'Nombre, teléfono o número de cliente',
+                prefixIcon: const Icon(Icons.search_rounded),
+                suffixIcon: IconButton(onPressed: _load, icon: const Icon(Icons.arrow_forward_rounded)),
+              ),
+            ),
+          ]),
+        ),
+        Expanded(
+          child: FutureBuilder<List<Map<String, dynamic>>>(
+            future: _clients,
+            builder: (context, snapshot) {
+              if (snapshot.hasError) {
+                return EmptyCard(
+                  icon: Icons.people_outline_rounded,
+                  title: 'No se pudieron cargar los clientes',
+                  subtitle: _errorText(snapshot.error),
+                  actionLabel: 'Reintentar',
+                  onAction: _load,
+                );
+              }
+              if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+              final items = snapshot.data!;
+              if (items.isEmpty) return const EmptyCard(icon: Icons.person_search_rounded, title: 'Sin resultados', subtitle: 'Prueba con otro nombre o teléfono.');
+              return RefreshIndicator(
+                color: purple,
+                onRefresh: () async => _load(),
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 9),
+                  itemBuilder: (context, index) {
+                    final client = items[index];
+                    return Material(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(17),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(17),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => ClientDetailScreen(api: widget.api, clientId: client['id'] as int),
+                        )),
+                        child: Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(border: Border.all(color: borderColor), borderRadius: BorderRadius.circular(17)),
+                          child: Row(children: [
+                            Container(width: 43, height: 43, decoration: BoxDecoration(color: const Color(0xFFECE4FA), borderRadius: BorderRadius.circular(14)), child: const Icon(Icons.person_outline_rounded, color: purple)),
+                            const SizedBox(width: 12),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(client['name']?.toString() ?? 'Cliente', style: const TextStyle(fontWeight: FontWeight.w800, color: ink, fontSize: 15)),
+                              const SizedBox(height: 4),
+                              Text(client['phone']?.toString().isNotEmpty == true ? client['phone'].toString() : 'Sin teléfono registrado', style: const TextStyle(color: muted, fontSize: 12)),
+                            ])),
+                            const Icon(Icons.chevron_right_rounded, color: muted),
+                          ]),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ClientDetailScreen extends StatefulWidget {
+  const ClientDetailScreen({super.key, required this.api, required this.clientId});
+  final MobileApi api;
+  final int clientId;
+
+  @override
+  State<ClientDetailScreen> createState() => _ClientDetailScreenState();
+}
+
+class _ClientDetailScreenState extends State<ClientDetailScreen> {
+  late Future<Map<String, dynamic>> _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _detail = widget.api.clientDetail(widget.clientId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ficha de cliente')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _detail,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir el cliente', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () => setState(() => _detail = widget.api.clientDetail(widget.clientId))),
+          ));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+          final client = snapshot.data!;
+          final devices = client['devices'] is List ? (client['devices'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DetailInfoCard(children: [
+                DetailLine(icon: Icons.person_outline_rounded, label: 'Cliente', value: client['name']?.toString() ?? 'Sin nombre'),
+                DetailLine(icon: Icons.phone_outlined, label: 'Teléfono', value: client['phone']?.toString() ?? 'Sin teléfono'),
+                DetailLine(icon: Icons.chat_outlined, label: 'WhatsApp', value: client['whatsapp']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.alternate_email_rounded, label: 'Correo', value: client['email']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.numbers_rounded, label: 'Número', value: client['client_number']?.toString() ?? 'N/D'),
+              ]),
+              const SizedBox(height: 22),
+              const SectionHeading(title: 'Equipos registrados', subtitle: 'Dispositivos asociados a este cliente'),
+              const SizedBox(height: 12),
+              if (devices.isEmpty) const EmptyCard(icon: Icons.phone_android_rounded, title: 'Sin equipos', subtitle: 'Este cliente todavía no tiene equipos activos.'),
+              ...devices.map((device) => Padding(
+                padding: const EdgeInsets.only(bottom: 9),
+                child: ListTile(
+                  tileColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15), side: BorderSide(color: borderColor)),
+                  leading: const Icon(Icons.phone_iphone_rounded, color: purple),
+                  title: Text('${device['brand'] ?? ''} ${device['model'] ?? ''}'.trim(), style: const TextStyle(fontWeight: FontWeight.w700, color: ink)),
+                  subtitle: Text('Equipo #${device['client_device_number'] ?? '-'}'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => DeviceDetailScreen(api: widget.api, deviceId: device['id'] as int),
+                  )),
+                ),
+              )),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class DeviceDetailScreen extends StatefulWidget {
+  const DeviceDetailScreen({super.key, required this.api, required this.deviceId});
+  final MobileApi api;
+  final int deviceId;
+
+  @override
+  State<DeviceDetailScreen> createState() => _DeviceDetailScreenState();
+}
+
+class _DeviceDetailScreenState extends State<DeviceDetailScreen> {
+  late Future<Map<String, dynamic>> _detail;
+
+  @override
+  void initState() {
+    super.initState();
+    _detail = widget.api.deviceDetail(widget.deviceId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Detalle del equipo')),
+      body: FutureBuilder<Map<String, dynamic>>(
+        future: _detail,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return Center(child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: EmptyCard(icon: Icons.error_outline_rounded, title: 'No se pudo abrir el equipo', subtitle: _errorText(snapshot.error), actionLabel: 'Reintentar', onAction: () => setState(() => _detail = widget.api.deviceDetail(widget.deviceId))),
+          ));
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator(color: purple));
+          final device = snapshot.data!;
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              DetailInfoCard(children: [
+                DetailLine(icon: Icons.phone_iphone_rounded, label: 'Equipo', value: '${device['brand'] ?? ''} ${device['model'] ?? ''}'.trim()),
+                DetailLine(icon: Icons.palette_outlined, label: 'Color', value: device['color']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.qr_code_rounded, label: 'Número de serie', value: device['serial_number']?.toString() ?? 'No registrado'),
+                DetailLine(icon: Icons.tag_rounded, label: 'IMEI', value: device['imei']?.toString() ?? 'No disponible'),
+                DetailLine(icon: Icons.tag_rounded, label: 'IMEI 2', value: device['imei2']?.toString() ?? 'No disponible'),
+                DetailLine(icon: Icons.notes_rounded, label: 'Notas', value: device['notes']?.toString() ?? ''),
+              ]),
+              const SizedBox(height: 12),
+              const InlineNotice(message: 'Los datos identificadores se consultan únicamente al abrir la ficha del equipo y según los permisos del usuario.', isError: false),
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
