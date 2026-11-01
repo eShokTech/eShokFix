@@ -637,6 +637,21 @@ def test_mobile_device_list_does_not_expose_imei_or_password_note(mobile_client)
 def test_mobile_order_timeline_returns_status_history(mobile_client):
     token = _login(mobile_client)
     order_id = _create_mobile_test_order()
+    from app.database.database import get_connection
+
+    connection = get_connection()
+    try:
+        connection.execute(
+            """
+            INSERT INTO service_order_status_history
+                (service_order_id, status, changed_by, notes)
+            VALUES (?, ?, ?, ?)
+            """,
+            (order_id, "DIAGNÓSTICO", 1, "Registro de prueba"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
 
     response = mobile_client.get(
         f"/v1/orders/{order_id}/timeline",
