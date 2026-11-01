@@ -8,6 +8,7 @@ import mimetypes
 import secrets
 import time
 import threading
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -72,6 +73,45 @@ _bearer = HTTPBearer(auto_error=False)
 class LoginRequest(BaseModel):
     username: str = Field(min_length=1, max_length=80)
     password: str = Field(min_length=1, max_length=256)
+    device_id: str | None = Field(default=None, min_length=32, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+DEVICE_AUTHORIZATION_DAYS = 30
+
+
+def _register_or_renew_device(user_id: int, device_id: str) -> dict[str, Any]:
+    """Record a stable installation and renew its 30-day authorization lease.
+
+    This is device recognition, not a substitute for the account password or
+    for a future commercial license entitlement check.
+    """
+    now = datetime.now(timezone.utc)
+    now_text = now.isoformat()
+    expires_text = (now + timedelta(days=DEVICE_AUTHORIZATION_DAYS)).isoformat()
+    connection = get_connection()
+    try:
+        row = connection.execute(
+            "SELECT user_id, revoked_at FROM mobile_devices WHERE device_id = ?",
+            (device_id,),
+        ).fetchone()
+        if row is not None and (int(row[0]) != int(user_id) or row[1] is not None):
+            raise HTTPException(status_code=403, detail="Este dispositivo no está autorizado para esta cuenta.")
+        connection.execute(
+            """
+            INSERT INTO mobile_devices (device_id, user_id, first_seen_at, last_seen_at, expires_at, revoked_at)
+            VALUES (?, ?, ?, ?, ?, NULL)
+            ON CONFLICT(device_id) DO UPDATE SET
+                last_seen_at = excluded.last_seen_at,
+                expires_at = excluded.expires_at
+            """,
+            (device_id, int(user_id), now_text, now_text, expires_text),
+        )
+        connection.commit()
+        return {"device_id": device_id, "authorized": True,
+                "last_seen_at": now_text, "expires_at": expires_text,
+                "authorization_days": DEVICE_AUTHORIZATION_DAYS}
+    finally:
+        connection.close()
 
 
 def _b64url_encode(value: bytes) -> str:
@@ -274,6 +314,7 @@ def login(request: LoginRequest) -> dict[str, Any]:
             detail="Cambia tu contraseña desde eShokFix de escritorio antes de usar la app.",
         )
 
+    device = _register_or_renew_device(user["id"], request.device_id) if request.device_id else None
     token = _issue_token(user["id"])
     return {
         "access_token": token,
@@ -284,6 +325,7 @@ def login(request: LoginRequest) -> dict[str, Any]:
             "username": user["username"],
             "role": user["role"],
         },
+        "device": device,
     }
 
 
