@@ -981,13 +981,74 @@ class NormalPOSView(QWidget):
             GlassMessageBox.warning(self, "No se pudo imprimir", str(exc))
 
     def open_common_product(self):
-        GlassMessageBox.information(
-            self,
-            "Producto común",
-            "Este espacio queda preparado para vender un producto que no esté "
-            "registrado en el catálogo. La captura completa se habilitará en "
-            "el siguiente bloque del POS Normal.",
+        if not has_permission(self.user, "pos.sale.create"):
+            GlassMessageBox.warning(
+                self, "Acción no permitida",
+                "Tu rol no tiene permiso para agregar productos a una venta.",
+            )
+            return
+
+        dialog = GlassDialog(self, "Producto rápido")
+        dialog.setModal(True)
+        dialog.resize(480, 360)
+        root = QVBoxLayout(dialog)
+        root.setContentsMargins(24, 22, 24, 20)
+        root.setSpacing(12)
+
+        title = QLabel("Agregar producto no inventariable")
+        title.setStyleSheet("color:#292532;font-size:21px;font-weight:800;")
+        root.addWidget(title)
+        hint = QLabel(
+            "Crea un concepto vendible sin afectar existencias. "
+            "Quedará guardado en el catálogo para volver a utilizarlo."
         )
+        hint.setWordWrap(True)
+        hint.setStyleSheet("color:#756A85;font-size:12px;")
+        root.addWidget(hint)
+
+        name_input = QLineEdit()
+        name_input.setPlaceholderText("Nombre del producto o concepto")
+        root.addWidget(name_input)
+
+        price_input = QDoubleSpinBox()
+        price_input.setRange(0.01, 999999999)
+        price_input.setDecimals(2)
+        price_input.setPrefix("$ ")
+        price_input.setValue(1.00)
+        root.addWidget(price_input)
+
+        footer = QHBoxLayout()
+        footer.addStretch()
+        cancel = GlassButton("Cancelar", variant=GlassButton.SECONDARY)
+        cancel.clicked.connect(dialog.reject)
+        save = GlassButton("Crear y agregar", variant=GlassButton.PRIMARY)
+        save.clicked.connect(dialog.accept)
+        footer.addWidget(cancel)
+        footer.addWidget(save)
+        root.addLayout(footer)
+
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        name = name_input.text().strip()
+        if not name:
+            GlassMessageBox.warning(self, "Falta el nombre", "Escribe el nombre del producto.")
+            return
+        try:
+            from app.services.inventory_service import create_inventory_item
+            item = create_inventory_item(
+                name=name,
+                category="GENERAL",
+                stock=0,
+                minimum_stock=0,
+                unit_cost=0,
+                sale_price=price_input.value(),
+                description="Producto rápido creado desde POS",
+                requires_inventory=False,
+                changed_by=(self.user or {}).get("id") if isinstance(self.user, dict) else None,
+            )
+            self.add_item(item)
+        except Exception as exc:
+            GlassMessageBox.warning(self, "No se pudo crear el producto", str(exc))
 
     def refresh_products(self):
         # Compatibilidad con el flujo anterior. El POS actual ya no usa
