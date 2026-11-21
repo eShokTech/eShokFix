@@ -1,4 +1,5 @@
-﻿import sys
+﻿import logging
+import sys
 
 from PySide6.QtCore import (
     QEvent,
@@ -86,6 +87,35 @@ class MainWindow(QMainWindow):
             app.installEventFilter(self)
 
         self._sync_notifications()
+        self._start_mobile_api_server()
+
+    def _start_mobile_api_server(self):
+        app = QApplication.instance()
+        if app is None:
+            return
+        try:
+            server = getattr(app, "_eshokfix_mobile_api_server", None)
+            if server is None:
+                from app.api.server_manager import MobileApiServer
+                server = MobileApiServer()
+                setattr(app, "_eshokfix_mobile_api_server", server)
+            self._mobile_api_server = server
+            server.start()
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "No se pudo iniciar la API local para eShokFix Mobile."
+            )
+
+    def _stop_mobile_api_server(self):
+        app = QApplication.instance()
+        if app is None:
+            return
+        server = getattr(app, "_eshokfix_mobile_api_server", None)
+        if server is not None:
+            try:
+                server.stop()
+            finally:
+                delattr(app, "_eshokfix_mobile_api_server")
 
     def _configure_window_geometry(self):
         """Ajusta tamaño y posición inicial según el monitor disponible."""
@@ -519,6 +549,7 @@ class MainWindow(QMainWindow):
         )
 
         if result == QMessageBox.Yes:
+            self._stop_mobile_api_server()
             event.accept()
             app = QApplication.instance()
             if app is not None:
