@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 
 import pytest
@@ -662,3 +663,31 @@ def test_mobile_order_timeline_returns_status_history(mobile_client):
     assert body["order_id"] == order_id
     assert body["items"]
     assert body["items"][0]["status"] == "DIAGNÓSTICO"
+
+
+def test_local_printing_endpoints_require_authentication(mobile_client):
+    printers = mobile_client.get("/v1/printing/printers")
+    jobs = mobile_client.post(
+        "/v1/printing/jobs",
+        json={"printer_name": "Thermal USB", "lines": ["Prueba"]},
+    )
+
+    assert printers.status_code == 401
+    assert jobs.status_code == 401
+
+
+def test_authenticated_mobile_can_query_local_printer_availability(mobile_client):
+    token = _login(mobile_client)
+    response = mobile_client.get(
+        "/v1/printing/printers",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert isinstance(body["available"], bool)
+    assert isinstance(body["printers"], list)
+    if os.name != "nt":
+        assert body["available"] is False
+        assert "Windows" in body["reason"]
+
