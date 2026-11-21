@@ -10,7 +10,7 @@ import time
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -831,3 +831,112 @@ def download_order_evidence(
         filename=file_path.name,
         headers={"Cache-Control": "private, no-store"},
     )
+
+# Local Windows printing: authenticated mobile clients only.
+PRINT_PERMISSIONS = ("services.create", "pos.sale.create", "pos.ticket.history")
+
+
+def _require_print_permission(user: dict[str, Any]) -> None:
+    if not any(has_permission(user, permission) for permission in PRINT_PERMISSIONS):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Tu usuario no tiene permiso para imprimir tickets.",
+        )
+
+
+class PrintTicketRequest(BaseModel):
+    printer_name: str = Field(min_length=1, max_length=256)
+    lines: list[str] = Field(min_length=1, max_length=100)
+    paper_width: Literal[58, 80] = 80
+    cut: bool = True
+    document_name: str = Field(default="eShokFix", min_length=1, max_length=128)
+
+
+@app.get("/v1/printing/status")
+def printing_status(
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_print_permission(user)
+    from app.services.printer_service import enumerate_printers
+    result = enumerate_printers()
+    return {
+        "service": "eShokFix Local Printing",
+        "available": bool(result["available"]),
+        "printer_count": len(result["printers"]),
+        "reason": result["reason"],
+    }
+
+
+@app.get("/v1/printing/printers")
+def printing_printers(
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_print_permission(user)
+    from app.services.printer_service import enumerate_printers
+    return enumerate_printers()
+
+
+@app.post("/v1/printing/jobs")
+def create_print_job(
+    request: PrintTicketRequest,
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_print_permission(user)
+    from app.services.printer_service import (
+        PrinterBackendUnavailable,
+        submit_ticket,
+    )
+    try:
+        return submit_ticket(
+            request.printer_name,
+            request.lines,
+            paper_width=request.paper_width,
+            cut=request.cut,
+            document_name=request.document_name,
+        )
+    except PrinterBackendUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Windows no pudo enviar el trabajo a la impresora: {exc}",
+        ) from exc
+
+
+@app.get("/v1/printing/jobs/{job_id}")
+def printing_job_status(
+    job_id: int,
+    printer_name: str = Query(min_length=1, max_length=256),
+    user: dict[str, Any] = Depends(get_current_user),
+) -> dict[str, Any]:
+    _require_print_permission(user)
+    from app.services.printer_service import (
+        PrinterBackendUnavailable,
+        get_print_job,
+    )
+    try:
+        return get_print_job(printer_name, job_id)
+    except PrinterBackendUnavailable as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"No se pudo consultar el trabajo de impresión: {exc}",
+        ) from exc
+
