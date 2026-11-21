@@ -81,7 +81,10 @@ def build_escpos_ticket(
     for raw_line in lines:
         if not isinstance(raw_line, str):
             raise ValueError("Todas las líneas del ticket deben ser texto.")
-        line = raw_line.replace("\x00", "").replace("\r", "")
+        line = "".join(
+            character for character in raw_line
+            if character >= " " and character != "\x7f"
+        )
         wrapped = textwrap.wrap(
             line,
             width=width,
