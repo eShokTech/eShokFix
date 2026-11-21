@@ -10,6 +10,7 @@ on:
       - work/offline-first-plan
       - audit/arquitectura-emme-glassui-2026-10-30
       - beta/0.1.0-integration
+      - feature/local-usb-print-service
   pull_request:
     branches:
       - main
