@@ -9,6 +9,8 @@ from PySide6.QtGui import QPageSize, QTextDocument
 
 from app.database.database import get_connection
 from app.services.config_service import get_setting, set_setting
+from app.services.session_security import protected_operation
+from PySide6.QtWidgets import QApplication
 
 
 TICKET_WIDTHS_MM = {"58": 58.0, "80": 80.0}
@@ -393,18 +395,21 @@ def print_ticket_data(
     if width_key not in TICKET_WIDTHS_MM:
         raise ValueError("El formato del ticket debe ser 58 mm u 80 mm.")
 
-    printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-    printer.setPrinterName(printer_name)
-    width_mm = TICKET_WIDTHS_MM[width_key]
-    printer.setPageSize(QPageSize(QSizeF(width_mm, 200.0), QPageSize.Unit.Millimeter))
-    printer.setPageMargins(2, 2, 2, 2, QPageSize.Unit.Millimeter)
-
-    document = QTextDocument()
-    document.setDocumentMargin(0)
-    document.setHtml(render_ticket_html(ticket, width_mm))
-
-    for _ in range(copies if copies is not None else get_ticket_copies()):
-        document.print(printer)
+    app = QApplication.instance()
+    owner = getattr(app, "_main_window", None) if app is not None else None
+    with protected_operation(owner, "Impresión de ticket"):
+        printer = QPrinter(QPrinter.PrinterMode.HighResolution)
+        printer.setPrinterName(printer_name)
+        width_mm = TICKET_WIDTHS_MM[width_key]
+        printer.setPageSize(QPageSize(QSizeF(width_mm, 200.0), QPageSize.Unit.Millimeter))
+        printer.setPageMargins(2, 2, 2, 2, QPageSize.Unit.Millimeter)
+    
+        document = QTextDocument()
+        document.setDocumentMargin(0)
+        document.setHtml(render_ticket_html(ticket, width_mm))
+    
+        for _ in range(copies if copies is not None else get_ticket_copies()):
+            document.print(printer)
 
 
 def print_ticket(operation_id: int) -> None:

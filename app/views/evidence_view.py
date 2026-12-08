@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from app.models.evidence import ServiceOrderEvidence
 from app.services.permission_service import has_permission
+from app.services.session_security import protected_operation
 from app.services.evidence_service import (
     create_evidence,
     delete_evidence,
@@ -1490,44 +1491,45 @@ class EvidenceView(QWidget):
         if not destination:
             return
 
-        destination_path = Path(destination)
-        exported = 0
-        failed = []
-
-        for evidence in existing:
-            source = Path(evidence.file_path)
-            target = destination_path / source.name
-
-            if target.exists():
-                stem = source.stem
-                suffix = source.suffix
-                counter = 2
-                while target.exists():
-                    target = destination_path / f"{stem} ({counter}){suffix}"
-                    counter += 1
-
-            try:
-                shutil.copy2(source, target)
-                exported += 1
-            except Exception as exc:
-                failed.append(f"{source.name}: {exc}")
-
-        if failed:
-            details = "\n".join(f"• {item}" for item in failed)
-            GlassMessageBox.warning(
-                self,
-                "Exportación parcial",
-                (
-                    f"Se exportaron {exported} de {len(existing)} evidencias.\n\n"
-                    f"No se pudieron exportar:\n{details}"
-                ),
-            )
-        else:
-            GlassMessageBox.information(
-                self,
-                "Exportación completada",
-                f"Se exportaron correctamente {exported} evidencias.",
-            )
+        with protected_operation(self, "Exportación de evidencias"):
+            destination_path = Path(destination)
+            exported = 0
+            failed = []
+    
+            for evidence in existing:
+                source = Path(evidence.file_path)
+                target = destination_path / source.name
+    
+                if target.exists():
+                    stem = source.stem
+                    suffix = source.suffix
+                    counter = 2
+                    while target.exists():
+                        target = destination_path / f"{stem} ({counter}){suffix}"
+                        counter += 1
+    
+                try:
+                    shutil.copy2(source, target)
+                    exported += 1
+                except Exception as exc:
+                    failed.append(f"{source.name}: {exc}")
+    
+            if failed:
+                details = "\n".join(f"• {item}" for item in failed)
+                GlassMessageBox.warning(
+                    self,
+                    "Exportación parcial",
+                    (
+                        f"Se exportaron {exported} de {len(existing)} evidencias.\n\n"
+                        f"No se pudieron exportar:\n{details}"
+                    ),
+                )
+            else:
+                GlassMessageBox.information(
+                    self,
+                    "Exportación completada",
+                    f"Se exportaron correctamente {exported} evidencias.",
+                )
 
     # ================================================================
     # EDIT / DELETE EVIDENCE

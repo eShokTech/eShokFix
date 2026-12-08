@@ -26,6 +26,12 @@ from PySide6.QtWidgets import (
 
 from app.database.migrations import run_migrations
 from app.services.setup_service import is_initial_setup_completed
+from app.services.session_security import (
+    ProtectedOperationRegistry,
+    get_app_operation_registry,
+    invalidate_app_session,
+    remember_last_user,
+)
 from app.services.permission_service import has_permission
 from app.services.notification_service import (
     get_pending_popups,
@@ -74,6 +80,12 @@ class MainWindow(QMainWindow):
         super().__init__(parent)
 
         self.user = user
+        app = QApplication.instance()
+        self._protected_operations = (
+            get_app_operation_registry(app)
+            if app is not None
+            else ProtectedOperationRegistry()
+        )
 
         self.setWindowTitle("eShokFix")
         self._configure_window_geometry()
@@ -284,6 +296,16 @@ class MainWindow(QMainWindow):
         )
 
     def switch_user(self):
+        active_operations = self._protected_operations.active_labels()
+        if active_operations:
+            details = "\\n".join(f"• {label}" for label in active_operations)
+            GlassMessageBox.warning(
+                self,
+                "Operación en curso",
+                "No se puede cambiar de usuario mientras haya una operación protegida:\\n\\n" + details,
+            )
+            return
+
         dialog = LoginDialog(self)
         dialog.setWindowTitle("Cambiar de usuario")
         if dialog.exec() != LoginDialog.DialogCode.Accepted:
@@ -294,6 +316,10 @@ class MainWindow(QMainWindow):
             return
 
         app = QApplication.instance()
+        remember_last_user(authenticated_user)
+        if app is not None:
+            app._authenticated_user = authenticated_user
+            app._session_active = True
         new_window = MainWindow(user=authenticated_user)
         new_window.showMaximized()
         if app is not None:
@@ -540,6 +566,17 @@ class MainWindow(QMainWindow):
             event.accept()
             return
 
+        active_operations = self._protected_operations.active_labels()
+        if active_operations:
+            details = "\\n".join(f"• {label}" for label in active_operations)
+            GlassMessageBox.warning(
+                self,
+                "Operación en curso",
+                "eShokFix no se cerrará hasta terminar estas operaciones protegidas:\\n\\n" + details,
+            )
+            event.ignore()
+            return
+
         result = GlassMessageBox.question(
             self,
             "Cerrar eShokFix",
@@ -550,8 +587,10 @@ class MainWindow(QMainWindow):
 
         if result == QMessageBox.Yes:
             self._stop_mobile_api_server()
-            event.accept()
             app = QApplication.instance()
+            invalidate_app_session(app)
+            self.user = None
+            event.accept()
             if app is not None:
                 app.quit()
         else:
@@ -570,6 +609,9 @@ def create_app():
     app = QApplication(sys.argv)
 
     app.setApplicationName("eShokFix")
+    app._authenticated_user = None
+    app._session_active = False
+    app.aboutToQuit.connect(lambda: invalidate_app_session(app))
 
     # El login es un QDialog modal. Al aceptarlo se cierra la última
     # ventana visible durante un instante antes de crear MainWindow.
@@ -708,14 +750,15 @@ def run_startup():
             app.quit()
             return
 
-        window = MainWindow(
-            user=getattr(
-                login_dialog,
-                "authenticated_user",
-                None,
-            )
-        )
+        authenticated_user = getattr(login_dialog, "authenticated_user", None)
+        if not authenticated_user:
+            app.quit()
+            return
 
+        remember_last_user(authenticated_user)
+        app._authenticated_user = authenticated_user
+        app._session_active = True
+        window = MainWindow(user=authenticated_user)
         window.showMaximized()
         app._main_window = window
 

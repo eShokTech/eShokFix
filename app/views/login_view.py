@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.auth_service import authenticate
+from app.services.session_security import get_last_user
 from app.ui.components.glass_button import GlassButton
 from app.ui.components.glass_input import GlassInput
 from app.ui.components.glass_dialog import GlassDialog
@@ -510,6 +511,9 @@ class LoginDialog(GlassDialog):
         self.username_input.setClearButtonEnabled(
             True
         )
+        self._last_user_hint = get_last_user()
+        if self._last_user_hint:
+            self.username_input.setText(self._last_user_hint.get("username", ""))
 
         layout.addWidget(
             self.username_input
@@ -654,7 +658,10 @@ class LoginDialog(GlassDialog):
             self.attempt_login
         )
 
-        self.username_input.setFocus()
+        if self._last_user_hint:
+            self.password_input.setFocus()
+        else:
+            self.username_input.setFocus()
 
     def center_for_logo_transition(self):
         screen = self.screen()
