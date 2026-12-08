@@ -298,11 +298,11 @@ class MainWindow(QMainWindow):
     def switch_user(self):
         active_operations = self._protected_operations.active_labels()
         if active_operations:
-            details = "\\n".join(f"• {label}" for label in active_operations)
+            details = "\n".join(f"• {label}" for label in active_operations)
             GlassMessageBox.warning(
                 self,
                 "Operación en curso",
-                "No se puede cambiar de usuario mientras haya una operación protegida:\\n\\n" + details,
+                "No se puede cambiar de usuario mientras haya una operación protegida:\n\n" + details,
             )
             return
 
@@ -568,11 +568,11 @@ class MainWindow(QMainWindow):
 
         active_operations = self._protected_operations.active_labels()
         if active_operations:
-            details = "\\n".join(f"• {label}" for label in active_operations)
+            details = "\n".join(f"• {label}" for label in active_operations)
             GlassMessageBox.warning(
                 self,
                 "Operación en curso",
-                "eShokFix no se cerrará hasta terminar estas operaciones protegidas:\\n\\n" + details,
+                "eShokFix no se cerrará hasta terminar estas operaciones protegidas:\n\n" + details,
             )
             event.ignore()
             return
