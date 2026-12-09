@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'data/offline_store.dart';
 import 'data/offline_session.dart';
+import 'data/mobile_operation_guard.dart';
 import 'theme/glass_theme.dart';
 import 'ui/glass_ambience.dart';
 import 'package:http/http.dart' as http;
@@ -47,6 +48,8 @@ class MobileApi {
   static const _verifiedAtKey = 'mobile_last_verified_at';
   static const _deviceIdKey = 'mobile_installation_id';
   static const _deviceAuthorizationKey = 'mobile_device_authorization';
+  static const _lastUserHintKey = 'mobile_last_user_hint';
+  final MobileOperationGuard operations = MobileOperationGuard();
   bool offlineSession = false;
 
   static Future<String?> savedToken() => _storage.read(key: _tokenKey);
@@ -146,6 +149,7 @@ class MobileApi {
       String url, String accessToken, Map<String, dynamic> user,
       {Map<String, dynamic>? device}) async {
     await _storage.write(key: _urlKey, value: _cleanUrl(url));
+    await saveLastUserHint(user);
     // accessToken is intentionally memory-only. It is not restored after the
     // process exits, so Android always asks for credentials on a cold start.
     await _storage.delete(key: _tokenKey);
@@ -153,6 +157,34 @@ class MobileApi {
       await _storage.write(key: _deviceAuthorizationKey, value: jsonEncode(device));
     }
     await saveVerifiedUser(user);
+  }
+
+  /// Stores only an account hint for the next login screen, never credentials.
+  static Future<void> saveLastUserHint(Map<String, dynamic> user) async {
+    final username = user['username']?.toString().trim() ?? '';
+    if (username.isEmpty) return;
+    final hint = <String, dynamic>{
+      if (user['id'] != null) 'id': user['id'],
+      'username': username,
+      'role': (user['role']?.toString() ?? 'USER').toUpperCase(),
+    };
+    await _storage.write(key: _lastUserHintKey, value: jsonEncode(hint));
+  }
+
+  static Future<Map<String, dynamic>?> savedLastUserHint() async {
+    final raw = await _storage.read(key: _lastUserHintKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map && decoded['username'] is String) {
+        return Map<String, dynamic>.from(decoded);
+      }
+    } on FormatException {
+      return null;
+    } on TypeError {
+      return null;
+    }
+    return null;
   }
 
   static Future<void> saveVerifiedUser(Map<String, dynamic> user) async {
@@ -386,7 +418,12 @@ class MobileApi {
         : <Map<String, dynamic>>[];
   }
 
-  Future<int> syncPendingMutations() async {
+  Future<int> syncPendingMutations() => operations.run<int>(
+        'Sincronización de cambios pendientes',
+        _syncPendingMutations,
+      );
+
+  Future<int> _syncPendingMutations() async {
     final store = await _offlineStore;
     final pending = await store.pendingMutations(limit: 100);
     var synced = 0;
@@ -473,7 +510,8 @@ class MobileApi {
     return detail;
   }
 
-  Future<Map<String, dynamic>> updateDiagnosis(int id, String diagnosis) async {
+  Future<Map<String, dynamic>> updateDiagnosis(int id, String diagnosis) =>
+      operations.run<Map<String, dynamic>>('Guardar diagnóstico', () async {
     try {
       return await _sendDiagnosisUpdate(id, diagnosis);
     } on SocketException catch (error) {
@@ -486,9 +524,10 @@ class MobileApi {
       await (await _offlineStore).queueMutation(entityType: 'service_order_diagnosis', entityId: '$id', operation: 'upsert', payload: {'diagnosis': diagnosis});
       throw const ApiException('Diagnóstico guardado localmente. Se enviará al recuperar conexión.');
     }
-  }
+  });
 
-  Future<Map<String, dynamic>> performOrderAction(int id, String action, {String notes = ''}) async {
+  Future<Map<String, dynamic>> performOrderAction(int id, String action, {String notes = ''}) =>
+      operations.run<Map<String, dynamic>>('Actualizar expediente', () async {
     try {
       return await _sendOrderAction(id, action, notes: notes);
     } on SocketException {
@@ -501,7 +540,7 @@ class MobileApi {
       await (await _offlineStore).queueMutation(entityType: 'service_order_action', entityId: '$id', operation: 'upsert', payload: {'action': action, 'notes': notes});
       throw const ApiException('Acción guardada localmente. Se enviará al recuperar conexión.');
     }
-  }
+  });
 
   Future<List<Map<String, dynamic>>> evidence(int id) async {
     final response = await http
@@ -545,22 +584,63 @@ class SessionGate extends StatefulWidget {
   State<SessionGate> createState() => _SessionGateState();
 }
 
-class _SessionGateState extends State<SessionGate> {
+class _SessionGateState extends State<SessionGate> with WidgetsBindingObserver {
   bool _loading = true;
+  bool _expiringAfterDetach = false;
+  int _lifecycleGeneration = 0;
   MobileApi? _api;
   Map<String, dynamic>? _user;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _restoreSession();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      // Returning from Android camera, share sheet, file picker or WhatsApp
+      // keeps the current in-memory session alive.
+      _lifecycleGeneration++;
+      _expiringAfterDetach = false;
+    } else if (state == AppLifecycleState.detached) {
+      // Closing/removing the app task invalidates the live session. If an
+      // external operation is active, wait until it releases its guard.
+      _expireSessionAfterDetach(_lifecycleGeneration);
+    }
+  }
+
+  Future<void> _expireSessionAfterDetach(int generation) async {
+    if (_expiringAfterDetach) return;
+    _expiringAfterDetach = true;
+    final api = _api;
+    if (api != null) await api.operations.waitUntilIdle();
+    if (!mounted || generation != _lifecycleGeneration) {
+      _expiringAfterDetach = false;
+      return;
+    }
+    await MobileApi.clearSession();
+    if (mounted) {
+      setState(() {
+        _api = null;
+        _user = null;
+      });
+    }
+    _expiringAfterDetach = false;
+  }
+
   Future<void> _restoreSession() async {
-    // A remembered device is not a remembered user session. The installation
-    // ID and server authorization survive, but credentials are requested on
-    // every cold start. An already-running session may continue using cached
-    // records during a temporary network interruption.
+    // Cold start always begins unauthenticated. A username hint is loaded by
+    // LoginScreen, but no token or cached user is used as a login credential.
+    await MobileApi.clearSession();
     await MobileApi.savedUrl();
     if (mounted) setState(() => _loading = false);
   }
@@ -570,6 +650,12 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> _logout() async {
+    final active = _api?.operations.activeLabels ?? const <String>[];
+    if (active.isNotEmpty) {
+      throw ApiException(
+        'Espera a que termine esta operación antes de cerrar sesión: ${active.join(', ')}.',
+      );
+    }
     await MobileApi.clearSession();
     if (mounted) setState(() { _api = null; _user = null; });
   }
@@ -603,6 +689,7 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _showManualConnection = false;
   bool _hidePassword = true;
   String? _error;
+  Map<String, dynamic>? _lastUserHint;
   String _connectionStatus = 'Buscando tu equipo automáticamente…';
 
   @override
@@ -612,6 +699,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _prepareConnection() async {
+    final lastUser = await MobileApi.savedLastUserHint();
+    if (!mounted) return;
+    setState(() => _lastUserHint = lastUser);
+    if (lastUser != null && _username.text.trim().isEmpty) {
+      _username.text = lastUser['username']?.toString() ?? '';
+    }
     final saved = await MobileApi.savedUrl();
     if (!mounted) return;
     if (saved != null && saved.isNotEmpty) {
@@ -775,8 +868,27 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _username,
                     textInputAction: TextInputAction.next,
                     autocorrect: false,
-                    decoration: const InputDecoration(prefixIcon: Icon(Icons.person_outline), hintText: 'Tu usuario'),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.person_outline),
+                      hintText: 'Tu usuario',
+                      suffixIcon: _lastUserHint != null
+                          ? IconButton(
+                              tooltip: 'Usar último usuario',
+                              onPressed: () => setState(() {
+                                _username.text = _lastUserHint!['username']?.toString() ?? '';
+                              }),
+                              icon: const Icon(Icons.history_rounded),
+                            )
+                          : null,
+                    ),
                   ),
+                  if (_lastUserHint != null) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      'Último usuario en este teléfono: ${_lastUserHint!['username']}',
+                      style: const TextStyle(fontSize: 11, color: muted),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   const FieldLabel('PIN de acceso'),
                   TextField(
@@ -902,6 +1014,9 @@ class _MobileShellState extends State<MobileShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Android reports inactive/paused while opening a camera, file picker,
+    // share sheet or WhatsApp. Do not destroy the live session on these
+    // transitions; SessionGate expires it on detach/cold start instead.
     if (state == AppLifecycleState.resumed) _retryPendingOnResume();
   }
 
@@ -1735,6 +1850,50 @@ class ProfileTab extends StatefulWidget {
 class _ProfileTabState extends State<ProfileTab> {
   bool _syncing = false;
 
+  Future<void> _confirmLogout() async {
+    final active = widget.api.operations.activeLabels;
+    if (active.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Termina esta operación antes de cerrar sesión: ${active.join(', ')}.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text(
+          'Se cerrará tu sesión en este teléfono. El último usuario se conservará sólo como sugerencia; para volver a entrar se pedirá tu PIN.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    try {
+      await widget.onLogout();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.toString())),
+      );
+    }
+  }
+
   Future<void> _syncPending() async {
     setState(() => _syncing = true);
     try {
@@ -1796,23 +1955,15 @@ class _ProfileTabState extends State<ProfileTab> {
         ),
         const SizedBox(height: 24),
         OutlinedButton.icon(
-          onPressed: () async {
-            final confirm = await showDialog<bool>(
-              context: context,
-              builder: (context) => AlertDialog(
-                title: const Text('Cerrar sesión'),
-                content: const Text('Se eliminará la sesión guardada en este dispositivo.'),
-                actions: [
-                  TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
-                  FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Cerrar sesión')),
-                ],
-              ),
-            );
-            if (confirm == true) await widget.onLogout();
-          },
+          onPressed: _confirmLogout,
           icon: const Icon(Icons.logout_rounded),
           label: const Text('Cerrar sesión'),
-          style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFB13D59), minimumSize: const Size.fromHeight(52), side: const BorderSide(color: Color(0xFFF0CBD4)), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFB13D59),
+            minimumSize: const Size.fromHeight(52),
+            side: const BorderSide(color: Color(0xFFF0CBD4)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          ),
         ),
         const SizedBox(height: 24),
         const Center(child: Text('eShokFix Mobile · Primera versión', style: TextStyle(fontSize: 12, color: muted))),

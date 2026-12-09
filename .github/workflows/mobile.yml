@@ -8,6 +8,7 @@ on:
       - work/fidelidad
       - beta/0.1.0-integration
       - feature/offline-first-foundation
+      - feature/0041-mobile-session-security
       - audit/arquitectura-emme-glassui-2026-10-30
     paths:
       - "mobile/**"
@@ -16,6 +17,7 @@ on:
     branches:
       - work/fidelidad
       - beta/0.1.0-integration
+      - feature/local-usb-print-service
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
