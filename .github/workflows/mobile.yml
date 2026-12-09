@@ -17,6 +17,7 @@ on:
     branches:
       - work/fidelidad
       - beta/0.1.0-integration
+      - feature/local-usb-print-service
     paths:
       - "mobile/**"
       - ".github/workflows/mobile.yml"
