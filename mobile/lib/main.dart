@@ -701,7 +701,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _prepareConnection() async {
     final lastUser = await MobileApi.savedLastUserHint();
     if (!mounted) return;
-    _lastUserHint = lastUser;
+    setState(() => _lastUserHint = lastUser);
     if (lastUser != null && _username.text.trim().isEmpty) {
       _username.text = lastUser['username']?.toString() ?? '';
     }
