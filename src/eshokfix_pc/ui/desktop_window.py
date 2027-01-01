@@ -404,6 +404,8 @@ class DesktopMainWindow(QMainWindow):
         elif key=="inventory_items":adjust=QPushButton("Ajustar stock");bar.addWidget(adjust)
         elif key=="purchases":
             pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");bar.addWidget(pay);bar.addWidget(receive)
+        elif key=="sales":
+            return_sale=QPushButton("Devolver producto");bar.addWidget(return_sale)
         elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
         elif key=="sales":printb=QPushButton("Imprimir ticket");bar.addWidget(printb)
         root.addLayout(bar);table=QTableWidget();table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);table.verticalHeader().setVisible(False);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
@@ -597,6 +599,27 @@ class DesktopMainWindow(QMainWindow):
                     try:self.service.receive_purchase_item(r["id"],line["id"],quantity);refresh()
                     except Exception as error:QMessageBox.warning(self,"Recepción",str(error))
             receive.clicked.connect(receive_purchase)
+        if key=="sales":
+            def process_return():
+                r=selected()
+                if not r:return
+                lines=self.service.sale_items(r["id"])
+                pending=[line for line in lines if float(line.get("returned_quantity") or 0)<float(line["quantity"])]
+                if not pending:
+                    QMessageBox.information(self,"Devolución","Esta venta no tiene partidas disponibles para devolución.");return
+                labels=[f'{line["description"]} · Disponible {float(line["quantity"])-float(line.get("returned_quantity") or 0):g}' for line in pending]
+                chosen,ok=QInputDialog.getItem(self,"Devolución de venta","Producto:",labels,0,False)
+                if not ok:return
+                line=pending[labels.index(chosen)];remaining=float(line["quantity"])-float(line.get("returned_quantity") or 0)
+                quantity,ok=QInputDialog.getDouble(self,"Cantidad","Cantidad a devolver:",remaining,.01,remaining,2)
+                if not ok:return
+                reason,ok=QInputDialog.getText(self,"Motivo","Motivo de devolución:")
+                if not ok:return
+                method,ok=QInputDialog.getItem(self,"Reembolso","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"],0,False)
+                if ok:
+                    try:self.service.return_sale_item(r["id"],line["id"],quantity,reason,method);refresh()
+                    except Exception as error:QMessageBox.warning(self,"Devolución",str(error))
+            return_sale.clicked.connect(process_return)
         if key=="cash_movements":
             cut.clicked.connect(lambda:self.close_cut(refresh))
         if key=="sales":printb.clicked.connect(lambda:self.print_record(selected(),"Ticket de venta"))
