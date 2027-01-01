@@ -1,36 +1,48 @@
 from __future__ import annotations
 
 STATUSES = (
-    "RECIBIDO", "DIAGNOSTICO", "ESPERA_AUTORIZACION", "ESPERA_REFACCION",
-    "REPARACION", "PRUEBAS", "LISTO", "ENTREGADO", "CANCELADO",
+    "REGISTRADO", "DIAGNOSTICO", "ESPERANDO_AUTORIZACION", "EN_REPARACION",
+    "LISTO", "NO_REPARABLE", "ENTREGADO", "CANCELADO",
 )
+ALIASES = {
+    "RECIBIDO": "REGISTRADO",
+    "ESPERA_AUTORIZACION": "ESPERANDO_AUTORIZACION",
+    "REPARACION": "EN_REPARACION",
+    "ESPERA_REFACCION": "EN_REPARACION",
+    "PRUEBAS": "EN_REPARACION",
+}
 LABELS = {
-    "RECIBIDO": "Recibido",
+    "REGISTRADO": "Registrado",
     "DIAGNOSTICO": "Diagnóstico",
-    "ESPERA_AUTORIZACION": "Esperando autorización",
-    "ESPERA_REFACCION": "Esperando refacción",
-    "REPARACION": "En reparación",
-    "PRUEBAS": "Pruebas",
-    "LISTO": "Listo para entregar",
+    "ESPERANDO_AUTORIZACION": "Esperando autorización",
+    "EN_REPARACION": "En reparación",
+    "LISTO": "Listo",
+    "NO_REPARABLE": "No reparable",
     "ENTREGADO": "Entregado",
     "CANCELADO": "Cancelado",
 }
 TRANSITIONS = {
-    "RECIBIDO": {"DIAGNOSTICO", "CANCELADO"},
-    "DIAGNOSTICO": {"ESPERA_AUTORIZACION", "ESPERA_REFACCION", "REPARACION", "CANCELADO"},
-    "ESPERA_AUTORIZACION": {"ESPERA_REFACCION", "REPARACION", "CANCELADO"},
-    "ESPERA_REFACCION": {"REPARACION", "CANCELADO"},
-    "REPARACION": {"PRUEBAS", "ESPERA_REFACCION", "ESPERA_AUTORIZACION", "CANCELADO"},
-    "PRUEBAS": {"REPARACION", "LISTO"},
-    "LISTO": {"ENTREGADO", "REPARACION"},
+    "REGISTRADO": {"DIAGNOSTICO", "EN_REPARACION", "CANCELADO"},
+    "DIAGNOSTICO": {"ESPERANDO_AUTORIZACION", "EN_REPARACION", "NO_REPARABLE", "CANCELADO"},
+    "ESPERANDO_AUTORIZACION": {"EN_REPARACION", "CANCELADO"},
+    "EN_REPARACION": {"LISTO", "CANCELADO"},
+    "LISTO": {"EN_REPARACION", "ENTREGADO"},
+    "NO_REPARABLE": {"ENTREGADO"},
     "ENTREGADO": set(),
     "CANCELADO": set(),
 }
 
 
+def normalize(status: str) -> str:
+    value = str(status or "").strip().upper()
+    return ALIASES.get(value, value or "REGISTRADO")
+
+
 def can_transition(current: str, target: str) -> bool:
-    return current == target or target in TRANSITIONS.get(current, set())
+    old, new = normalize(current), normalize(target)
+    return old == new or new in TRANSITIONS.get(old, set())
 
 
 def label(status: str) -> str:
-    return LABELS.get(status, status)
+    value = normalize(status)
+    return LABELS.get(value, value)
