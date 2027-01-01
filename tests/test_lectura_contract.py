@@ -371,3 +371,42 @@ def test_remote_stock_movement_delete_reverses_stock_once(tmp_path) -> None:
         ).fetchone()
     assert item["stock"] == 10
     assert movement is None
+
+
+def test_remote_service_order_replaces_events_payments_evidence_and_warranty(tmp_path) -> None:
+    service = _service(tmp_path)
+    change = {
+        "sequence": 3,
+        "operation_id": "service-order-snapshot-3",
+        "entity_type": "service.order",
+        "entity_id": "remote-order-snapshot",
+        "action": "upsert",
+        "payload": {
+            "folio": "OS-SNAPSHOT-1",
+            "client_remote_id": "remote-client-snapshot",
+            "client": {"name": "Cliente Snapshot"},
+            "workflow_status": "EN REPARACION",
+            "failure_description": "No carga",
+            "events": [{"to_status": "EN REPARACION", "description": "Diagnóstico terminado"}],
+            "payments": [{"amount": 300, "method": "EFECTIVO", "reference": "ANT-1"}],
+            "evidences": [{"file_hash": "sha256-demo", "caption": "Equipo recibido", "kind": "photo"}],
+            "warranty": {"starts_at": "2027-01-01", "ends_at": "2027-03-01", "days": 60, "terms": "Garantía de reparación", "status": "VIGENTE"},
+        },
+    }
+    assert service._apply_remote(change) is True
+    assert service._apply_remote(change) is True
+
+    with service.database.connect() as db:
+        order = db.execute("SELECT id FROM service_orders WHERE id=?", ("remote-order-snapshot",)).fetchone()
+        events = db.execute("SELECT COUNT(*) AS n FROM order_events WHERE order_id=?", (order["id"],)).fetchone()["n"]
+        payments = db.execute("SELECT COUNT(*) AS n FROM payments WHERE order_id=?", (order["id"],)).fetchone()["n"]
+        evidence = db.execute("SELECT file_hash,file_path FROM evidences WHERE order_id=?", (order["id"],)).fetchone()
+        warranty = db.execute("SELECT days,terms,status FROM warranties WHERE order_id=?", (order["id"],)).fetchone()
+
+    assert events == 1
+    assert payments == 1
+    assert evidence["file_hash"] == "sha256-demo"
+    assert evidence["file_path"] == "remote://sha256-demo"
+    assert warranty["days"] == 60
+    assert warranty["terms"] == "Garantía de reparación"
+    assert warranty["status"] == "VIGENTE"
