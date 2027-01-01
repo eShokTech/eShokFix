@@ -192,18 +192,37 @@ class CartDialog(QDialog):
 
 class PurchaseDialog(QDialog):
     def __init__(self, service: DesktopService, parent=None):
-        super().__init__(parent); self.service=service; self.setWindowTitle("Registrar compra"); self.resize(720,480)
+        super().__init__(parent); self.service=service; self.lines=[]; self.setWindowTitle("Registrar compra · recepción de inventario"); self.resize(860,560)
         root=QVBoxLayout(self); form=QFormLayout(); self.supplier=QComboBox()
-        for s in service.list_rows("suppliers"):self.supplier.addItem(s["name"],s["id"])
+        for supplier in service.list_rows("suppliers"):self.supplier.addItem(supplier["name"],supplier["id"])
         self.product=QComboBox()
-        for p in service.list_rows("inventory_items"):self.product.addItem(p["name"],p["id"])
-        self.quantity=QDoubleSpinBox(); self.quantity.setRange(.01,999999); self.quantity.setValue(1); self.cost=QDoubleSpinBox(); self.cost.setMaximum(99999999); self.cost.setDecimals(2)
-        self.payment=QComboBox(); self.payment.addItems(["PENDIENTE","EFECTIVO","TARJETA","TRANSFERENCIA"]); self.notes=QLineEdit()
-        form.addRow("Proveedor",self.supplier);form.addRow("Producto",self.product);form.addRow("Cantidad",self.quantity);form.addRow("Costo unitario",self.cost);form.addRow("Pago",self.payment);form.addRow("Notas",self.notes);root.addLayout(form)
-        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Save);buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);root.addWidget(buttons)
+        for item in service.list_rows("inventory_items"):self.product.addItem(f'{item["name"]} · Stock {item["stock"]}',item["id"])
+        self.quantity=QDoubleSpinBox(); self.quantity.setRange(.01,999999); self.quantity.setValue(1); self.quantity.setDecimals(2)
+        self.cost=QDoubleSpinBox(); self.cost.setMaximum(99999999); self.cost.setDecimals(2)
+        add=QPushButton("Agregar partida"); add.setObjectName("primary")
+        form.addRow("Proveedor",self.supplier);form.addRow("Producto",self.product);form.addRow("Cantidad",self.quantity);form.addRow("Costo unitario",self.cost);form.addRow("",add);root.addLayout(form)
+        self.table=QTableWidget(0,4);self.table.setHorizontalHeaderLabels(["Producto","Cantidad","Costo unitario","Importe"]);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(self.table)
+        bottom=QHBoxLayout();self.payment=QComboBox();self.payment.addItems(["PENDIENTE","EFECTIVO","TARJETA","TRANSFERENCIA"]);self.notes=QLineEdit();self.total=QLabel("$0.00");self.total.setStyleSheet("font-size:22px;font-weight:900;color:"+PURPLE)
+        bottom.addWidget(QLabel("Pago"));bottom.addWidget(self.payment);bottom.addWidget(self.notes,1);bottom.addWidget(self.total);root.addLayout(bottom)
+        actions=QHBoxLayout();remove=QPushButton("Quitar partida");remove.clicked.connect(self.remove_line);actions.addWidget(remove);actions.addStretch(1)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Save);buttons.button(QDialogButtonBox.StandardButton.Save).setText("Registrar compra");buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);actions.addWidget(buttons);root.addLayout(actions)
+        add.clicked.connect(self.add_line)
+    def add_line(self):
+        if self.product.currentData() is None:return
+        item_id=self.product.currentData();name=self.product.currentText().split(" · Stock ")[0]
+        self.lines.append({"item_id":item_id,"name":name,"quantity":self.quantity.value(),"unit_cost":self.cost.value()})
+        self.render_lines()
+    def render_lines(self):
+        self.table.setRowCount(len(self.lines))
+        for i,line in enumerate(self.lines):
+            for j,value in enumerate([line["name"],line["quantity"],f'$ {line["unit_cost"]:,.2f}',f'$ {line["quantity"]*line["unit_cost"]:,.2f}']):
+                self.table.setItem(i,j,QTableWidgetItem(str(value)))
+        self.total.setText(f'$ {sum(x["quantity"]*x["unit_cost"] for x in self.lines):,.2f}')
+    def remove_line(self):
+        row=self.table.currentRow()
+        if 0<=row<len(self.lines):self.lines.pop(row);self.render_lines()
     def data(self):
-        return self.service.create_purchase(str(self.supplier.currentData()),str(self.product.currentData()),self.quantity.value(),self.cost.value(),self.payment.currentText(),self.notes.text().strip())
-
+        return self.service.create_purchase_cart(str(self.supplier.currentData()),self.lines,self.payment.currentText(),self.notes.text().strip())
 
 
 class CredentialsDialog(QDialog):
