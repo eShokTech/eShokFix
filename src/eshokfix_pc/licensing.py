@@ -5,12 +5,13 @@ import hashlib
 import json
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
 import keyring
+from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 PRODUCT_CODE = "eshokfix"
@@ -34,7 +35,7 @@ def _timestamp(value: Any, field: str) -> datetime:
     if not isinstance(value, str) or not value.endswith(("Z", "+00:00")):
         raise LicenseError(f"Marca de tiempo inválida: {field}")
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).astimezone(timezone.utc)
+        return datetime.fromisoformat(value).astimezone(UTC)
     except ValueError as exc:
         raise LicenseError(f"Marca de tiempo inválida: {field}") from exc
 
@@ -103,7 +104,7 @@ class LicenseManager:
         try:
             self.public_key.verify(base64.b64decode(signature, validate=True), _canonical(document))
             return True
-        except Exception:
+        except (InvalidSignature, ValueError, TypeError):
             return False
 
     def _verify_artifacts(self, response: dict[str, Any], license_id: str, installation_id: str, activation_id: str) -> dict[str, Any]:
@@ -147,7 +148,7 @@ class LicenseManager:
             "activation_id": activation_id, "activation_token": response.get("activation_token"),
             "license_document": document, "signature": signature,
             "validation_receipt": receipt, "receipt_signature": receipt_signature,
-            "server_status": "active", "last_seen_utc": datetime.now(timezone.utc).isoformat(),
+            "server_status": "active", "last_seen_utc": datetime.now(UTC).isoformat(),
         }
 
     def _save(self, state: dict[str, Any]) -> None:
