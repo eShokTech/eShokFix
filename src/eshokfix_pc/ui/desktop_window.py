@@ -202,8 +202,8 @@ class PurchaseDialog(QDialog):
         add=QPushButton("Agregar partida"); add.setObjectName("primary")
         form.addRow("Proveedor",self.supplier);form.addRow("Producto",self.product);form.addRow("Cantidad",self.quantity);form.addRow("Costo unitario",self.cost);form.addRow("",add);root.addLayout(form)
         self.table=QTableWidget(0,4);self.table.setHorizontalHeaderLabels(["Producto","Cantidad","Costo unitario","Importe"]);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(self.table)
-        bottom=QHBoxLayout();self.payment=QComboBox();self.payment.addItems(["PENDIENTE","EFECTIVO","TARJETA","TRANSFERENCIA"]);self.notes=QLineEdit();self.total=QLabel("$0.00");self.total.setStyleSheet("font-size:22px;font-weight:900;color:"+PURPLE)
-        bottom.addWidget(QLabel("Pago"));bottom.addWidget(self.payment);bottom.addWidget(self.notes,1);bottom.addWidget(self.total);root.addLayout(bottom)
+        bottom=QHBoxLayout();self.payment=QComboBox();self.payment.addItems(["PENDIENTE","EFECTIVO","TARJETA","TRANSFERENCIA"]);self.notes=QLineEdit();self.receive_now=QCheckBox("Recibir al registrar");self.receive_now.setChecked(True);self.total=QLabel("$0.00");self.total.setStyleSheet("font-size:22px;font-weight:900;color:"+PURPLE)
+        bottom.addWidget(QLabel("Pago"));bottom.addWidget(self.payment);bottom.addWidget(self.receive_now);bottom.addWidget(self.notes,1);bottom.addWidget(self.total);root.addLayout(bottom)
         actions=QHBoxLayout();remove=QPushButton("Quitar partida");remove.clicked.connect(self.remove_line);actions.addWidget(remove);actions.addStretch(1)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Save);buttons.button(QDialogButtonBox.StandardButton.Save).setText("Registrar compra");buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);actions.addWidget(buttons);root.addLayout(actions)
         add.clicked.connect(self.add_line)
@@ -222,7 +222,7 @@ class PurchaseDialog(QDialog):
         row=self.table.currentRow()
         if 0<=row<len(self.lines):self.lines.pop(row);self.render_lines()
     def data(self):
-        return self.service.create_purchase_cart(str(self.supplier.currentData()),self.lines,self.payment.currentText(),self.notes.text().strip())
+        return self.service.create_purchase_cart(str(self.supplier.currentData()),self.lines,self.payment.currentText(),self.notes.text().strip(),self.receive_now.isChecked())
 
 
 class CredentialsDialog(QDialog):
