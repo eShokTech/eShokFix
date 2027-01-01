@@ -317,6 +317,14 @@ class EShokFixWindow(QMainWindow):
         self.license_manager = LicenseManager()
         try:
             allowed, reason, self.license_state = self.license_manager.check_local()
+            if allowed:
+                try:
+                    online, online_message = self.license_manager.validate_online()
+                    if not online:
+                        allowed, reason, self.license_state = self.license_manager.check_local()
+                except LicenseError:
+                    # A network outage is not a revocation; signed offline grace remains authoritative.
+                    allowed, reason, self.license_state = self.license_manager.check_local()
         except LicenseError as error:
             allowed, reason, self.license_state = False, str(error), None
         if not allowed:
