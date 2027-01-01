@@ -405,9 +405,8 @@ class DesktopMainWindow(QMainWindow):
         elif key=="purchases":
             pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");bar.addWidget(pay);bar.addWidget(receive)
         elif key=="sales":
-            return_sale=QPushButton("Devolver producto");bar.addWidget(return_sale)
+            printb=QPushButton("Imprimir ticket");return_sale=QPushButton("Devolver producto");bar.addWidget(printb);bar.addWidget(return_sale)
         elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
-        elif key=="sales":printb=QPushButton("Imprimir ticket");bar.addWidget(printb)
         root.addLayout(bar);table=QTableWidget();table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);table.verticalHeader().setVisible(False);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
         def refresh():
             if key=="service_orders":
