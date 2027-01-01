@@ -226,7 +226,9 @@ class LecturaSyncService:
                     db.execute("UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?", (delta,_now(),item_map["local_id"]))
                 return True
             mapping = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity=? AND remote_id=?", (entity, remote_id)).fetchone()
-            local_id = mapping["local_id"] if mapping else str(uuid.uuid4())
+            # Lectura entity IDs are stable UUIDs and can be used as local IDs
+            # when no mapping exists. This keeps remote references deterministic.
+            local_id = mapping["local_id"] if mapping else remote_id
             if action == "delete":
                 table = {"client":"clients","inventory_item":"inventory_items","service_order":"service_orders","sale":"sales","cash_movement":"cash_movements","cash_cut":"cash_cuts","inventory_movement":"inventory_movements"}[entity]
                 if "deleted_at" in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
