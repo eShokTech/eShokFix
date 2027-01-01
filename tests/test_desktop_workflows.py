@@ -127,3 +127,18 @@ def test_desktop_inventory_adjustment_and_price_history(tmp_path):
     assert history[0]["old_price"] == 100
     assert history[0]["new_price"] == 120
     assert movements == 1
+
+
+def test_desktop_quotation_saves_multiple_service_and_product_lines(tmp_path):
+    service = DesktopService(Database(tmp_path / "quotes.sqlite3"))
+    client_id = service.save_record("clients", {"name": "Cliente Cotización"})
+    item_id = service.save_record("inventory_items", {"name": "Pantalla", "stock": 1, "price": 900})
+    quote_id = service.create_quotation(client_id, [
+        {"item_id": item_id, "description": "Pantalla", "quantity": 1, "unit_price": 900},
+        {"description": "Mano de obra", "quantity": 1, "unit_price": 350},
+    ], discount=50, valid_days=10, notes="Válida por diez días")
+    details = service.quotation_details(quote_id)
+    assert details["quote"]["total"] == 1200
+    assert details["quote"]["client_name"] == "Cliente Cotización"
+    assert len(details["items"]) == 2
+    assert details["quote"]["valid_until"]
