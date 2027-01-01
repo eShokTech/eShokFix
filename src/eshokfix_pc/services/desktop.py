@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, ClassVar
 
 from eshokfix_pc.storage.database import Database
 
@@ -19,7 +19,7 @@ def ident() -> str:
 class DesktopService:
     """Desktop-first business workflows, aligned to eShokFix Mobile concepts."""
 
-    TABLES = {
+    TABLES: ClassVar[dict[str, tuple[str, ...]]] = {
         "clients": ("name", "phone", "whatsapp", "email", "address", "notes"),
         "devices": ("client_id", "device_type", "brand", "model", "color", "imei", "serial", "accessories", "condition_note", "notes"),
         "suppliers": ("name", "phone", "whatsapp", "email", "address", "notes"),
@@ -35,7 +35,7 @@ class DesktopService:
         "quotations": ("folio", "client_id", "status", "subtotal", "discount", "total", "valid_until", "notes", "created_at"),
     }
 
-    SEARCH = {
+    SEARCH: ClassVar[dict[str, tuple[str, ...]]] = {
         "clients": ("name", "phone", "whatsapp", "email"),
         "devices": ("brand", "model", "imei", "serial", "device_type"),
         "suppliers": ("name", "phone", "email"),
