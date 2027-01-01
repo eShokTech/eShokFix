@@ -396,7 +396,8 @@ class DesktopMainWindow(QMainWindow):
         edit=QPushButton("Editar");delete=QPushButton("Archivar / eliminar");delete.setObjectName("danger");bar.addWidget(edit);bar.addWidget(delete)
         manage_permissions={"clients":"clients.manage","devices":"devices.manage","suppliers":"purchases.manage","inventory_items":"inventory.manage","service_orders":"orders.manage","purchases":"purchases.manage","sales":"sales.manage","cash_movements":"cash.manage","warranties":"orders.manage","users":"users.manage","settings":"settings.manage"}
         can_manage=self.auth.can(self.current_user,manage_permissions.get(key,"settings.manage"))
-        add.setEnabled(can_manage);edit.setEnabled(can_manage);delete.setEnabled(can_manage)
+        add.setEnabled(can_manage and key not in {"sales","warranties","cash_cuts"})
+        edit.setEnabled(can_manage);delete.setEnabled(can_manage)
         if key=="service_orders":
             status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden");details=QPushButton("Ver expediente");evidence=QPushButton("Adjuntar evidencia")
             status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
