@@ -3,7 +3,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-import secrets
 import time
 import uuid
 from datetime import UTC, datetime
@@ -39,7 +38,7 @@ def utc_timestamp(value: Any) -> datetime:
     if not isinstance(value, str):
         raise EnterpriseLicenseError("App Manager devolvió una fecha inválida.")
     try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
         if parsed.tzinfo is None:
             raise ValueError
         return parsed.astimezone(UTC)
@@ -181,7 +180,6 @@ class EnterpriseLicenseManager:
                 return None
             if not self._verify_lease(state["lease"], public_key, state["key_id"], fingerprint, installation_id, True):
                 return None
-            payload = state["lease"]["payload"]
             if state.get("remote_revoked"):
                 return None
             return state
