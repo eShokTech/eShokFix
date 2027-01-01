@@ -1,0 +1,264 @@
+from __future__ import annotations
+
+import json
+import uuid
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from eshokfix_pc.storage.database import Database
+
+
+def stamp() -> str:
+    return datetime.now(UTC).isoformat()
+
+
+def ident() -> str:
+    return str(uuid.uuid4())
+
+
+class DesktopService:
+    """Desktop-first business workflows, aligned to eShokFix Mobile concepts."""
+
+    TABLES = {
+        "clients": ("name", "phone", "whatsapp", "email", "address", "notes"),
+        "devices": ("client_id", "device_type", "brand", "model", "color", "imei", "serial", "accessories", "condition_note", "notes"),
+        "suppliers": ("name", "phone", "whatsapp", "email", "address", "notes"),
+        "inventory_items": ("sku", "barcode", "name", "category", "stock", "min_stock", "cost", "price", "wholesale_price", "location"),
+        "service_orders": ("folio", "client_id", "device_id", "status", "failure_description", "diagnosis", "technician", "estimated_delivery_at", "labor", "parts_total", "discount", "total", "paid", "warranty_days", "notes"),
+        "sales": ("folio", "client_id", "subtotal", "discount", "total", "payment_method", "amount_paid", "notes", "created_at"),
+        "purchases": ("folio", "supplier_id", "subtotal", "discount", "total", "status", "payment_method", "amount_paid", "notes", "created_at"),
+        "cash_movements": ("movement_type", "amount", "concept", "reference", "created_at"),
+        "warranties": ("order_id", "status", "starts_at", "ends_at", "days", "terms"),
+        "users": ("username", "display_name", "role", "active", "created_at"),
+        "settings": ("key", "value"),
+        "cash_cuts": ("opened_at", "closed_at", "expected", "counted", "difference", "notes"),
+    }
+
+    SEARCH = {
+        "clients": ("name", "phone", "whatsapp", "email"),
+        "devices": ("brand", "model", "imei", "serial", "device_type"),
+        "suppliers": ("name", "phone", "email"),
+        "inventory_items": ("sku", "barcode", "name", "category", "location"),
+        "service_orders": ("folio", "failure_description", "diagnosis", "technician", "status"),
+        "sales": ("folio", "payment_method", "notes"),
+        "purchases": ("folio", "status", "payment_method", "notes"),
+        "cash_movements": ("concept", "reference", "movement_type"),
+        "warranties": ("status", "terms"),
+        "users": ("username", "display_name", "role"),
+        "settings": ("key", "value"),
+        "cash_cuts": ("notes", "closed_at"),
+    }
+
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    def _queue(self, db, entity: str, entity_id: str, operation: str, payload: dict[str, Any]) -> None:
+        db.execute(
+            "INSERT INTO sync_outbox(event_id,entity,entity_id,operation,payload,created_at) VALUES(?,?,?,?,?,?)",
+            (ident(), entity, entity_id, operation, json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True), stamp()),
+        )
+
+    def list_rows(self, table: str, search: str = "", limit: int = 1000) -> list[dict[str, Any]]:
+        if table not in self.TABLES:
+            raise ValueError("Módulo no disponible.")
+        fields = self.SEARCH.get(table, self.TABLES[table])
+        sql = f"SELECT * FROM {table}"
+        args: list[Any] = []
+        if search.strip():
+            sql += " WHERE " + " OR ".join(f"CAST({field} AS TEXT) LIKE ?" for field in fields)
+            args.extend([f"%{search.strip()}%"] * len(fields))
+        if table in {"clients", "suppliers", "inventory_items", "service_orders"}:
+            sql += (" AND " if " WHERE " in sql else " WHERE ") + "deleted_at IS NULL"
+        sql += " ORDER BY rowid DESC LIMIT ?"
+        args.append(limit)
+        with self.database.connect() as db:
+            return [dict(r) for r in db.execute(sql, args).fetchall()]
+
+    def save_record(self, table: str, data: dict[str, Any], record_id: str | None = None) -> str:
+        if table not in self.TABLES:
+            raise ValueError("No se permite modificar este módulo.")
+        fields = self.TABLES[table]
+        values = {key: data.get(key) for key in fields}
+        if table in {"clients", "suppliers"} and not str(values.get("name") or "").strip():
+            raise ValueError("El nombre es obligatorio.")
+        if table == "inventory_items":
+            if not str(values.get("name") or "").strip():
+                raise ValueError("El nombre del artículo es obligatorio.")
+            for key in ("stock", "min_stock", "cost", "price"):
+                values[key] = float(values.get(key) or 0)
+                if values[key] < 0:
+                    raise ValueError("Existencias y precios no pueden ser negativos.")
+            if values.get("wholesale_price") in ("", None):
+                values["wholesale_price"] = None
+            else:
+                values["wholesale_price"] = float(values["wholesale_price"])
+        if table == "settings":
+            values["key"] = str(values.get("key") or "").strip()
+            if not values["key"]:
+                raise ValueError("La clave de configuración es obligatoria.")
+        if table == "users" and not str(values.get("username") or "").strip():
+            raise ValueError("El usuario es obligatorio.")
+        current = stamp()
+        with self.database.connect() as db:
+            if record_id:
+                assignments = ", ".join(f"{key}=:{key}" for key in fields)
+                values["id"] = record_id
+                if table == "settings":
+                    db.execute("UPDATE settings SET value=:value WHERE key=:key", values)
+                else:
+                    db.execute(f"UPDATE {table} SET {assignments} WHERE id=:id", values)
+                self._queue(db, table.rstrip("s"), record_id, "UPDATE", values)
+                return record_id
+            new_id = ident()
+            if table == "settings":
+                db.execute("INSERT INTO settings(key,value) VALUES(:key,:value) ON CONFLICT(key) DO UPDATE SET value=excluded.value", values)
+                new_id = values["key"]
+            else:
+                columns = list(fields)
+                if table == "users":
+                    values["id"], values["created_at"] = new_id, current
+                    columns = ["id", *columns]
+                elif table in {"clients", "suppliers", "inventory_items", "devices"}:
+                    values["id"], values["created_at"], values["updated_at"] = new_id, current, current
+                    columns = ["id", *columns, "created_at", "updated_at"]
+                else:
+                    values["id"] = new_id
+                    columns = ["id", *columns]
+                db.execute(f"INSERT INTO {table}({','.join(columns)}) VALUES({','.join(':'+c for c in columns)})", values)
+            self._queue(db, table.rstrip("s"), new_id, "CREATE", values)
+            return new_id
+
+    def delete_record(self, table: str, record_id: str) -> None:
+        if table not in self.TABLES or table in {"settings", "users"}:
+            raise ValueError("La eliminación de este registro requiere una operación administrativa.")
+        with self.database.connect() as db:
+            if table in {"clients", "suppliers", "inventory_items", "service_orders"}:
+                db.execute(f"UPDATE {table} SET deleted_at=?,updated_at=? WHERE id=?", (stamp(), stamp(), record_id))
+            else:
+                db.execute(f"DELETE FROM {table} WHERE id=?", (record_id,))
+            self._queue(db, table.rstrip("s"), record_id, "DELETE", {"id": record_id})
+
+    def create_device(self, data: dict[str, Any]) -> str:
+        return self.save_record("devices", data)
+
+    def create_order(self, data: dict[str, Any]) -> str:
+        client_id = str(data.get("client_id") or "")
+        failure = str(data.get("failure_description") or "").strip()
+        if not client_id or not failure:
+            raise ValueError("Selecciona un cliente y describe la falla.")
+        order_id, current = ident(), stamp()
+        with self.database.connect() as db:
+            client = db.execute("SELECT id FROM clients WHERE id=? AND deleted_at IS NULL", (client_id,)).fetchone()
+            if not client:
+                raise ValueError("El cliente ya no existe.")
+            seq = db.execute("SELECT COUNT(*)+1 FROM service_orders").fetchone()[0]
+            folio = f"EF-{datetime.now().strftime('%y%m')}-{seq:05d}"
+            total = float(data.get("total") or data.get("labor") or 0)
+            record = {"id": order_id, "folio": folio, "client_id": client_id, "device_id": data.get("device_id"), "status": "REGISTRADO", "failure_description": failure, "diagnosis": data.get("diagnosis", ""), "technician": data.get("technician", ""), "received_at": current, "estimated_delivery_at": data.get("estimated_delivery_at"), "labor": float(data.get("labor") or 0), "parts_total": 0, "discount": float(data.get("discount") or 0), "total": total, "paid": 0, "deposit": 0, "warranty_days": int(data.get("warranty_days") or 30), "notes": data.get("notes", ""), "created_at": current, "updated_at": current}
+            db.execute("""INSERT INTO service_orders(id,folio,client_id,device_id,status,failure_description,diagnosis,technician,received_at,estimated_delivery_at,labor,parts_total,discount,total,paid,deposit,warranty_days,notes,created_at,updated_at)
+              VALUES(:id,:folio,:client_id,:device_id,:status,:failure_description,:diagnosis,:technician,:received_at,:estimated_delivery_at,:labor,:parts_total,:discount,:total,:paid,:deposit,:warranty_days,:notes,:created_at,:updated_at)""", record)
+            db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at) VALUES(?,?,?,?,?,?)", (ident(), order_id, None, "REGISTRADO", "Equipo recibido", current))
+            self._queue(db, "service_order", order_id, "CREATE", record)
+        return order_id
+
+    def transition_order(self, order_id: str, target: str, description: str = "") -> None:
+        aliases = {"RECIBIDO": "REGISTRADO", "ESPERA_AUTORIZACION": "ESPERANDO_AUTORIZACION", "REPARACION": "EN_REPARACION"}
+        target = aliases.get(target, target)
+        transitions = {"REGISTRADO":{"DIAGNOSTICO","EN_REPARACION","CANCELADO"}, "DIAGNOSTICO":{"ESPERANDO_AUTORIZACION","EN_REPARACION","NO_REPARABLE","CANCELADO"}, "ESPERANDO_AUTORIZACION":{"EN_REPARACION","CANCELADO"}, "EN_REPARACION":{"LISTO","CANCELADO"}, "LISTO":{"EN_REPARACION","ENTREGADO"}, "NO_REPARABLE":{"ENTREGADO"}, "ENTREGADO":set(), "CANCELADO":set()}
+        current_time = stamp()
+        with self.database.connect() as db:
+            row = db.execute("SELECT status FROM service_orders WHERE id=?", (order_id,)).fetchone()
+            if not row:
+                raise ValueError("No se encontró la orden.")
+            old = aliases.get(row["status"], row["status"])
+            if target != old and target not in transitions.get(old, set()):
+                raise ValueError(f"No se permite cambiar de {old} a {target}.")
+            db.execute("UPDATE service_orders SET status=?,updated_at=?,version=version+1 WHERE id=?", (target,current_time,order_id))
+            db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at) VALUES(?,?,?,?,?,?)", (ident(),order_id,old,target,description or "Cambio de estado",current_time))
+            self._queue(db,"service_order",order_id,"EVENT",{"from_status":old,"to_status":target,"description":description,"created_at":current_time})
+
+    def add_order_part(self, order_id: str, item_id: str, quantity: float) -> None:
+        if quantity <= 0: raise ValueError("La cantidad debe ser mayor a cero.")
+        current = stamp()
+        with self.database.connect() as db:
+            order = db.execute("SELECT id FROM service_orders WHERE id=?", (order_id,)).fetchone()
+            item = db.execute("SELECT * FROM inventory_items WHERE id=? AND deleted_at IS NULL", (item_id,)).fetchone()
+            if not order or not item: raise ValueError("Orden o artículo no encontrado.")
+            if float(item["stock"]) < quantity: raise ValueError("Existencia insuficiente.")
+            line_total = float(item["price"]) * quantity
+            db.execute("INSERT INTO order_parts(id,order_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)", (ident(),order_id,item_id,item["name"],quantity,item["price"],line_total))
+            db.execute("UPDATE inventory_items SET stock=stock-?,updated_at=? WHERE id=?", (quantity,current,item_id))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,related_order_id,created_at) VALUES(?,?,?,?,?,?,?)", (ident(),item_id,"OUT",quantity,"Refacción orden "+order_id,order_id,current))
+            db.execute("UPDATE service_orders SET parts_total=parts_total+?,total=total+?,updated_at=? WHERE id=?", (line_total,line_total,current,order_id))
+            self._queue(db,"service_order",order_id,"UPDATE",{"parts_total_delta":line_total,"item_id":item_id,"quantity":quantity})
+
+    def record_order_payment(self, order_id: str, amount: float, method: str, reference: str = "") -> None:
+        if amount <= 0: raise ValueError("El pago debe ser mayor a cero.")
+        current = stamp()
+        with self.database.connect() as db:
+            order = db.execute("SELECT folio,total,paid FROM service_orders WHERE id=?", (order_id,)).fetchone()
+            if not order: raise ValueError("Orden no encontrada.")
+            if amount > float(order["total"])-float(order["paid"])+0.00001: raise ValueError("El pago supera el saldo pendiente.")
+            db.execute("INSERT INTO payments(id,order_id,amount,method,reference,created_at) VALUES(?,?,?,?,?,?)", (ident(),order_id,amount,method,reference,current))
+            db.execute("UPDATE service_orders SET paid=paid+?,updated_at=? WHERE id=?", (amount,current,order_id))
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_order_id) VALUES(?,?,?,?,?,?,?)", (ident(),"IN",amount,"Pago orden "+order["folio"],reference or method,current,order_id))
+            self._queue(db,"service_order",order_id,"PAYMENT",{"amount":amount,"method":method,"reference":reference,"created_at":current})
+
+    def create_sale_cart(self, items: list[dict[str, Any]], payment_method: str, discount: float = 0, client_id: str | None = None, notes: str = "") -> str:
+        if not items: raise ValueError("Agrega al menos un producto.")
+        sale_id, current = ident(), stamp()
+        with self.database.connect() as db:
+            prepared=[]; subtotal=0.0
+            for line in items:
+                item=db.execute("SELECT id,name,stock,price,wholesale_price FROM inventory_items WHERE id=? AND deleted_at IS NULL",(line["item_id"],)).fetchone()
+                qty=float(line["quantity"]); price=float(line.get("unit_price", item["price"] if item else 0))
+                if not item or qty<=0 or price<0 or float(item["stock"])<qty: raise ValueError("Producto inexistente o existencias insuficientes.")
+                total=round(qty*price,2); subtotal+=total
+                prepared.append((item,qty,price,total))
+            total=round(subtotal-float(discount),2)
+            if discount<0 or total<0: raise ValueError("Descuento inválido.")
+            folio=f"PV-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM sales').fetchone()[0]:05d}"
+            db.execute("INSERT INTO sales(id,folio,client_id,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(sale_id,folio,client_id,subtotal,discount,total,payment_method,total,notes,current))
+            for item,qty,price,line_total in prepared:
+                db.execute("INSERT INTO sale_items(id,sale_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)",(ident(),sale_id,item["id"],item["name"],qty,price,line_total))
+                db.execute("UPDATE inventory_items SET stock=stock-?,updated_at=? WHERE id=?",(qty,current,item["id"]))
+                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),item["id"],"OUT",qty,"Venta "+folio,current))
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_sale_id) VALUES(?,?,?,?,?,?,?)", (ident(),"IN",total,"Venta POS "+folio,payment_method,current,sale_id))
+            self._queue(db,"sale",sale_id,"CREATE",{"folio":folio,"client_id":client_id,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method,"items":[{"item_id":i["id"],"quantity":q,"unit_price":p,"line_total":t} for i,q,p,t in prepared]})
+        return sale_id
+
+    def dashboard(self) -> dict[str, Any]:
+        with self.database.connect() as db:
+            orders=db.execute("SELECT COUNT(*) total,SUM(CASE WHEN status NOT IN ('ENTREGADO','CANCELADO') THEN 1 ELSE 0 END) active,SUM(CASE WHEN status='LISTO' THEN 1 ELSE 0 END) ready FROM service_orders WHERE deleted_at IS NULL").fetchone()
+            clients=db.execute("SELECT COUNT(*) FROM clients WHERE deleted_at IS NULL").fetchone()[0]
+            low=db.execute("SELECT COUNT(*) FROM inventory_items WHERE stock<=min_stock AND deleted_at IS NULL").fetchone()[0]
+            sales=db.execute("SELECT COALESCE(SUM(total),0) FROM sales WHERE date(created_at)=date('now','localtime')").fetchone()[0]
+            purchases=db.execute("SELECT COALESCE(SUM(total),0) FROM purchases WHERE date(created_at)=date('now','localtime')").fetchone()[0]
+            cash=db.execute("SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) FROM cash_movements").fetchone()[0]
+            recent=db.execute("SELECT o.id,o.folio,o.status,o.failure_description,c.name client FROM service_orders o JOIN clients c ON c.id=o.client_id WHERE o.deleted_at IS NULL ORDER BY o.created_at DESC LIMIT 10").fetchall()
+        return {"orders_total":orders["total"] or 0,"orders_active":orders["active"] or 0,"orders_ready":orders["ready"] or 0,"clients":clients,"low_stock":low,"sales_today":float(sales or 0),"purchases_today":float(purchases or 0),"cash_balance":float(cash or 0),"recent":[dict(r) for r in recent]}
+
+    def report(self, kind: str) -> list[dict[str, Any]]:
+        queries = {
+            "Ventas": "SELECT folio,total,discount,payment_method,created_at FROM sales ORDER BY created_at DESC",
+            "Compras": "SELECT folio,total,amount_paid,status,created_at FROM purchases ORDER BY created_at DESC",
+            "Órdenes": "SELECT folio,status,total,paid,technician,created_at FROM service_orders WHERE deleted_at IS NULL ORDER BY created_at DESC",
+            "Inventario bajo": "SELECT sku,name,stock,min_stock,cost,price FROM inventory_items WHERE stock<=min_stock AND deleted_at IS NULL ORDER BY name",
+            "Clientes": "SELECT c.name,c.phone,COUNT(o.id) orders,COALESCE(SUM(o.total),0) billed FROM clients c LEFT JOIN service_orders o ON o.client_id=c.id WHERE c.deleted_at IS NULL GROUP BY c.id ORDER BY c.name",
+        }
+        with self.database.connect() as db:
+            return [dict(r) for r in db.execute(queries[kind]).fetchall()]
+
+    def cash_summary(self) -> dict[str, float]:
+        with self.database.connect() as db:
+            rows=db.execute("SELECT movement_type,COALESCE(SUM(amount),0) amount FROM cash_movements GROUP BY movement_type").fetchall()
+        values={r["movement_type"]:float(r["amount"] or 0) for r in rows}
+        return {"income":values.get("IN",0),"expense":values.get("OUT",0),"balance":values.get("IN",0)-values.get("OUT",0)}
+
+    def create_warranty(self, order_id: str, days: int, terms: str) -> str:
+        if days < 0: raise ValueError("La vigencia no puede ser negativa.")
+        start=datetime.now(UTC); end=start+timedelta(days=days); wid=ident()
+        with self.database.connect() as db:
+            db.execute("INSERT INTO warranties(id,order_id,starts_at,ends_at,days,terms,status) VALUES(?,?,?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET starts_at=excluded.starts_at,ends_at=excluded.ends_at,days=excluded.days,terms=excluded.terms,status='VIGENTE'",(wid,order_id,start.isoformat(),end.isoformat(),days,terms,"VIGENTE"))
+            self._queue(db,"warranty",wid,"CREATE",{"order_id":order_id,"starts_at":start.isoformat(),"ends_at":end.isoformat(),"days":days,"terms":terms,"status":"VIGENTE"})
+        return wid
