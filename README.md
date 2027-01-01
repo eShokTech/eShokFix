@@ -64,3 +64,16 @@ python -m eshokfix_pc
 ## Estado
 
 Esta rama inicia la reconstrucción. No se debe considerar lista para producción hasta completar integración real con App Manager, sincronización servidor-móvil, migraciones, pruebas, empaquetado y validación de seguridad.
+
+## Experiencia Windows (Bloque A)
+
+La edición Desktop adapta los flujos de eShokFix Mobile a teclado, mouse y ventanas de Windows:
+- Órdenes de servicio, expediente, estados, pagos, refacciones, garantías y evidencias desde archivos locales.
+- Clientes, equipos, proveedores, inventario, compras, ventas, caja, reportes, usuarios y configuración.
+- Punto de venta con carrito de varios productos, precio público y mayoreo.
+- Lectores USB de códigos de barras tipo teclado: enfoca el campo de búsqueda y escanea; no se utiliza cámara para QR.
+- Impresión con el subsistema nativo de Windows y el selector de impresoras instaladas. Desktop no depende de Printer Bridge.
+- Inicio de sesión local con contraseña derivada mediante PBKDF2, bloqueo por intentos fallidos y sesión protegida en el almacén seguro de Windows.
+- Datos locales y cola de sincronización preparados para la siguiente etapa de integración bidireccional con Mobile.
+
+La paridad funcional se valida módulo por módulo. No se considera completa una función que solo tenga una pantalla o un botón sin operación real.
