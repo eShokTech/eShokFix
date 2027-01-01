@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import csv
 import sys
-from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QTextDocument
@@ -473,10 +472,12 @@ class DesktopMainWindow(QMainWindow):
         if not ok:return
         note,ok=QInputDialog.getText(self,"Corte de caja","Observaciones:")
         if not ok:return
-        summary=self.service.cash_summary();expected=summary["balance"]
-        with self.database.connect() as db:
-            db.execute("INSERT INTO cash_cuts(id,opened_at,closed_at,expected,counted,difference,notes) VALUES(?,?,?,?,?,?,?)",(str(__import__('uuid').uuid4()),"Inicio de operaciones",__import__('datetime').datetime.now().isoformat(),expected,counted,counted-expected,note))
-        refresh()
+        try:
+            self.service.close_cash_cut(counted,note)
+            refresh()
+            QMessageBox.information(self,"Corte guardado","El corte quedó registrado.")
+        except Exception as error:
+            QMessageBox.warning(self,"Corte de caja",str(error))
     def print_record(self,row,title):
         if not row:return
         printer=QPrinter(QPrinter.PrinterMode.HighResolution);dialog=QPrintDialog(printer,self)
