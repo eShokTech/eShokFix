@@ -91,3 +91,22 @@ def test_desktop_multi_item_purchase_partial_receiving(tmp_path):
     with service.database.connect() as db:
         purchase = db.execute("SELECT status FROM purchases WHERE id=?", (purchase_id,)).fetchone()
     assert purchase["status"] == "RECIBIDA"
+
+
+def test_desktop_sale_return_restores_stock_and_posts_refund(tmp_path):
+    service = DesktopService(Database(tmp_path / "returns.sqlite3"))
+    item_id = service.save_record("inventory_items", {"name": "Cargador", "stock": 5, "price": 200})
+    sale_id = service.create_sale_cart([{"item_id": item_id, "quantity": 2, "unit_price": 200}], "EFECTIVO")
+    line = service.sale_items(sale_id)[0]
+    service.return_sale_item(sale_id, line["id"], 1, "Producto defectuoso", "EFECTIVO")
+    with service.database.connect() as db:
+        stock = db.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0]
+        sale = db.execute("SELECT total,status FROM sales WHERE id=?", (sale_id,)).fetchone()
+        refund = db.execute("SELECT amount FROM sale_returns WHERE sale_id=?", (sale_id,)).fetchone()[0]
+        cash = db.execute("SELECT movement_type,amount FROM cash_movements WHERE related_sale_id=? ORDER BY created_at DESC LIMIT 1", (sale_id,)).fetchone()
+    assert stock == 4
+    assert sale["total"] == 200
+    assert sale["status"] == "PARTIALLY_RETURNED"
+    assert refund == 200
+    assert cash["movement_type"] == "OUT"
+    assert cash["amount"] == 200
