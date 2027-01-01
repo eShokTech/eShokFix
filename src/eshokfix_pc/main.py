@@ -128,6 +128,41 @@ class DataPage(QWidget):
                 ], self)
                 if dialog.exec() == QDialog.DialogCode.Accepted:
                     self.service.create_inventory_item(dialog.values())
+            elif self.table == "sales":
+                products = self.service.list_rows("inventory_items")
+                if not products:
+                    QMessageBox.warning(self, "Inventario vacío", "Registra productos antes de realizar una venta.")
+                    return
+                dialog = QDialog(self)
+                dialog.setWindowTitle("Venta rápida")
+                dialog.setMinimumWidth(480)
+                form = QFormLayout(dialog)
+                product = QComboBox()
+                for row in products:
+                    product.addItem(f"{row['name']} · Stock {row['stock']} · $ {row['price']}", row["id"])
+                quantity = QDoubleSpinBox(); quantity.setRange(0.01, 99999); quantity.setValue(1); quantity.setDecimals(2)
+                price = QDoubleSpinBox(); price.setRange(0, 999999); price.setDecimals(2)
+                price.setValue(float(products[0].get("price") or 0))
+                product.currentIndexChanged.connect(lambda index: price.setValue(float(products[index].get("price") or 0)) if index >= 0 else None)
+                payment = QComboBox(); payment.addItems(["EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO"])
+                discount = QDoubleSpinBox(); discount.setRange(0, 999999); discount.setDecimals(2)
+                notes = QLineEdit()
+                form.addRow("Producto", product); form.addRow("Cantidad", quantity)
+                form.addRow("Precio unitario", price); form.addRow("Forma de pago", payment)
+                form.addRow("Descuento", discount); form.addRow("Notas", notes)
+                buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Save)
+                buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject)
+                form.addRow(buttons)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_sale(str(product.currentData()), quantity.value(), price.value(), payment.currentText(), discount.value(), notes.text().strip())
+            elif self.table == "cash_movements":
+                dialog = RecordDialog("Movimiento de caja", [
+                    ("concept", "Concepto", "required"), ("amount", "Importe", "number"),
+                    ("reference", "Referencia", "text"), ("movement_type", "Tipo IN / OUT", "text"),
+                ], self)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    values = dialog.values()
+                    self.service.add_cash_movement(values.get("movement_type", "IN").strip().upper() != "OUT", values["amount"], values["concept"], values["reference"])
             elif self.table == "service_orders":
                 clients = self.service.list_rows("clients")
                 if not clients:
