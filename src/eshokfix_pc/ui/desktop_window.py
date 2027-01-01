@@ -132,14 +132,27 @@ class CartDialog(QDialog):
         self.add=QPushButton("Agregar al carrito"); self.add.setObjectName("primary")
         bar.addWidget(self.search,2); bar.addWidget(self.product,2); bar.addWidget(QLabel("Cantidad")); bar.addWidget(self.qty); bar.addWidget(QLabel("Precio")); bar.addWidget(self.price); bar.addWidget(self.wholesale); bar.addWidget(self.add); root.addLayout(bar)
         self.table=QTableWidget(0,5); self.table.setHorizontalHeaderLabels(["Producto","Cantidad","Precio unitario","Importe","ID"]); self.table.setColumnHidden(4,True); self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch); root.addWidget(self.table)
-        bottom=QHBoxLayout(); self.discount=QDoubleSpinBox(); self.discount.setMaximum(99999999); self.discount.setDecimals(2); self.payment=QComboBox(); self.payment.addItems(["EFECTIVO","TARJETA","TRANSFERENCIA","MIXTO","OTRO"])
+        bottom=QHBoxLayout(); self.discount=QDoubleSpinBox(); self.discount.setMaximum(99999999); self.discount.setDecimals(2); self.payment=QComboBox(); self.payment.addItems(["EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"])
         self.client=QComboBox(); self.client.addItem("Venta mostrador",None)
         for c in service.list_rows("clients"):self.client.addItem(c["name"],c["id"])
         self.notes=QLineEdit(); self.total=QLabel("$0.00"); self.total.setStyleSheet("font-size:24px;font-weight:800;color:"+PURPLE)
         bottom.addWidget(QLabel("Cliente")); bottom.addWidget(self.client); bottom.addWidget(QLabel("Descuento")); bottom.addWidget(self.discount); bottom.addWidget(QLabel("Pago")); bottom.addWidget(self.payment); bottom.addWidget(self.notes,1); bottom.addWidget(self.total); root.addLayout(bottom)
         actions=QHBoxLayout(); remove=QPushButton("Quitar línea"); remove.clicked.connect(self.remove_line); actions.addWidget(remove); actions.addStretch(1)
         buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Save); buttons.button(QDialogButtonBox.StandardButton.Save).setText("Cobrar y registrar venta"); buttons.accepted.connect(self.accept); buttons.rejected.connect(self.reject); actions.addWidget(buttons); root.addLayout(actions)
-        self.search.textChanged.connect(self.refresh_products); self.product.currentIndexChanged.connect(self.select_product); self.add.clicked.connect(self.add_line); self.wholesale.toggled.connect(self.select_product); self.discount.valueChanged.connect(self.recalculate); self.refresh_products()
+        self.search.textChanged.connect(self.refresh_products); self.search.returnPressed.connect(self.scan_enter); self.product.currentIndexChanged.connect(self.select_product); self.add.clicked.connect(self.add_line); self.wholesale.toggled.connect(self.select_product); self.discount.valueChanged.connect(self.recalculate); self.refresh_products()
+    def scan_enter(self):
+        code=self.search.text().strip().casefold()
+        if not code:return
+        item=next((p for p in self.products if code in {str(p.get("barcode") or "").casefold(),str(p.get("sku") or "").casefold()}),None)
+        if item is None:
+            QMessageBox.information(self,"Código no encontrado","No existe un producto con ese código. Puedes buscarlo por nombre.")
+            return
+        index=self.product.findData(item["id"])
+        if index>=0:
+            self.product.setCurrentIndex(index)
+            self.add_line()
+            self.search.clear()
+            self.search.setFocus()
     def refresh_products(self):
         query=self.search.text().strip().lower(); current=self.product.currentData(); self.product.clear()
         for p in self.products:
