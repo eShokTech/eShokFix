@@ -142,3 +142,20 @@ def test_desktop_quotation_saves_multiple_service_and_product_lines(tmp_path):
     assert details["quote"]["client_name"] == "Cliente Cotización"
     assert len(details["items"]) == 2
     assert details["quote"]["valid_until"]
+
+
+def test_desktop_purchase_return_reduces_stock_and_refunds_cash(tmp_path):
+    service = DesktopService(Database(tmp_path / "purchase-return.sqlite3"))
+    supplier_id = service.save_record("suppliers", {"name": "Proveedor"})
+    item_id = service.save_record("inventory_items", {"name": "Batería", "stock": 0, "price": 500})
+    purchase_id = service.create_purchase(supplier_id, item_id, 3, 200, "EFECTIVO")
+    line = service.purchase_items(purchase_id)[0]
+    service.return_purchase_item(purchase_id, line["id"], 1, "Pieza defectuosa")
+    with service.database.connect() as db:
+        stock = db.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0]
+        purchase = db.execute("SELECT total,amount_paid FROM purchases WHERE id=?", (purchase_id,)).fetchone()
+        refund = db.execute("SELECT amount FROM purchase_returns WHERE purchase_id=?", (purchase_id,)).fetchone()[0]
+    assert stock == 2
+    assert purchase["total"] == 400
+    assert purchase["amount_paid"] == 400
+    assert refund == 200
