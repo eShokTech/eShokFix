@@ -144,13 +144,14 @@ class LecturaSyncService:
                     product_local_id = str(payload.get("item_local_id") or "")
                     if not product_local_id:
                         raise EnterpriseLicenseError("El movimiento no identifica el producto.")
-                    mapping_entity, mapping_local_id = "inventory_item", product_local_id
+                    product_remote_id = self._mapping("inventory_item", product_local_id)[0]
+                    mapping_entity, mapping_local_id = "inventory_movement", local_id
                 else:
                     mapping_entity, mapping_local_id = entity, local_id
                 remote_id, base_sequence = self._mapping(mapping_entity, mapping_local_id)
                 if entity == "inventory_movement":
-                    payload["item_local_id"] = mapping_local_id
-                    payload["product_remote_id"] = remote_id
+                    payload["item_local_id"] = product_local_id
+                    payload["product_remote_id"] = product_remote_id
                     payload.pop("id", None)
                     payload.pop("item_id", None)
                     payload.pop("related_order_id", None)
@@ -213,17 +214,43 @@ class LecturaSyncService:
             return False
         with self.database.connect() as db:
             if entity == "inventory_movement":
-                item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (remote_id,)).fetchone()
+                product_remote_id = str(payload.get("product_remote_id") or "")
+                # Older Desktop payloads used the product ID as entity_id.
+                if not product_remote_id:
+                    product_remote_id = remote_id
+                item_map = db.execute(
+                    "SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?",
+                    (product_remote_id,),
+                ).fetchone()
                 if item_map is None:
                     return False
-                local_id = str(change.get("operation_id") or uuid.uuid4())
+                movement_map = db.execute(
+                    "SELECT local_id FROM lectura_entity_map WHERE entity='inventory_movement' AND remote_id=?",
+                    (remote_id,),
+                ).fetchone()
+                local_id = movement_map["local_id"] if movement_map else remote_id
                 quantity = float(payload.get("quantity") or 0)
+                if quantity < 0:
+                    return False
                 movement_type = str(payload.get("movement_type") or "IN").upper()
-                db.execute("INSERT OR IGNORE INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",
-                           (local_id,item_map["local_id"],movement_type,quantity,payload.get("reason") or "Lectura",payload.get("created_at") or _now()))
+                if movement_type not in {"IN", "OUT"}:
+                    return False
+                db.execute(
+                    "INSERT OR IGNORE INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",
+                    (local_id, item_map["local_id"], movement_type, quantity,
+                     payload.get("reason") or "Lectura", payload.get("created_at") or _now()),
+                )
                 if db.execute("SELECT changes()").fetchone()[0]:
                     delta = quantity if movement_type == "IN" else -quantity
-                    db.execute("UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?", (delta,_now(),item_map["local_id"]))
+                    db.execute(
+                        "UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?",
+                        (delta, _now(), item_map["local_id"]),
+                    )
+                db.execute(
+                    "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES('inventory_movement',?,?,?) "
+                    "ON CONFLICT(entity,local_id) DO UPDATE SET remote_id=excluded.remote_id,last_sequence=excluded.last_sequence",
+                    (local_id, remote_id, int(change.get("sequence", 0))),
+                )
                 return True
             mapping = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity=? AND remote_id=?", (entity, remote_id)).fetchone()
             # Lectura entity IDs are stable UUIDs and can be used as local IDs
