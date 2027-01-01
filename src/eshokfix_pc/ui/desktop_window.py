@@ -545,20 +545,20 @@ class DesktopMainWindow(QMainWindow):
                 dlg=EditDialog("Editar orden de servicio",fields,self.service,row,self)
                 if dlg.exec()==QDialog.DialogCode.Accepted:
                     try:self.service.update_order(row["id"],dlg.data());refresh()
-                    except Exception as e:QMessageBox.warning(self,"Orden",str(e))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Orden",str(e))
                 return
             fields=FIELDS.get(key)
             if not fields:return
             dlg=EditDialog("Editar registro",fields,self.service,row,self)
             if dlg.exec()==QDialog.DialogCode.Accepted:
                 try:self.service.save_record(key,dlg.data(),str(row["id"]));refresh()
-                except Exception as e:QMessageBox.warning(self,"Edición",str(e))
+                except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Edición",str(e))
         def remove():
             row=selected()
             if not row:return
             if QMessageBox.question(self,"Confirmar","¿Deseas archivar o eliminar este registro?")!=QMessageBox.StandardButton.Yes:return
             try:self.service.delete_record(key,str(row["id"]));refresh()
-            except Exception as e:QMessageBox.warning(self,"Eliminación",str(e))
+            except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Eliminación",str(e))
         add.clicked.connect(create);edit.clicked.connect(update);delete.clicked.connect(remove);search.textChanged.connect(refresh)
         if key=="service_orders":
             def change_status():
@@ -588,7 +588,7 @@ class DesktopMainWindow(QMainWindow):
                 caption,ok=QInputDialog.getText(self,"Evidencia","Descripción de la evidencia:")
                 if ok:
                     try:self.service.add_evidence(r["id"],path,caption or "Evidencia de orden","photo" if path.lower().endswith((".png",".jpg",".jpeg",".webp")) else "document");refresh()
-                    except Exception as error:QMessageBox.warning(self,"Evidencia",str(error))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Evidencia",str(error))
             evidence.clicked.connect(attach_evidence)
             def register_payment():
                 r=selected()
@@ -598,7 +598,7 @@ class DesktopMainWindow(QMainWindow):
                 method,ok=QInputDialog.getItem(self,"Método de pago","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"],0,False)
                 if ok:
                     try:self.service.record_order_payment(r["id"],amount,method);refresh()
-                    except Exception as e:QMessageBox.warning(self,"Pago",str(e))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Pago",str(e))
             pay.clicked.connect(register_payment)
             def add_part():
                 r=selected()
@@ -611,7 +611,7 @@ class DesktopMainWindow(QMainWindow):
                 p=products[names.index(chosen)];qty,ok=QInputDialog.getDouble(self,"Cantidad","Cantidad:",1,.01,999999,2)
                 if ok:
                     try:self.service.add_order_part(r["id"],p["id"],qty);refresh()
-                    except Exception as e:QMessageBox.warning(self,"Refacción",str(e))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Refacción",str(e))
             part.clicked.connect(add_part)
             def warranty_create():
                 r=selected()
@@ -619,7 +619,7 @@ class DesktopMainWindow(QMainWindow):
                 days,ok=QInputDialog.getInt(self,"Garantía","Días de garantía:",int(r.get("warranty_days") or 30),0,3650)
                 if ok:
                     try:self.service.create_warranty(r["id"],days,"Garantía sobre el servicio realizado.");refresh()
-                    except Exception as e:QMessageBox.warning(self,"Garantía",str(e))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Garantía",str(e))
             warranty.clicked.connect(warranty_create)
             printb.clicked.connect(lambda:self.print_record(selected(),"Orden de servicio"))
         if key=="inventory_items":
@@ -633,7 +633,7 @@ class DesktopMainWindow(QMainWindow):
                 try:
                     self.service.adjust_inventory(r["id"],delta,reason)
                     refresh()
-                except Exception as error:QMessageBox.warning(self,"Inventario",str(error))
+                except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Inventario",str(error))
             adjust.clicked.connect(stock_adjust)
             def show_inventory_history():
                 r=selected()
@@ -676,7 +676,7 @@ class DesktopMainWindow(QMainWindow):
                 quantity,ok=QInputDialog.getDouble(self,"Cantidad recibida","Cantidad:",remaining,.01,remaining,2)
                 if ok:
                     try:self.service.receive_purchase_item(r["id"],line["id"],quantity);refresh()
-                    except Exception as error:QMessageBox.warning(self,"Recepción",str(error))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Recepción",str(error))
             receive.clicked.connect(receive_purchase)
             def process_purchase_return():
                 r=selected()
@@ -694,7 +694,7 @@ class DesktopMainWindow(QMainWindow):
                 reason,ok=QInputDialog.getText(self,"Motivo","Motivo de devolución:")
                 if ok:
                     try:self.service.return_purchase_item(r["id"],line["id"],quantity,reason);refresh()
-                    except Exception as error:QMessageBox.warning(self,"Devolución",str(error))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Devolución",str(error))
             return_purchase.clicked.connect(process_purchase_return)
         if key=="sales":
             def process_return():
@@ -715,7 +715,7 @@ class DesktopMainWindow(QMainWindow):
                 method,ok=QInputDialog.getItem(self,"Reembolso","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"],0,False)
                 if ok:
                     try:self.service.return_sale_item(r["id"],line["id"],quantity,reason,method);refresh()
-                    except Exception as error:QMessageBox.warning(self,"Devolución",str(error))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Devolución",str(error))
             return_sale.clicked.connect(process_return)
         if key=="cash_movements":
             cut.clicked.connect(lambda:self.close_cut(refresh))
@@ -736,7 +736,7 @@ class DesktopMainWindow(QMainWindow):
             dlg=CartDialog(self.service,self)
             if dlg.exec()==QDialog.DialogCode.Accepted:
                 try:dlg.data();refresh();QMessageBox.information(self,"Venta registrada","La venta y los movimientos de inventario quedaron registrados.")
-                except Exception as e:QMessageBox.warning(self,"Venta",str(e))
+                except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"Venta",str(e))
         button.clicked.connect(sell);refresh();w.refresh=refresh;return w
 
     def users_page(self):
@@ -789,7 +789,7 @@ class DesktopMainWindow(QMainWindow):
             dialog=QuoteDialog(self.service,self)
             if dialog.exec()==QDialog.DialogCode.Accepted:
                 try:dialog.data();refresh()
-                except Exception as error:QMessageBox.warning(self,"Cotización",str(error))
+                except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Cotización",str(error))
         def show_quote():
             i=table.currentRow()
             if i<0:return
@@ -823,7 +823,7 @@ class DesktopMainWindow(QMainWindow):
             try:
                 result=LecturaSyncService(self.database,self.license_manager).sync_now()
                 status.setText(f'Enviadas: {result["pushed"]} · Recibidas: {result["pulled"]} · Conflictos: {result["conflicts"]} · Errores: {result["failed"]}')
-            except Exception as e:status.setText("No se pudo sincronizar: "+str(e))
+            except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:status.setText("No se pudo sincronizar: "+str(e))
             finally:button.setEnabled(True)
         button.clicked.connect(run);return w
     def closeEvent(self,event):
@@ -839,7 +839,7 @@ class DesktopMainWindow(QMainWindow):
             self.service.close_cash_cut(counted,note)
             refresh()
             QMessageBox.information(self,"Corte guardado","El corte quedó registrado.")
-        except Exception as error:
+        except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:
             QMessageBox.warning(self,"Corte de caja",str(error))
     def print_record(self,row,title):
         if not row:return
