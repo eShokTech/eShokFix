@@ -349,6 +349,30 @@ class DesktopService:
             db.execute("UPDATE purchases SET status=?,received_at=?,updated_at=? WHERE id=?",(status,current,current,purchase_id))
             self._queue(db,"purchase",purchase_id,"RECEIVE_ITEMS",{"purchase_item_id":purchase_item_id,"item_id":row["item_id"],"quantity":quantity,"status":status})
 
+    def return_purchase_item(self, purchase_id: str, purchase_item_id: str, quantity: float, reason: str) -> None:
+        if quantity<=0 or not reason.strip(): raise ValueError("Indica la cantidad y el motivo de devolución.")
+        current=stamp()
+        with self.database.connect() as db:
+            row=db.execute("""SELECT pi.*,p.folio,p.total purchase_total,p.amount_paid,p.paid,i.stock
+                FROM purchase_items pi JOIN purchases p ON p.id=pi.purchase_id
+                JOIN inventory_items i ON i.id=pi.item_id WHERE pi.id=? AND pi.purchase_id=?""",(purchase_item_id,purchase_id)).fetchone()
+            if not row:raise ValueError("No se encontró la partida de compra.")
+            received=float(row["received_quantity"] or 0);returned=float(row["returned_quantity"] or 0)
+            if quantity>received-returned+0.000001:raise ValueError("La cantidad supera lo recibido y disponible para devolver.")
+            if float(row["stock"])<quantity:raise ValueError("No hay existencias suficientes para devolver al proveedor.")
+            amount=round(quantity*float(row["unit_cost"]),2);old_total=float(row["purchase_total"]);paid=max(float(row["amount_paid"] or row["paid"] or 0),float(row["paid"] or 0))
+            new_total=max(0.0,round(old_total-amount,2));cash_refund=min(paid,amount);new_paid=max(0.0,round(paid-cash_refund,2))
+            return_id=ident()
+            db.execute("INSERT INTO purchase_returns(id,purchase_id,amount,reason,created_at) VALUES(?,?,?,?,?)",(return_id,purchase_id,amount,reason.strip(),current))
+            db.execute("INSERT INTO purchase_return_items(id,return_id,purchase_item_id,item_id,quantity,amount) VALUES(?,?,?,?,?,?)",(ident(),return_id,purchase_item_id,row["item_id"],quantity,amount))
+            db.execute("UPDATE purchase_items SET returned_quantity=returned_quantity+? WHERE id=?",(quantity,purchase_item_id))
+            db.execute("UPDATE inventory_items SET stock=stock-?,updated_at=? WHERE id=?",(quantity,current,row["item_id"]))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),row["item_id"],"OUT",quantity,"Devolución proveedor "+row["folio"],current))
+            db.execute("UPDATE purchases SET total=?,amount_paid=?,paid=?,updated_at=? WHERE id=?",(new_total,new_paid,new_paid,current,purchase_id))
+            if cash_refund>0:
+                db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_purchase_id) VALUES(?,?,?,?,?,?,?)",(ident(),"IN",cash_refund,"Reembolso proveedor "+row["folio"],reason.strip(),current,purchase_id))
+            self._queue(db,"purchase",purchase_id,"RETURN_ITEM",{"return_id":return_id,"purchase_item_id":purchase_item_id,"quantity":quantity,"amount":amount,"cash_refund":cash_refund,"reason":reason.strip()})
+
     def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
         if amount <= 0 or not concept.strip():
             raise ValueError("Captura un concepto y un importe mayor a cero.")
