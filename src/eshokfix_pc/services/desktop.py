@@ -227,6 +227,54 @@ class DesktopService:
             self._queue(db,"sale",sale_id,"CREATE",{"folio":folio,"client_id":client_id,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method,"items":[{"item_id":i["id"],"quantity":q,"unit_price":p,"line_total":t} for i,q,p,t in prepared]})
         return sale_id
 
+
+    def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
+        if quantity <= 0 or unit_cost < 0:
+            raise ValueError("Revisa la cantidad y el costo.")
+        purchase_id, current = ident(), stamp()
+        with self.database.connect() as db:
+            supplier = db.execute("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL", (supplier_id,)).fetchone()
+            item = db.execute("SELECT id,name FROM inventory_items WHERE id=? AND deleted_at IS NULL", (item_id,)).fetchone()
+            if not supplier or not item:
+                raise ValueError("Selecciona un proveedor y un producto válidos.")
+            subtotal = round(quantity * unit_cost, 2)
+            paid = subtotal if payment_method != "PENDIENTE" else 0.0
+            folio = f"CP-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM purchases').fetchone()[0]:05d}"
+            db.execute("INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,paid,notes,created_at,updated_at,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (purchase_id,folio,supplier_id,subtotal,0,subtotal,"RECIBIDA",payment_method,paid,paid,notes,current,current,current))
+            db.execute("INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total,received_quantity) VALUES(?,?,?,?,?,?,?,?)",
+                (ident(),purchase_id,item_id,item["name"],quantity,unit_cost,subtotal,quantity))
+            db.execute("UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?", (quantity,unit_cost,current,item_id))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)", (ident(),item_id,"IN",""+str(quantity),"Compra "+folio,current))
+            if paid > 0:
+                db.execute("INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,?)",(ident(),purchase_id,paid,payment_method,current))
+                db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",(ident(),"OUT",paid,"Pago compra "+folio,payment_method,current,payment_method,purchase_id))
+            self._queue(db,"purchase",purchase_id,"CREATE",{"folio":folio,"supplier_id":supplier_id,"subtotal":subtotal,"total":subtotal,"paid":paid,"amount_paid":paid,"status":"RECIBIDA","payment_method":payment_method,"notes":notes,"items":[{"item_id":item_id,"quantity":quantity,"unit_cost":unit_cost,"line_total":subtotal}]})
+        return purchase_id
+
+    def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
+        if amount <= 0 or not concept.strip():
+            raise ValueError("Captura un concepto y un importe mayor a cero.")
+        movement_id, current = ident(), stamp()
+        kind = "IN" if income else "OUT"
+        with self.database.connect() as db:
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(?,?,?,?,?,?)",(movement_id,kind,amount,concept.strip(),reference.strip(),current))
+            self._queue(db,"cash_movement",movement_id,"CREATE",{"movement_type":kind,"amount":amount,"concept":concept.strip(),"reference":reference.strip(),"created_at":current})
+        return movement_id
+
+    def close_cash_cut(self, counted: float, notes: str = "") -> str:
+        cut_id,current=ident(),stamp()
+        expected=self.cash_summary()["balance"]
+        with self.database.connect() as db:
+            previous=db.execute("SELECT closed_at FROM cash_cuts ORDER BY closed_at DESC LIMIT 1").fetchone()
+            opened=previous["closed_at"] if previous else "Inicio de operaciones"
+            if previous:
+                row=db.execute("SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) FROM cash_movements WHERE created_at>?",(opened,)).fetchone()
+                expected=float(row[0] or 0)
+            db.execute("INSERT INTO cash_cuts(id,opened_at,closed_at,expected,counted,difference,notes) VALUES(?,?,?,?,?,?,?)",(cut_id,opened,current,expected,counted,counted-expected,notes))
+            self._queue(db,"cash_cut",cut_id,"CREATE",{"opened_at":opened,"closed_at":current,"expected":expected,"counted":counted,"difference":counted-expected,"notes":notes})
+        return cut_id
+
     def dashboard(self) -> dict[str, Any]:
         with self.database.connect() as db:
             orders=db.execute("SELECT COUNT(*) total,SUM(CASE WHEN status NOT IN ('ENTREGADO','CANCELADO') THEN 1 ELSE 0 END) active,SUM(CASE WHEN status='LISTO' THEN 1 ELSE 0 END) ready FROM service_orders WHERE deleted_at IS NULL").fetchone()
