@@ -103,7 +103,7 @@ def test_desktop_sale_return_restores_stock_and_posts_refund(tmp_path):
         stock = db.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()[0]
         sale = db.execute("SELECT total,status FROM sales WHERE id=?", (sale_id,)).fetchone()
         refund = db.execute("SELECT amount FROM sale_returns WHERE sale_id=?", (sale_id,)).fetchone()[0]
-        cash = db.execute("SELECT movement_type,amount FROM cash_movements WHERE related_sale_id=? ORDER BY created_at DESC LIMIT 1", (sale_id,)).fetchone()
+        cash = db.execute("SELECT movement_type,amount FROM cash_movements WHERE related_sale_id=? ORDER BY rowid DESC LIMIT 1", (sale_id,)).fetchone()
     assert stock == 4
     assert sale["total"] == 200
     assert sale["status"] == "PARTIALLY_RETURNED"
