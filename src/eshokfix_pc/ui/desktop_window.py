@@ -380,7 +380,7 @@ class DesktopMainWindow(QMainWindow):
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
         self.stack=QStackedWidget();self.pages={};self.buttons={}
-        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         for label,key in MODULES:
             b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));b.setEnabled(self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")));sl.addWidget(b);self.buttons[key]=b
         sl.addStretch(1);sl.addWidget(QLabel("eShokTech · Windows"));outer.addWidget(side);outer.addWidget(self.stack,1);self.setCentralWidget(central)
@@ -735,7 +735,7 @@ class DesktopMainWindow(QMainWindow):
         add.clicked.connect(create);edit.clicked.connect(update);toggle.clicked.connect(change_active);refresh();w.refresh=refresh;return w
     def quotations_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Cotizaciones","Presupuestos de reparación, productos y servicios"))
-        bar=QHBoxLayout();add=QPushButton("+ Nueva cotización");add.setObjectName("primary");preview=QPushButton("Ver / imprimir");bar.addWidget(add);bar.addWidget(preview);bar.addStretch(1);root.addLayout(bar)
+        bar=QHBoxLayout();add=QPushButton("+ Nueva cotización");add.setObjectName("primary");add.setEnabled(self.auth.can(self.current_user,"quotations.manage"));preview=QPushButton("Ver / imprimir");bar.addWidget(add);bar.addWidget(preview);bar.addStretch(1);root.addLayout(bar)
         table=QTableWidget(0,8);table.setHorizontalHeaderLabels(["Folio","Cliente","Estado","Subtotal","Descuento","Total","Vigencia","Fecha"]);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table)
         def refresh():
             rows=self.service.list_rows("quotations")
