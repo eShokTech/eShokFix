@@ -232,29 +232,40 @@ class DesktopService:
         return sale_id
 
 
-    def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
-        if quantity <= 0 or unit_cost < 0:
-            raise ValueError("Revisa la cantidad y el costo.")
+    def create_purchase_cart(self, supplier_id: str, items: list[dict[str, Any]], payment_method: str = "PENDIENTE", notes: str = "") -> str:
+        if not items:
+            raise ValueError("Agrega al menos un artículo a la compra.")
         purchase_id, current = ident(), stamp()
         with self.database.connect() as db:
             supplier = db.execute("SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL", (supplier_id,)).fetchone()
-            item = db.execute("SELECT id,name FROM inventory_items WHERE id=? AND deleted_at IS NULL", (item_id,)).fetchone()
-            if not supplier or not item:
-                raise ValueError("Selecciona un proveedor y un producto válidos.")
-            subtotal = round(quantity * unit_cost, 2)
-            paid = subtotal if payment_method != "PENDIENTE" else 0.0
-            folio = f"CP-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM purchases').fetchone()[0]:05d}"
+            if not supplier:
+                raise ValueError("Selecciona un proveedor válido.")
+            prepared=[]; subtotal=0.0
+            for line in items:
+                item=db.execute("SELECT id,name FROM inventory_items WHERE id=? AND deleted_at IS NULL",(line["item_id"],)).fetchone()
+                quantity=float(line["quantity"]); unit_cost=float(line["unit_cost"])
+                if not item or quantity<=0 or unit_cost<0:
+                    raise ValueError("Revisa los artículos, cantidades y costos.")
+                line_total=round(quantity*unit_cost,2); subtotal+=line_total
+                prepared.append((item,quantity,unit_cost,line_total))
+            subtotal=round(subtotal,2)
+            paid=subtotal if payment_method!="PENDIENTE" else 0.0
+            folio=f"CP-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM purchases').fetchone()[0]:05d}"
             db.execute("INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,paid,notes,created_at,updated_at,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (purchase_id,folio,supplier_id,subtotal,0,subtotal,"RECIBIDA",payment_method,paid,paid,notes,current,current,current))
-            db.execute("INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total,received_quantity) VALUES(?,?,?,?,?,?,?,?)",
-                (ident(),purchase_id,item_id,item["name"],quantity,unit_cost,subtotal,quantity))
-            db.execute("UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?", (quantity,unit_cost,current,item_id))
-            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)", (ident(),item_id,"IN",""+str(quantity),"Compra "+folio,current))
-            if paid > 0:
+            for item,quantity,unit_cost,line_total in prepared:
+                db.execute("INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total,received_quantity) VALUES(?,?,?,?,?,?,?,?)",
+                    (ident(),purchase_id,item["id"],item["name"],quantity,unit_cost,line_total,quantity))
+                db.execute("UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?",(quantity,unit_cost,current,item["id"]))
+                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),item["id"],"IN",quantity,"Compra "+folio,current))
+            if paid>0:
                 db.execute("INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,?)",(ident(),purchase_id,paid,payment_method,current))
                 db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",(ident(),"OUT",paid,"Pago compra "+folio,payment_method,current,payment_method,purchase_id))
-            self._queue(db,"purchase",purchase_id,"CREATE",{"folio":folio,"supplier_id":supplier_id,"subtotal":subtotal,"total":subtotal,"paid":paid,"amount_paid":paid,"status":"RECIBIDA","payment_method":payment_method,"notes":notes,"items":[{"item_id":item_id,"quantity":quantity,"unit_cost":unit_cost,"line_total":subtotal}]})
+            self._queue(db,"purchase",purchase_id,"CREATE",{"folio":folio,"supplier_id":supplier_id,"subtotal":subtotal,"total":subtotal,"paid":paid,"amount_paid":paid,"status":"RECIBIDA","payment_method":payment_method,"notes":notes,"items":[{"item_id":item["id"],"quantity":quantity,"unit_cost":unit_cost,"line_total":line_total} for item,quantity,unit_cost,line_total in prepared]})
         return purchase_id
+
+    def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
+        return self.create_purchase_cart(supplier_id,[{"item_id":item_id,"quantity":quantity,"unit_cost":unit_cost}],payment_method,notes)
 
     def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
         if amount <= 0 or not concept.strip():
