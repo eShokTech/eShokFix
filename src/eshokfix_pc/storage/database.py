@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+
 from platformdirs import user_data_path
 
 APP_VERSION = 1
