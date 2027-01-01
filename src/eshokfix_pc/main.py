@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QInputDialog,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -30,7 +31,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from eshokfix_pc.domain.workflow import label
+from eshokfix_pc.domain.workflow import STATUSES, label
 from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
 from eshokfix_pc.services.workshop import WorkshopService
 from eshokfix_pc.storage.database import Database
@@ -222,6 +223,8 @@ class DataPage(QWidget):
         self.table_widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table_widget.verticalHeader().setVisible(False)
         root.addWidget(self.table_widget)
+        if self.table == 'service_orders':
+            self.table_widget.cellDoubleClicked.connect(self.change_order_status)
         self.refresh()
 
     def refresh(self) -> None:
@@ -238,6 +241,22 @@ class DataPage(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, row.get("id"))
                 self.table_widget.setItem(row_index, column_index, item)
 
+    def change_order_status(self, row: int, _column: int) -> None:
+        item = self.table_widget.item(row, 0)
+        if item is None:
+            return
+        order_id = item.data(Qt.ItemDataRole.UserRole)
+        current = self.table_widget.item(row, 1)
+        current_status = current.text() if current else ''
+        options = [status for status in STATUSES if label(status) != current_status]
+        selected, accepted = QInputDialog.getItem(self, 'Actualizar estado', 'Nuevo estado de la orden:', options, 0, False)
+        if not accepted:
+            return
+        try:
+            self.service.transition_order(str(order_id), selected, description='Cambio de estado desde escritorio')
+            self.refresh()
+        except (ValueError, RuntimeError) as error:
+            QMessageBox.warning(self, 'No se pudo cambiar el estado', str(error))
     def create_record(self) -> None:
         try:
             if self.table == "clients":
