@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from eshokfix_pc.domain.workflow import label
-from eshokfix_pc.licensing import LicenseError, LicenseManager, SERVER_DEFAULT
+from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
 from eshokfix_pc.services.workshop import WorkshopService
 from eshokfix_pc.storage.database import Database
 
@@ -252,49 +252,7 @@ class DashboardPage(QWidget):
         self.root.addStretch(1)
 
 
-class LicenseDialog(QDialog):
-    def __init__(self, parent=None) -> None:
-        super().__init__(parent)
-        self.setWindowTitle('Activar eShokFix')
-        self.setMinimumWidth(500)
-        self.manager: LicenseManager | None = None
-        layout = QVBoxLayout(self)
-        title = QLabel('Licencia eShokFix')
-        title.setObjectName('pageTitle')
-        info = QLabel('Conecta con App Manager y activa este equipo con tu clave oficial.')
-        info.setWordWrap(True)
-        self.server = QLineEdit(SERVER_DEFAULT)
-        self.server.setPlaceholderText('https://tu-servidor-de-licencias')
-        self.license_key = QLineEdit()
-        self.license_key.setPlaceholderText('XXXX-XXXX-XXXX-XXXX')
-        self.license_key.setEchoMode(QLineEdit.EchoMode.Password)
-        form = QFormLayout()
-        form.addRow('Servidor App Manager', self.server)
-        form.addRow('Clave de licencia', self.license_key)
-        self.feedback = QLabel('')
-        self.feedback.setWordWrap(True)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)
-        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Verificar y activar')
-        buttons.accepted.connect(self.activate)
-        buttons.rejected.connect(self.reject)
-        layout.addWidget(title)
-        layout.addWidget(info)
-        layout.addLayout(form)
-        layout.addWidget(self.feedback)
-        layout.addWidget(buttons)
-
-    def activate(self) -> None:
-        try:
-            manager = LicenseManager(self.server.text().strip())
-            state = manager.activate(self.license_key.text().strip())
-            self.manager = manager
-            self.feedback.setText(f"Licencia activada: {state['license_id']}")
-            self.accept()
-        except Exception as error:
-            self.feedback.setText(str(error))
-
-
-class EShokFixWindow(QMainWindow):
+class LicenseDialog(QDialog):\n    def __init__(self, parent=None) -> None:\n        super().__init__(parent)\n        self.setWindowTitle('Activación empresarial eShokFix')\n        self.setMinimumWidth(520)\n        self.manager: EnterpriseLicenseManager | None = None\n        layout = QVBoxLayout(self)\n        title = QLabel('Activar eShokFix en este equipo')\n        title.setObjectName('pageTitle')\n        info = QLabel('La licencia empresarial se administra desde eShok App Manager. Esta activación registra este equipo como dispositivo principal de la empresa.')\n        info.setWordWrap(True)\n        self.server = QLineEdit(EnterpriseLicenseManager().gateway_url)\n        self.license_key = QLineEdit()\n        self.license_key.setPlaceholderText('ESHK-XXXX-XXXX-XXXX-XXXX')\n        self.branch = QLineEdit('Sucursal principal')\n        self.device = QLineEdit('eShokFix Desktop')\n        self.pin = QLineEdit()\n        self.pin.setMaxLength(6)\n        self.pin.setEchoMode(QLineEdit.EchoMode.Password)\n        form = QFormLayout()\n        form.addRow('Gateway HTTPS App Manager', self.server)\n        form.addRow('Clave empresarial', self.license_key)\n        form.addRow('Sucursal', self.branch)\n        form.addRow('Nombre del equipo', self.device)\n        form.addRow('PIN de aprobación', self.pin)\n        self.feedback = QLabel('')\n        self.feedback.setWordWrap(True)\n        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)\n        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Verificar y activar')\n        buttons.accepted.connect(self.activate)\n        buttons.rejected.connect(self.reject)\n        layout.addWidget(title)\n        layout.addWidget(info)\n        layout.addLayout(form)\n        layout.addWidget(self.feedback)\n        layout.addWidget(buttons)\n\n    def activate(self) -> None:\n        manager = None\n        try:\n            manager = EnterpriseLicenseManager(self.server.text().strip())\n            state = manager.activate_primary(self.license_key.text(), self.branch.text(), self.device.text(), self.pin.text())\n            self.manager = manager\n            self.feedback.setText(f"Licencia empresarial activada: {state['lease']['payload'].get('organization_name', 'Empresa autorizada')}")\n            self.accept()\n        except Exception as error:\n            if manager is not None:\n                manager.close()\n            self.feedback.setText(str(error))\n\nclass EShokFixWindow(QMainWindow):
     NAV: ClassVar[list[tuple[str, str]]] = [
         ("Inicio", "dashboard"),
         ("Órdenes de servicio", "orders"),
