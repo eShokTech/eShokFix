@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS clients (
  address TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
  version INTEGER NOT NULL DEFAULT 1, deleted_at TEXT
 );
+CREATE TABLE IF NOT EXISTS suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT, whatsapp TEXT, email TEXT, address TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, deleted_at TEXT);
 CREATE TABLE IF NOT EXISTS devices (
  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id), brand TEXT,
  model TEXT, color TEXT, imei TEXT, serial TEXT, accessories TEXT,
@@ -58,6 +59,9 @@ CREATE TABLE IF NOT EXISTS sales (
  subtotal REAL NOT NULL, discount REAL NOT NULL DEFAULT 0, total REAL NOT NULL,
  payment_method TEXT NOT NULL, amount_paid REAL NOT NULL, notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS purchases (id TEXT PRIMARY KEY, folio TEXT NOT NULL UNIQUE, supplier_id TEXT REFERENCES suppliers(id), subtotal REAL NOT NULL, discount REAL NOT NULL DEFAULT 0, total REAL NOT NULL, status TEXT NOT NULL DEFAULT 'RECIBIDA', payment_method TEXT NOT NULL DEFAULT 'PENDIENTE', amount_paid REAL NOT NULL DEFAULT 0, notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS purchase_items (id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), item_id TEXT REFERENCES inventory_items(id), description TEXT NOT NULL, quantity REAL NOT NULL, unit_cost REAL NOT NULL, line_total REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS purchase_payments (id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), amount REAL NOT NULL, method TEXT NOT NULL, reference TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sale_items (
  id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), item_id TEXT REFERENCES inventory_items(id),
  description TEXT NOT NULL, quantity REAL NOT NULL, unit_price REAL NOT NULL, line_total REAL NOT NULL
