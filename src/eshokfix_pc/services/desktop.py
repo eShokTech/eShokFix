@@ -32,6 +32,7 @@ class DesktopService:
         "users": ("username", "display_name", "role", "active", "created_at"),
         "settings": ("key", "value"),
         "cash_cuts": ("opened_at", "closed_at", "expected", "counted", "difference", "notes"),
+        "quotations": ("folio", "client_id", "status", "subtotal", "discount", "total", "valid_until", "notes", "created_at"),
     }
 
     SEARCH = {
@@ -47,6 +48,7 @@ class DesktopService:
         "users": ("username", "display_name", "role"),
         "settings": ("key", "value"),
         "cash_cuts": ("notes", "closed_at"),
+        "quotations": ("folio", "status", "notes"),
     }
 
     def __init__(self, database: Database) -> None:
@@ -434,6 +436,33 @@ class DesktopService:
             rows=db.execute("SELECT movement_type,COALESCE(SUM(amount),0) amount FROM cash_movements GROUP BY movement_type").fetchall()
         values={r["movement_type"]:float(r["amount"] or 0) for r in rows}
         return {"income":values.get("IN",0),"expense":values.get("OUT",0),"balance":values.get("IN",0)-values.get("OUT",0)}
+
+    def create_quotation(self, client_id: str | None, items: list[dict[str, Any]], discount: float = 0, valid_days: int = 15, notes: str = "") -> str:
+        if not items: raise ValueError("Agrega al menos un concepto a la cotización.")
+        if discount<0 or valid_days<1: raise ValueError("Descuento o vigencia no válidos.")
+        quote_id,current=ident(),stamp()
+        with self.database.connect() as db:
+            prepared=[];subtotal=0.0
+            for line in items:
+                description=str(line.get("description") or "").strip();quantity=float(line.get("quantity") or 0);price=float(line.get("unit_price") or 0)
+                if not description or quantity<=0 or price<0: raise ValueError("Cada concepto necesita descripción, cantidad y precio válidos.")
+                total=round(quantity*price,2);subtotal+=total;prepared.append((line.get("item_id"),description,quantity,price,total))
+            subtotal=round(subtotal,2);total=round(subtotal-discount,2)
+            if total<0:raise ValueError("El descuento no puede superar el subtotal.")
+            folio=f"COT-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM quotations').fetchone()[0]:05d}"
+            valid=(datetime.now(UTC)+timedelta(days=valid_days)).date().isoformat()
+            db.execute("INSERT INTO quotations(id,folio,client_id,status,subtotal,discount,total,valid_until,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",(quote_id,folio,client_id,"PENDIENTE",subtotal,discount,total,valid,notes,current))
+            for item_id,description,quantity,price,line_total in prepared:
+                db.execute("INSERT INTO quotation_items(id,quotation_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)",(ident(),quote_id,item_id,description,quantity,price,line_total))
+            self._queue(db,"quotation",quote_id,"CREATE",{"folio":folio,"client_id":client_id,"subtotal":subtotal,"discount":discount,"total":total,"valid_until":valid,"notes":notes,"items":[{"item_id":i,"description":d,"quantity":q,"unit_price":p,"line_total":t} for i,d,q,p,t in prepared]})
+        return quote_id
+
+    def quotation_details(self, quote_id: str) -> dict[str, Any]:
+        with self.database.connect() as db:
+            quote=db.execute("SELECT q.*,c.name client_name,c.phone client_phone FROM quotations q LEFT JOIN clients c ON c.id=q.client_id WHERE q.id=?",(quote_id,)).fetchone()
+            if not quote:raise ValueError("Cotización no encontrada.")
+            items=db.execute("SELECT * FROM quotation_items WHERE quotation_id=?",(quote_id,)).fetchall()
+        return {"quote":dict(quote),"items":[dict(x) for x in items]}
 
     def create_warranty(self, order_id: str, days: int, terms: str) -> str:
         if days < 0: raise ValueError("La vigencia no puede ser negativa.")
