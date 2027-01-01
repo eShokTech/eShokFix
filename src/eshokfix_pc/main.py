@@ -16,6 +16,7 @@ from eshokfix_pc.domain.workflow import label
 from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
 from eshokfix_pc.services.workshop import WorkshopService
 from eshokfix_pc.storage.database import Database
+from eshokfix_pc.sync.service import LecturaSyncService
 
 
 PURPLE = "#6C4AB6"
@@ -252,7 +253,44 @@ class DashboardPage(QWidget):
         self.root.addStretch(1)
 
 
-class LicenseDialog(QDialog):\n    def __init__(self, parent=None) -> None:\n        super().__init__(parent)\n        self.setWindowTitle('Activación empresarial eShokFix')\n        self.setMinimumWidth(520)\n        self.manager: EnterpriseLicenseManager | None = None\n        layout = QVBoxLayout(self)\n        title = QLabel('Activar eShokFix en este equipo')\n        title.setObjectName('pageTitle')\n        info = QLabel('La licencia empresarial se administra desde eShok App Manager. Esta activación registra este equipo como dispositivo principal de la empresa.')\n        info.setWordWrap(True)\n        self.server = QLineEdit(EnterpriseLicenseManager().gateway_url)\n        self.license_key = QLineEdit()\n        self.license_key.setPlaceholderText('ESHK-XXXX-XXXX-XXXX-XXXX')\n        self.branch = QLineEdit('Sucursal principal')\n        self.device = QLineEdit('eShokFix Desktop')\n        self.pin = QLineEdit()\n        self.pin.setMaxLength(6)\n        self.pin.setEchoMode(QLineEdit.EchoMode.Password)\n        form = QFormLayout()\n        form.addRow('Gateway HTTPS App Manager', self.server)\n        form.addRow('Clave empresarial', self.license_key)\n        form.addRow('Sucursal', self.branch)\n        form.addRow('Nombre del equipo', self.device)\n        form.addRow('PIN de aprobación', self.pin)\n        self.feedback = QLabel('')\n        self.feedback.setWordWrap(True)\n        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)\n        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Verificar y activar')\n        buttons.accepted.connect(self.activate)\n        buttons.rejected.connect(self.reject)\n        layout.addWidget(title)\n        layout.addWidget(info)\n        layout.addLayout(form)\n        layout.addWidget(self.feedback)\n        layout.addWidget(buttons)\n\n    def activate(self) -> None:\n        manager = None\n        try:\n            manager = EnterpriseLicenseManager(self.server.text().strip())\n            state = manager.activate_primary(self.license_key.text(), self.branch.text(), self.device.text(), self.pin.text())\n            self.manager = manager\n            self.feedback.setText(f"Licencia empresarial activada: {state['lease']['payload'].get('organization_name', 'Empresa autorizada')}")\n            self.accept()\n        except Exception as error:\n            if manager is not None:\n                manager.close()\n            self.feedback.setText(str(error))\n\nclass EShokFixWindow(QMainWindow):
+class LicenseDialog(QDialog):\n    def __init__(self, parent=None) -> None:\n        super().__init__(parent)\n        self.setWindowTitle('Activación empresarial eShokFix')\n        self.setMinimumWidth(520)\n        self.manager: EnterpriseLicenseManager | None = None\n        layout = QVBoxLayout(self)\n        title = QLabel('Activar eShokFix en este equipo')\n        title.setObjectName('pageTitle')\n        info = QLabel('La licencia empresarial se administra desde eShok App Manager. Esta activación registra este equipo como dispositivo principal de la empresa.')\n        info.setWordWrap(True)\n        self.server = QLineEdit(EnterpriseLicenseManager().gateway_url)\n        self.license_key = QLineEdit()\n        self.license_key.setPlaceholderText('ESHK-XXXX-XXXX-XXXX-XXXX')\n        self.branch = QLineEdit('Sucursal principal')\n        self.device = QLineEdit('eShokFix Desktop')\n        self.pin = QLineEdit()\n        self.pin.setMaxLength(6)\n        self.pin.setEchoMode(QLineEdit.EchoMode.Password)\n        form = QFormLayout()\n        form.addRow('Gateway HTTPS App Manager', self.server)\n        form.addRow('Clave empresarial', self.license_key)\n        form.addRow('Sucursal', self.branch)\n        form.addRow('Nombre del equipo', self.device)\n        form.addRow('PIN de aprobación', self.pin)\n        self.feedback = QLabel('')\n        self.feedback.setWordWrap(True)\n        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)\n        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Verificar y activar')\n        buttons.accepted.connect(self.activate)\n        buttons.rejected.connect(self.reject)\n        layout.addWidget(title)\n        layout.addWidget(info)\n        layout.addLayout(form)\n        layout.addWidget(self.feedback)\n        layout.addWidget(buttons)\n\n    def activate(self) -> None:\n        manager = None\n        try:\n            manager = EnterpriseLicenseManager(self.server.text().strip())\n            state = manager.activate_primary(self.license_key.text(), self.branch.text(), self.device.text(), self.pin.text())\n            self.manager = manager\n            self.feedback.setText(f"Licencia empresarial activada: {state['lease']['payload'].get('organization_name', 'Empresa autorizada')}")\n            self.accept()\n        except Exception as error:\n            if manager is not None:\n                manager.close()\n            self.feedback.setText(str(error))\n\nclass SyncPage(QWidget):
+    def __init__(self, database: Database, license_manager: EnterpriseLicenseManager, parent=None) -> None:
+        super().__init__(parent)
+        self.sync_service = LecturaSyncService(database, license_manager)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(28, 24, 28, 24)
+        title = QLabel('Licencia y sincronización')
+        title.setObjectName('pageTitle')
+        description = QLabel('Conexión empresarial con eShok App Manager y Lectura eShok. Los cambios locales se conservan en la cola hasta recibir confirmación del servidor.')
+        description.setWordWrap(True)
+        self.status = QLabel('Preparado para sincronizar.')
+        self.status.setWordWrap(True)
+        self.status.setObjectName('muted')
+        self.sync_button = QPushButton('Sincronizar ahora')
+        self.sync_button.setObjectName('primary')
+        self.sync_button.clicked.connect(self.run_sync)
+        root.addWidget(title)
+        root.addWidget(description)
+        root.addSpacing(12)
+        root.addWidget(self.sync_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        root.addWidget(self.status)
+        root.addStretch(1)
+
+    def run_sync(self) -> None:
+        self.sync_button.setEnabled(False)
+        self.status.setText('Sincronizando operaciones con Lectura eShok…')
+        QApplication.processEvents()
+        try:
+            result = self.sync_service.sync_now()
+            self.status.setText('Enviadas: ' + str(result['pushed']) + ' · Recibidas: ' + str(result['pulled']) + ' · Conflictos: ' + str(result['conflicts']) + ' · Errores: ' + str(result['failed']))
+            QMessageBox.information(self, 'Sincronización', self.status.text())
+        except (EnterpriseLicenseError, ValueError, RuntimeError) as error:
+            self.status.setText('No se pudo completar la sincronización: ' + str(error))
+            QMessageBox.warning(self, 'Sincronización', str(error))
+        finally:
+            self.sync_button.setEnabled(True)
+
+class EShokFixWindow(QMainWindow):
     NAV: ClassVar[list[tuple[str, str]]] = [
         ("Inicio", "dashboard"),
         ("Órdenes de servicio", "orders"),
@@ -363,7 +401,6 @@ class LicenseDialog(QDialog):\n    def __init__(self, parent=None) -> None:\n   
                     "reports": ("Reportes", "sales", [("folio","Folio"),("total","Total"),("payment_method","Método"),("created_at","Fecha")]),
                     "users": ("Usuarios y permisos", "users", [("username","Usuario"),("display_name","Nombre"),("role","Rol"),("active","Activo")]),
                     "settings": ("Configuración", "settings", [("key","Parámetro"),("value","Valor")]),
-                    "sync": ("Licencia y sincronización", "sync_outbox", [("entity","Módulo"),("operation","Operación"),("sync_state","Estado"),("created_at","Creado"),("last_error","Error")]),
                 }
                 title, table, columns = config[key]
                 page = DataPage(self.service, table, title, columns)
