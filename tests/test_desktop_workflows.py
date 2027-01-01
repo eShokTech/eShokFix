@@ -65,3 +65,29 @@ def test_desktop_warranty_reports_and_cash_cut(tmp_path):
     assert cut["counted"] == 300
     assert cut["difference"] == 0
     assert service.report("Órdenes")
+
+
+
+def test_desktop_multi_item_purchase_partial_receiving(tmp_path):
+    service = DesktopService(Database(tmp_path / "purchase.sqlite3"))
+    supplier_id = service.save_record("suppliers", {"name": "Proveedor de piezas"})
+    first = service.save_record("inventory_items", {"name": "Pantalla", "stock": 0, "price": 500})
+    second = service.save_record("inventory_items", {"name": "Batería", "stock": 0, "price": 300})
+    purchase_id = service.create_purchase_cart(supplier_id, [
+        {"item_id": first, "quantity": 3, "unit_cost": 200},
+        {"item_id": second, "quantity": 2, "unit_cost": 150},
+    ])
+    lines = service.purchase_items(purchase_id)
+    service.receive_purchase_item(purchase_id, lines[0]["id"], 2)
+    with service.database.connect() as db:
+        purchase = db.execute("SELECT status FROM purchases WHERE id=?", (purchase_id,)).fetchone()
+        first_stock = db.execute("SELECT stock FROM inventory_items WHERE id=?", (first,)).fetchone()[0]
+        second_stock = db.execute("SELECT stock FROM inventory_items WHERE id=?", (second,)).fetchone()[0]
+    assert purchase["status"] == "RECIBIDA_PARCIAL"
+    assert first_stock == 2
+    assert second_stock == 0
+    service.receive_purchase_item(purchase_id, lines[0]["id"], 1)
+    service.receive_purchase_item(purchase_id, lines[1]["id"], 2)
+    with service.database.connect() as db:
+        purchase = db.execute("SELECT status FROM purchases WHERE id=?", (purchase_id,)).fetchone()
+    assert purchase["status"] == "RECIBIDA"
