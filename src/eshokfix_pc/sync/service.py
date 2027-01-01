@@ -188,7 +188,7 @@ class LecturaSyncService:
                 if not event_id or not remote_id:
                     raise EnterpriseLicenseError("Una operación remota no contiene identidad.")
                 with self.database.connect() as db:
-                    exists = db.execute("SELECT 1 FROM sync_inbox WHERE event_id=?", (event_id,)).fetchone()
+                    exists = db.execute("SELECT 1 FROM lectura_inbox WHERE event_id=?", (event_id,)).fetchone()
                     if exists:
                         continue
                     local_map = db.execute("SELECT entity,local_id FROM lectura_entity_map WHERE remote_id=?", (remote_id,)).fetchone()
