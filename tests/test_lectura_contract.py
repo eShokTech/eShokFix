@@ -167,3 +167,81 @@ def test_remote_sale_and_purchase_snapshots_replace_existing_lines(tmp_path) -> 
 
     assert [row["description"] for row in sale_lines] == ["Línea actualizada"]
     assert [row["description"] for row in purchase_lines] == ["Línea actualizada"]
+
+
+def test_remote_supplier_delete_uses_soft_delete(tmp_path) -> None:
+    service = _service(tmp_path)
+    with service.database.connect() as db:
+        db.execute(
+            "INSERT INTO suppliers(id,name,created_at,updated_at) VALUES(?,?,?,?)",
+            ("supplier-local", "Proveedor", "2027-01-01", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?)",
+            ("supplier", "supplier-local", "remote-supplier-1", 1),
+        )
+
+    applied = service._apply_remote({
+        "sequence": 2,
+        "operation_id": "supplier-delete-1",
+        "entity_type": "crm.supplier",
+        "entity_id": "remote-supplier-1",
+        "action": "delete",
+        "payload": {},
+    })
+
+    assert applied is True
+    with service.database.connect() as db:
+        supplier = db.execute(
+            "SELECT deleted_at FROM suppliers WHERE id='supplier-local'"
+        ).fetchone()
+        mapping = db.execute(
+            "SELECT last_sequence FROM lectura_entity_map WHERE entity='supplier' AND local_id='supplier-local'"
+        ).fetchone()
+    assert supplier["deleted_at"] is not None
+    assert mapping["last_sequence"] == 2
+
+
+def test_remote_purchase_delete_removes_child_rows_and_purchase(tmp_path) -> None:
+    service = _service(tmp_path)
+    with service.database.connect() as db:
+        db.execute(
+            "INSERT INTO purchases(id,folio,subtotal,total,created_at,updated_at) VALUES(?,?,?,?,?,?)",
+            ("purchase-local", "OC-LOCAL-1", 50, 50, "2027-01-01", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO purchase_items(id,purchase_id,description,quantity,unit_cost,line_total) VALUES(?,?,?,?,?,?)",
+            ("purchase-line-1", "purchase-local", "Pieza", 1, 50, 50),
+        )
+        db.execute(
+            "INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,?)",
+            ("purchase-payment-1", "purchase-local", 50, "EFECTIVO", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?)",
+            ("purchase", "purchase-local", "remote-purchase-delete", 1),
+        )
+
+    applied = service._apply_remote({
+        "sequence": 2,
+        "operation_id": "purchase-delete-1",
+        "entity_type": "purchases.order",
+        "entity_id": "remote-purchase-delete",
+        "action": "delete",
+        "payload": {},
+    })
+
+    assert applied is True
+    with service.database.connect() as db:
+        purchase = db.execute(
+            "SELECT id FROM purchases WHERE id='purchase-local'"
+        ).fetchone()
+        lines = db.execute(
+            "SELECT id FROM purchase_items WHERE purchase_id='purchase-local'"
+        ).fetchall()
+        payments = db.execute(
+            "SELECT id FROM purchase_payments WHERE purchase_id='purchase-local'"
+        ).fetchall()
+    assert purchase is None
+    assert lines == []
+    assert payments == []
