@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from contextlib import closing
 from pathlib import Path
+from typing import ClassVar
 
 from eshokfix_pc.storage.database import Database
 
@@ -12,7 +13,9 @@ from eshokfix_pc.storage.database import Database
 class DatabaseBackup:
     """Create and restore consistent SQLite backups without copying live WAL files."""
 
-    REQUIRED_TABLES = {"app_meta", "clients", "service_orders", "inventory_items", "users"}
+    REQUIRED_TABLES: ClassVar[frozenset[str]] = frozenset(
+        {"app_meta", "clients", "service_orders", "inventory_items", "users"}
+    )
 
     def __init__(self, database: Database) -> None:
         self.database = database
@@ -47,12 +50,14 @@ class DatabaseBackup:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
         try:
-            with closing(self.database.connect()) as origin:
-                with closing(sqlite3.connect(temporary)) as backup:
-                    origin.backup(backup)
-                    result = backup.execute("PRAGMA integrity_check").fetchone()
-                    if not result or result[0] != "ok":
-                        raise ValueError("El respaldo generado no superó la comprobación de integridad.")
+            with (
+                closing(self.database.connect()) as origin,
+                closing(sqlite3.connect(temporary)) as backup,
+            ):
+                origin.backup(backup)
+                result = backup.execute("PRAGMA integrity_check").fetchone()
+                if not result or result[0] != "ok":
+                    raise ValueError("El respaldo generado no superó la comprobación de integridad.")
             self._validate(temporary)
             os.replace(temporary, target)
             return target
@@ -67,16 +72,18 @@ class DatabaseBackup:
         self._validate(backup_path)
 
         # Restore through SQLite's online backup API instead of replacing the
-        # active file. On Windows, other live SQLite connections can keep the
-        # database file open and make os.replace() fail with WinError 5.
+        # active file. Other live SQLite connections can keep that file open
+        # on Windows and make os.replace() fail with WinError 5.
         source_uri = f"file:{backup_path.as_posix()}?mode=ro"
         try:
-            with closing(sqlite3.connect(source_uri, uri=True, timeout=15)) as origin:
-                with closing(self.database.connect()) as restored:
-                    origin.backup(restored)
-                    result = restored.execute("PRAGMA integrity_check").fetchone()
-                    if not result or result[0] != "ok":
-                        raise ValueError("La restauración no superó la comprobación de integridad.")
+            with (
+                closing(sqlite3.connect(source_uri, uri=True, timeout=15)) as origin,
+                closing(self.database.connect()) as restored,
+            ):
+                origin.backup(restored)
+                result = restored.execute("PRAGMA integrity_check").fetchone()
+                if not result or result[0] != "ok":
+                    raise ValueError("La restauración no superó la comprobación de integridad.")
         except sqlite3.DatabaseError as exc:
             raise ValueError("No fue posible restaurar el respaldo en la base activa.") from exc
         return target
