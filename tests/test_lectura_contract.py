@@ -104,3 +104,66 @@ def test_remote_cash_movement_restores_mobile_relationship_fields(tmp_path) -> N
         movement = db.execute("SELECT * FROM cash_movements WHERE id='remote-cash-1'").fetchone()
     assert movement is not None
     assert movement["related_order_id"] == "order-1"
+
+
+
+def test_remote_sale_and_purchase_snapshots_replace_existing_lines(tmp_path) -> None:
+    service = _service(tmp_path)
+
+    sale_base = {
+        "sequence": 1,
+        "operation_id": "sale-operation-1",
+        "entity_type": "sales.ticket",
+        "entity_id": "remote-sale-1",
+        "action": "upsert",
+    }
+    purchase_base = {
+        "sequence": 1,
+        "operation_id": "purchase-operation-1",
+        "entity_type": "purchases.order",
+        "entity_id": "remote-purchase-1",
+        "action": "upsert",
+    }
+
+    for description in ("Primera línea", "Línea actualizada"):
+        service._apply_remote({
+            **sale_base,
+            "payload": {
+                "folio": "PV-REMOTE-1",
+                "subtotal": 100,
+                "total": 100,
+                "payment_method": "EFECTIVO",
+                "amount_paid": 100,
+                "items": [{
+                    "description": description,
+                    "quantity": 1,
+                    "unit_price": 100,
+                    "line_total": 100,
+                }],
+            },
+        })
+        service._apply_remote({
+            **purchase_base,
+            "payload": {
+                "folio": "OC-REMOTE-1",
+                "subtotal": 80,
+                "total": 80,
+                "items": [{
+                    "description": description,
+                    "quantity": 1,
+                    "unit_cost": 80,
+                    "line_total": 80,
+                }],
+            },
+        })
+
+    with service.database.connect() as db:
+        sale_lines = db.execute(
+            "SELECT description FROM sale_items WHERE sale_id='remote-sale-1'"
+        ).fetchall()
+        purchase_lines = db.execute(
+            "SELECT description FROM purchase_items WHERE purchase_id='remote-purchase-1'"
+        ).fetchall()
+
+    assert [row["description"] for row in sale_lines] == ["Línea actualizada"]
+    assert [row["description"] for row in purchase_lines] == ["Línea actualizada"]
