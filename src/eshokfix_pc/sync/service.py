@@ -5,7 +5,10 @@ import uuid
 from datetime import UTC, datetime
 from typing import Any
 
-from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
+from eshokfix_pc.enterprise_licensing import (
+    EnterpriseLicenseError,
+    EnterpriseLicenseManager,
+)
 from eshokfix_pc.storage.database import Database
 from eshokfix_pc.sync.client import LecturaClient
 
