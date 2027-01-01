@@ -31,6 +31,8 @@ class WorkshopService:
             "cash_movements": ("concept", "reference", "movement_type"),
             "warranties": ("status", "terms"),
             "users": ("username", "display_name", "role"),
+            "settings": ("key", "value"),
+            "sync_outbox": ("entity", "entity_id", "operation", "sync_state", "last_error"),
         }
         if table not in allowed:
             raise ValueError("unsupported table")
