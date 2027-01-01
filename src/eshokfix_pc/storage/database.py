@@ -137,6 +137,7 @@ class Database:
         with self.connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
             db.executescript(SCHEMA)
+            self._ensure_columns(db)
             db.execute(
                 "INSERT INTO app_meta(key, value) VALUES('schema_version', ?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
