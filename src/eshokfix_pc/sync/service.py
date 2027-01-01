@@ -130,7 +130,7 @@ class LecturaSyncService:
                     with self.database.connect() as db:
                         db.execute("UPDATE lectura_entity_map SET last_sequence=? WHERE entity=? AND local_id=?", (sequence, entity, local_id))
                         db.execute("UPDATE sync_outbox SET sync_state='SYNCED',last_error=NULL WHERE event_id=?", (event_id,))
-            except Exception as error:
+            except Exception as error:  # noqa: BLE001
                 failed += 1
                 with self.database.connect() as db:
                     db.execute("UPDATE sync_outbox SET attempts=attempts+1,last_error=? WHERE event_id=?", (str(error)[:500], event_id))
