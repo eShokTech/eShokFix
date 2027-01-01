@@ -558,12 +558,12 @@ class DesktopMainWindow(QMainWindow):
                 if not r:return
                 delta,ok=QInputDialog.getDouble(self,"Ajuste de inventario","Cantidad (positiva suma, negativa resta):",0,-999999,999999,2)
                 if not ok:return
-                with self.database.connect() as db:
-                    current=float(db.execute("SELECT stock FROM inventory_items WHERE id=?",(r["id"],)).fetchone()[0]);new=current+delta
-                    if new<0:QMessageBox.warning(self,"Inventario","No puedes dejar existencias negativas.");return
-                    db.execute("UPDATE inventory_items SET stock=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",(new,r["id"]))
-                    self.service._queue(db,"inventory_item",r["id"],"UPDATE",{"stock":new})
-                refresh()
+                reason,ok=QInputDialog.getText(self,"Motivo del ajuste","Motivo:")
+                if not ok:return
+                try:
+                    self.service.adjust_inventory(r["id"],delta,reason)
+                    refresh()
+                except Exception as error:QMessageBox.warning(self,"Inventario",str(error))
             adjust.clicked.connect(stock_adjust)
         if key=="purchases":
             def purchase_payment():
