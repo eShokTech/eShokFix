@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -21,6 +22,12 @@ class WorkshopService:
     def __init__(self, database: Database) -> None:
         self.database = database
         self.outbox = Outbox(database)
+
+    def _queue_in_db(self, db, entity: str, entity_id: str, operation: str, payload: dict[str, Any]) -> None:
+        db.execute(
+            "INSERT INTO sync_outbox(event_id,entity,entity_id,operation,payload,created_at) VALUES(?,?,?,?,?,?)",
+            (uid(), entity, entity_id, operation, json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True), now()),
+        )
 
     def list_rows(self, table: str, search: str = "", limit: int = 500) -> list[dict[str, Any]]:
         allowed = {
@@ -54,7 +61,7 @@ class WorkshopService:
         record = {"id": client_id, "name": name, "phone": data.get("phone", ""), "whatsapp": data.get("whatsapp", ""), "email": data.get("email", ""), "address": data.get("address", ""), "notes": data.get("notes", ""), "created_at": stamp, "updated_at": stamp}
         with self.database.connect() as db:
             db.execute("INSERT INTO clients(id,name,phone,whatsapp,email,address,notes,created_at,updated_at) VALUES(:id,:name,:phone,:whatsapp,:email,:address,:notes,:created_at,:updated_at)", record)
-        self.outbox.enqueue("client", client_id, "CREATE", record)
+            self._queue_in_db(db, "client", client_id, "CREATE", record)
         return client_id
 
     def create_inventory_item(self, data: dict[str, Any]) -> str:
@@ -67,7 +74,7 @@ class WorkshopService:
             raise ValueError("Existencia y precios no pueden ser negativos.")
         with self.database.connect() as db:
             db.execute("INSERT INTO inventory_items(id,sku,name,category,stock,min_stock,cost,price,wholesale_price,location,created_at,updated_at) VALUES(:id,:sku,:name,:category,:stock,:min_stock,:cost,:price,:wholesale_price,:location,:created_at,:updated_at)", record)
-        self.outbox.enqueue("inventory_item", item_id, "CREATE", record)
+            self._queue_in_db(db, "inventory_item", item_id, "CREATE", record)
         return item_id
 
     def create_order(self, data: dict[str, Any]) -> str:
@@ -85,7 +92,7 @@ class WorkshopService:
             record = {"id": order_id, "folio": folio, "client_id": client_id, "device_id": data.get("device_id"), "status": "RECIBIDO", "failure_description": failure, "diagnosis": data.get("diagnosis", ""), "technician": data.get("technician", ""), "received_at": stamp, "estimated_delivery_at": data.get("estimated_delivery_at"), "labor": float(data.get("labor", 0)), "parts_total": float(data.get("parts_total", 0)), "discount": float(data.get("discount", 0)), "total": float(data.get("total", data.get("labor", 0))), "paid": float(data.get("paid", 0)), "deposit": float(data.get("deposit", 0)), "warranty_days": int(data.get("warranty_days", 30)), "notes": data.get("notes", ""), "created_at": stamp, "updated_at": stamp}
             db.execute("INSERT INTO service_orders(id,folio,client_id,device_id,status,failure_description,diagnosis,technician,received_at,estimated_delivery_at,labor,parts_total,discount,total,paid,deposit,warranty_days,notes,created_at,updated_at) VALUES(:id,:folio,:client_id,:device_id,:status,:failure_description,:diagnosis,:technician,:received_at,:estimated_delivery_at,:labor,:parts_total,:discount,:total,:paid,:deposit,:warranty_days,:notes,:created_at,:updated_at)", record)
             db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at) VALUES(?,?,?,?,?,?)", (uid(), order_id, None, "RECIBIDO", "Equipo recibido", stamp))
-        self.outbox.enqueue("service_order", order_id, "CREATE", record)
+            self._queue_in_db(db, "service_order", order_id, "CREATE", record)
         return order_id
 
     def transition_order(self, order_id: str, target: str, actor: str = "Administrador", description: str = "") -> None:
@@ -99,7 +106,7 @@ class WorkshopService:
                 raise ValueError(f"No se permite cambiar de {current} a {target}.")
             db.execute("UPDATE service_orders SET status=?,updated_at=?,version=version+1 WHERE id=?", (target, stamp, order_id))
             db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at,actor) VALUES(?,?,?,?,?,?,?)", (uid(), order_id, current, target, description, stamp, actor))
-        self.outbox.enqueue("service_order", order_id, "EVENT", {"from_status": current, "to_status": target, "description": description, "actor": actor, "created_at": stamp})
+            self._queue_in_db(db, "service_order", order_id, "EVENT", {"from_status": current, "to_status": target, "description": description, "actor": actor, "created_at": stamp})
 
 
     def create_sale(self, item_id: str, quantity: float, unit_price: float, payment_method: str, discount: float = 0, notes: str = "") -> str:
@@ -120,9 +127,13 @@ class WorkshopService:
             db.execute("INSERT INTO sales(id,folio,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?)", (sale_id,folio,subtotal,discount,total,payment_method,total,notes,stamp))
             db.execute("INSERT INTO sale_items(id,sale_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)", (uid(),sale_id,item_id,item["name"],quantity,unit_price,subtotal))
             db.execute("UPDATE inventory_items SET stock=stock-?,updated_at=?,version=version+1 WHERE id=?", (quantity,stamp,item_id))
-            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)", (uid(),item_id,"OUT",quantity,f"Venta {folio}",stamp))
-            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_sale_id) VALUES(?,?,?,?,?,?,?)", (uid(),"IN",total,f"Venta POS {folio}",payment_method,stamp,sale_id))
-        self.outbox.enqueue("sale",sale_id,"CREATE",{"folio":folio,"item_id":item_id,"quantity":quantity,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method})
+            movement_id = uid()
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)", (movement_id,item_id,"OUT",quantity,f"Venta {folio}",stamp))
+            cash_id = uid()
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_sale_id) VALUES(?,?,?,?,?,?,?)", (cash_id,"IN",total,f"Venta POS {folio}",payment_method,stamp,sale_id))
+            self._queue_in_db(db, "sale", sale_id, "CREATE", {"folio":folio,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method,"amount_paid":total})
+            self._queue_in_db(db, "inventory_movement", movement_id, "CREATE", {"item_id":item_id,"movement_type":"OUT","quantity":quantity,"reason":f"Venta {folio}","created_at":stamp})
+            self._queue_in_db(db, "cash_movement", cash_id, "CREATE", {"movement_type":"IN","amount":total,"concept":f"Venta POS {folio}","reference":payment_method,"related_sale_id":sale_id,"created_at":stamp})
         return sale_id
 
     def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
@@ -132,7 +143,7 @@ class WorkshopService:
         record = {"id":movement_id,"movement_type":"IN" if income else "OUT","amount":amount,"concept":concept.strip(),"reference":reference.strip(),"created_at":stamp}
         with self.database.connect() as db:
             db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(:id,:movement_type,:amount,:concept,:reference,:created_at)",record)
-        self.outbox.enqueue("cash_movement",movement_id,"CREATE",record)
+            self._queue_in_db(db, "cash_movement", movement_id, "CREATE", record)
         return movement_id
 
     def close_cash_cut(self, counted: float, notes: str = "") -> str:
@@ -145,7 +156,7 @@ class WorkshopService:
                 summary = db.execute("SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) FROM cash_movements").fetchone()[0]
             difference = counted - float(summary or 0)
             db.execute("INSERT INTO cash_cuts(id,opened_at,closed_at,expected,counted,difference,notes) VALUES(?,?,?,?,?,?,?)",(cut_id,last or "Inicio de operaciones",stamp,float(summary or 0),counted,difference,notes))
-        self.outbox.enqueue("cash_cut",cut_id,"CREATE",{"expected":float(summary or 0),"counted":counted,"difference":difference,"notes":notes})
+            self._queue_in_db(db, "cash_cut", cut_id, "CREATE", {"opened_at":last or "Inicio de operaciones","closed_at":stamp,"expected":float(summary or 0),"counted":counted,"difference":difference,"notes":notes})
         return cut_id
 
     def dashboard(self) -> dict[str, Any]:
