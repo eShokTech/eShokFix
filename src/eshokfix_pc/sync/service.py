@@ -87,8 +87,8 @@ class LecturaSyncService:
                 for field, mapped_entity in (("related_order_id", "service_order"), ("related_sale_id", "sale")):
                     if payload.get(field):
                         payload[field] = self._mapping(mapped_entity, str(payload[field]))[0]
-            elif entity == "inventory_movement" and payload.get("item_id"):
-                payload["item_id"] = self._mapping("inventory_item", str(payload["item_id"]))[0]
+            elif entity == "inventory_movement":
+                payload["item_local_id"] = str(payload.get("item_id") or "")
             return payload
 
     def _push(self, client: LecturaClient) -> tuple[int, int, int]:
@@ -98,21 +98,44 @@ class LecturaSyncService:
                 "SELECT event_id,entity,entity_id,operation,payload FROM sync_outbox WHERE sync_state='PENDING' ORDER BY created_at,event_id LIMIT 100"
             ).fetchall()
         for row in rows:
-            event_id, entity, local_id = row["event_id"], row["entity"], row["entity_id"]
+            event_id = row["event_id"]
+            entity = row["entity"]
+            local_id = str(row["entity_id"])
             entity_type = ENTITY_TYPES.get(entity)
             if entity_type is None:
                 with self.database.connect() as db:
-                    db.execute("UPDATE sync_outbox SET sync_state='UNSUPPORTED',last_error=? WHERE event_id=?", ("Entidad pendiente de integrar en Lectura.", event_id))
+                    db.execute(
+                        "UPDATE sync_outbox SET sync_state='UNSUPPORTED',last_error=? WHERE event_id=?",
+                        ("Entidad pendiente de integrar en Lectura.", event_id),
+                    )
                 continue
             try:
-                remote_id, base_sequence = self._mapping(entity, local_id)
+                action = "delete" if row["operation"] == "DELETE" else "upsert"
+                payload = {} if action == "delete" else self._snapshot(
+                    entity, local_id, json.loads(row["payload"])
+                )
+                if action == "upsert" and not payload:
+                    with self.database.connect() as db:
+                        db.execute(
+                            "UPDATE sync_outbox SET sync_state='UNSUPPORTED',last_error=? WHERE event_id=?",
+                            ("No se pudo construir el snapshot de sincronización.", event_id),
+                        )
+                    continue
+                if entity == "inventory_movement":
+                    product_local_id = str(payload.get("item_local_id") or "")
+                    if not product_local_id:
+                        raise EnterpriseLicenseError("El movimiento no identifica el producto.")
+                    mapping_entity, mapping_local_id = "inventory_item", product_local_id
+                else:
+                    mapping_entity, mapping_local_id = entity, local_id
+                remote_id, base_sequence = self._mapping(mapping_entity, mapping_local_id)
                 operation = {
                     "operation_id": event_id,
                     "entity_type": entity_type,
                     "entity_id": remote_id,
-                    "action": "delete" if row["operation"] == "DELETE" else "upsert",
+                    "action": action,
                     "base_sequence": base_sequence,
-                    "payload": self._snapshot(entity, local_id, json.loads(row["payload"])),
+                    "payload": payload,
                 }
                 response = client.push_operation(operation)
                 sequence = response.get("sequence")
@@ -122,21 +145,38 @@ class LecturaSyncService:
                     conflicts += 1
                     remote_payload = response.get("remote_payload", {})
                     with self.database.connect() as db:
-                        db.execute("UPDATE sync_outbox SET sync_state='CONFLICT',last_error=? WHERE event_id=?", ("Conflicto de edición remota.", event_id))
-                        db.execute("INSERT INTO sync_conflicts(id,entity,entity_id,local_payload,remote_payload,detected_at) VALUES(?,?,?,?,?,?)",
-                                   (str(uuid.uuid4()), entity, local_id, json.dumps(operation["payload"], ensure_ascii=False), json.dumps(remote_payload, ensure_ascii=False), _now()))
+                        db.execute(
+                            "UPDATE sync_outbox SET sync_state='CONFLICT',last_error=? WHERE event_id=?",
+                            ("Conflicto de edición remota.", event_id),
+                        )
+                        db.execute(
+                            "INSERT INTO sync_conflicts(id,entity,entity_id,local_payload,remote_payload,detected_at) VALUES(?,?,?,?,?,?)",
+                            (
+                                str(uuid.uuid4()), entity, local_id,
+                                json.dumps(payload, ensure_ascii=False),
+                                json.dumps(remote_payload, ensure_ascii=False), _now(),
+                            ),
+                        )
                 else:
                     pushed += 1
                     with self.database.connect() as db:
-                        db.execute("UPDATE lectura_entity_map SET last_sequence=? WHERE entity=? AND local_id=?", (sequence, entity, local_id))
-                        db.execute("UPDATE sync_outbox SET sync_state='SYNCED',last_error=NULL WHERE event_id=?", (event_id,))
-            except Exception as error:  # noqa: BLE001
+                        db.execute(
+                            "UPDATE lectura_entity_map SET last_sequence=? WHERE entity=? AND local_id=?",
+                            (sequence, mapping_entity, mapping_local_id),
+                        )
+                        db.execute(
+                            "UPDATE sync_outbox SET sync_state='SYNCED',last_error=NULL WHERE event_id=?",
+                            (event_id,),
+                        )
+            except (EnterpriseLicenseError, ValueError, KeyError, TypeError, RuntimeError) as error:
                 failed += 1
                 with self.database.connect() as db:
-                    db.execute("UPDATE sync_outbox SET attempts=attempts+1,last_error=? WHERE event_id=?", (str(error)[:500], event_id))
+                    db.execute(
+                        "UPDATE sync_outbox SET attempts=attempts+1,last_error=? WHERE event_id=?",
+                        (str(error)[:500], event_id),
+                    )
                 break
         return pushed, conflicts, failed
-
 
     def _apply_remote(self, change: dict[str, Any]) -> bool:
         entity_type = str(change.get("entity_type") or "")
