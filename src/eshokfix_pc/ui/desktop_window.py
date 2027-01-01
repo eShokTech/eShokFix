@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTextEdit, QVBoxLayout, QWidget, QInputDialog, QTabWidget, QCheckBox
 )
 
+from eshokfix_pc.auth import AuthError, DesktopAuthService
 from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
 from eshokfix_pc.services.desktop import DesktopService
 from eshokfix_pc.storage.database import Database
@@ -191,6 +192,68 @@ class PurchaseDialog(QDialog):
         return self.service.create_purchase(str(self.supplier.currentData()),str(self.product.currentData()),self.quantity.value(),self.cost.value(),self.payment.currentText(),self.notes.text().strip())
 
 
+
+class CredentialsDialog(QDialog):
+    def __init__(self, setup: bool, parent=None):
+        super().__init__(parent)
+        self.setup = setup
+        self.setWindowTitle("Configuración inicial de eShokFix" if setup else "Iniciar sesión en eShokFix")
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        heading = QLabel("Crear administrador principal" if setup else "Acceso al taller")
+        heading.setObjectName("title")
+        layout.addWidget(heading)
+        form = QFormLayout()
+        self.username = QLineEdit()
+        self.name = QLineEdit()
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.confirm = QLineEdit()
+        self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("Usuario", self.username)
+        if setup:
+            form.addRow("Nombre", self.name)
+        form.addRow("Contraseña", self.password)
+        if setup:
+            form.addRow("Confirmar contraseña", self.confirm)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Crear administrador" if setup else "Entrar")
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def credentials(self):
+        return self.username.text().strip(), self.name.text().strip(), self.password.text()
+
+
+class DesktopUserDialog(QDialog):
+    def __init__(self, user=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Usuario del taller")
+        form = QFormLayout(self)
+        self.username = QLineEdit(str((user or {}).get("username") or ""))
+        self.name = QLineEdit(str((user or {}).get("display_name") or ""))
+        self.role = QComboBox()
+        self.role.addItems(["ADMIN", "MANAGER", "TECHNICIAN", "CASHIER", "VIEWER"])
+        if user:
+            self.role.setCurrentText(user.get("role", "VIEWER"))
+        self.active = QCheckBox("Cuenta activa")
+        self.active.setChecked(bool((user or {}).get("active", 1)))
+        self.password = QLineEdit()
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.password.setPlaceholderText("Dejar vacío para conservar la contraseña")
+        form.addRow("Usuario", self.username)
+        form.addRow("Nombre", self.name)
+        form.addRow("Rol", self.role)
+        form.addRow("", self.active)
+        form.addRow("Nueva contraseña", self.password)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Save)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+
 class DesktopMainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("eShokFix | Gestión integral de taller"); self.resize(1540,960); self.setMinimumSize(1180,760)
@@ -209,6 +272,34 @@ class DesktopMainWindow(QMainWindow):
             try:self.license_manager.activate_primary(key,branch,"eShokFix Desktop",pin)
             except Exception as exc:QMessageBox.critical(self,"Activación",str(exc));raise SystemExit(1)
         self.database=Database(); self.service=DesktopService(self.database)
+        self.auth=DesktopAuthService(self.database)
+        if self.auth.needs_initial_setup():
+            setup=CredentialsDialog(True,self)
+            if setup.exec()!=QDialog.DialogCode.Accepted:
+                self.license_manager.close()
+                raise SystemExit(0)
+            username,name,password=setup.credentials()
+            if password!=setup.confirm.text():
+                QMessageBox.critical(self,"Configuración","Las contraseñas no coinciden.")
+                self.license_manager.close()
+                raise SystemExit(1)
+            try:
+                self.auth.create_initial_admin(username,name,password)
+            except AuthError as error:
+                QMessageBox.critical(self,"Configuración",str(error))
+                self.license_manager.close()
+                raise SystemExit(1)
+        self.current_user=self.auth.restore_session()
+        while self.current_user is None:
+            login=CredentialsDialog(False,self)
+            if login.exec()!=QDialog.DialogCode.Accepted:
+                self.license_manager.close()
+                raise SystemExit(0)
+            username,_name,password=login.credentials()
+            try:
+                self.current_user=self.auth.login(username,password)
+            except AuthError as error:
+                QMessageBox.warning(self,"Acceso",str(error))
         central=QWidget(); outer=QHBoxLayout(central); outer.setContentsMargins(0,0,0,0); outer.setSpacing(0)
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
@@ -237,6 +328,7 @@ class DesktopMainWindow(QMainWindow):
             elif key=="pos":page=self.pos_page()
             elif key=="reports":page=self.reports_page()
             elif key=="sync":page=self.sync_page()
+            elif key=="users":page=self.users_page()
             else:page=self.data_page(key)
             self.pages[key]=page;self.stack.addWidget(page)
         page=self.pages[key]
@@ -439,6 +531,41 @@ class DesktopMainWindow(QMainWindow):
                 try:dlg.data();refresh();QMessageBox.information(self,"Venta registrada","La venta y los movimientos de inventario quedaron registrados.")
                 except Exception as e:QMessageBox.warning(self,"Venta",str(e))
         button.clicked.connect(sell);refresh();w.refresh=refresh;return w
+
+    def users_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
+        root.addLayout(self.header("Usuarios y permisos","Cuentas locales, roles y acceso a módulos"))
+        bar=QHBoxLayout();add=QPushButton("+ Nuevo usuario");add.setObjectName("primary");edit=QPushButton("Editar");toggle=QPushButton("Activar / desactivar")
+        bar.addWidget(add);bar.addWidget(edit);bar.addWidget(toggle);bar.addStretch(1);root.addLayout(bar)
+        table=QTableWidget(0,4);table.setHorizontalHeaderLabels(["Usuario","Nombre","Rol","Estado"]);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table)
+        def refresh():
+            rows=self.auth.users();table.setRowCount(len(rows));table._rows=rows
+            for i,row in enumerate(rows):
+                for j,value in enumerate([row["username"],row["display_name"],row["role"],"Activo" if row["active"] else "Desactivado"]):table.setItem(i,j,QTableWidgetItem(str(value)))
+        def selected():
+            i=table.currentRow()
+            return table._rows[i] if 0<=i<len(getattr(table,"_rows",[])) else None
+        def create():
+            dialog=DesktopUserDialog(parent=self)
+            if dialog.exec()==QDialog.DialogCode.Accepted:
+                try:
+                    self.auth.save_user(dialog.username.text(),dialog.name.text(),dialog.role.currentText(),dialog.password.text(),dialog.active.isChecked());refresh()
+                except AuthError as error:QMessageBox.warning(self,"Usuario",str(error))
+        def update():
+            row=selected()
+            if not row:return
+            dialog=DesktopUserDialog(row,self)
+            if dialog.exec()==QDialog.DialogCode.Accepted:
+                try:
+                    self.auth.save_user(dialog.username.text(),dialog.name.text(),dialog.role.currentText(),dialog.password.text(),dialog.active.isChecked(),str(row["id"]));refresh()
+                except AuthError as error:QMessageBox.warning(self,"Usuario",str(error))
+        def change_active():
+            row=selected()
+            if not row:return
+            if row["id"]==self.current_user["id"]:
+                QMessageBox.warning(self,"Usuarios","No puedes desactivar tu propia sesión.");return
+            self.auth.save_user(row["username"],row["display_name"],row["role"],"",not bool(row["active"]),str(row["id"]));refresh()
+        add.clicked.connect(create);edit.clicked.connect(update);toggle.clicked.connect(change_active);refresh();w.refresh=refresh;return w
     def reports_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Reportes","Indicadores y exportación de datos operativos"))
         bar=QHBoxLayout();kind=QComboBox();kind.addItems(["Ventas","Compras","Órdenes","Inventario bajo","Clientes"]);export=QPushButton("Exportar CSV");bar.addWidget(kind);bar.addWidget(export);root.addLayout(bar)
@@ -468,6 +595,10 @@ class DesktopMainWindow(QMainWindow):
             except Exception as e:status.setText("No se pudo sincronizar: "+str(e))
             finally:button.setEnabled(True)
         button.clicked.connect(run);return w
+    def closeEvent(self,event):
+        try:self.auth.logout()
+        finally:self.license_manager.close()
+        event.accept()
     def close_cut(self,refresh):
         counted,ok=QInputDialog.getDouble(self,"Corte de caja","Efectivo contado:",0,0,99999999,2)
         if not ok:return
