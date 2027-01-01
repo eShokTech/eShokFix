@@ -19,6 +19,7 @@ SERVER_DEFAULT = "http://127.0.0.1:8787"
 STATE_KEY = "eshok.license.state.v1"
 INSTALLATION_KEY = "eshok.license.installation_id.v1"
 SERVICE_NAME = "eShokFix Desktop"
+SERVER_KEY = "eshok.license.server_url.v1"
 
 
 class LicenseError(RuntimeError):
@@ -41,8 +42,9 @@ def _timestamp(value: Any, field: str) -> datetime:
 class LicenseManager:
     """App Manager client compatible with the eShok Mobile Ed25519 license contract."""
 
-    def __init__(self, server_url: str = SERVER_DEFAULT) -> None:
-        self.server_url = self._validate_url(server_url)
+    def __init__(self, server_url: str | None = None) -> None:
+        saved_url = keyring.get_password(SERVICE_NAME, SERVER_KEY)
+        self.server_url = self._validate_url(server_url or saved_url or SERVER_DEFAULT)
         self.public_key_bytes = base64.b64decode(TRUSTED_PUBLIC_KEY)
         self.public_key = Ed25519PublicKey.from_public_bytes(self.public_key_bytes)
         self.key_id = hashlib.sha256(self.public_key_bytes).hexdigest()[:16]
@@ -233,6 +235,7 @@ class LicenseManager:
         if not isinstance(state.get("activation_token"), str):
             raise LicenseError("Falta el token de activación.")
         self._save(state)
+        keyring.set_password(SERVICE_NAME, SERVER_KEY, self.server_url)
         return state
 
     def validate_online(self) -> tuple[bool, str]:
