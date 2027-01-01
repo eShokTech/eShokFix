@@ -16,10 +16,10 @@ SESSION_KEY = "eshokfix.desktop.session.v1"
 ITERATIONS = 120_000
 ROLES = {
     "ADMIN": {"*"},
-    "MANAGER": {"dashboard.view","clients.view","clients.manage","devices.manage","orders.view","orders.manage","orders.pay","inventory.view","inventory.manage","sales.view","sales.manage","purchases.view","purchases.manage","cash.view","cash.manage","warranties.view","reports.view","reports.export","settings.view","settings.manage","users.manage"},
-    "TECHNICIAN": {"dashboard.view","clients.view","devices.manage","orders.view","orders.manage","inventory.view","warranties.view"},
-    "CASHIER": {"dashboard.view","clients.view","orders.view","orders.pay","sales.view","sales.manage","cash.view","cash.manage","reports.view"},
-    "VIEWER": {"dashboard.view","clients.view","orders.view","inventory.view","sales.view","purchases.view","cash.view","warranties.view","reports.view"},
+    "MANAGER": {"dashboard.view","clients.view","clients.manage","devices.manage","orders.view","orders.manage","quotations.view","quotations.manage","orders.pay","inventory.view","inventory.manage","sales.view","sales.manage","purchases.view","purchases.manage","cash.view","cash.manage","warranties.view","reports.view","reports.export","settings.view","settings.manage","users.manage"},
+    "TECHNICIAN": {"dashboard.view","clients.view","devices.manage","orders.view","orders.manage","quotations.view","inventory.view","warranties.view"},
+    "CASHIER": {"dashboard.view","clients.view","orders.view","quotations.view","orders.pay","sales.view","sales.manage","cash.view","cash.manage","reports.view"},
+    "VIEWER": {"dashboard.view","clients.view","orders.view","quotations.view","inventory.view","sales.view","purchases.view","cash.view","warranties.view","reports.view"},
 }
 
 
