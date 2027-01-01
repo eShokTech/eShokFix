@@ -366,9 +366,9 @@ class DesktopMainWindow(QMainWindow):
         can_manage=self.auth.can(self.current_user,manage_permissions.get(key,"settings.manage"))
         add.setEnabled(can_manage);edit.setEnabled(can_manage);delete.setEnabled(can_manage)
         if key=="service_orders":
-            status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden")
+            status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden");details=QPushButton("Ver expediente");evidence=QPushButton("Adjuntar evidencia")
             status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
-            for b in (status,pay,part,warranty,printb):bar.addWidget(b)
+            for b in (details,evidence,status,pay,part,warranty,printb):bar.addWidget(b)
         elif key=="inventory_items":adjust=QPushButton("Ajustar stock");bar.addWidget(adjust)
         elif key=="purchases":pay=QPushButton("Registrar abono");bar.addWidget(pay)
         elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
@@ -437,10 +437,11 @@ class DesktopMainWindow(QMainWindow):
             row=selected()
             if not row:return
             if key=="service_orders":
-                target,ok=QInputDialog.getItem(self,"Estado de orden","Nuevo estado:",ORDER_STATES,ORDER_STATES.index(row["status"]) if row["status"] in ORDER_STATES else 0,False)
-                if ok:
-                    try:self.service.transition_order(row["id"],target);refresh()
-                    except Exception as e:QMessageBox.warning(self,"Estado",str(e))
+                fields=[("diagnosis","Diagnóstico","memo"),("technician","Técnico","text"),("labor","Mano de obra","number"),("discount","Descuento","number"),("warranty_days","Garantía (días)","number"),("estimated_delivery_at","Entrega estimada","text"),("notes","Notas","memo")]
+                dlg=EditDialog("Editar orden de servicio",fields,self.service,row,self)
+                if dlg.exec()==QDialog.DialogCode.Accepted:
+                    try:self.service.update_order(row["id"],dlg.data());refresh()
+                    except Exception as e:QMessageBox.warning(self,"Orden",str(e))
                 return
             fields=FIELDS.get(key)
             if not fields:return
@@ -456,7 +457,35 @@ class DesktopMainWindow(QMainWindow):
             except Exception as e:QMessageBox.warning(self,"Eliminación",str(e))
         add.clicked.connect(create);edit.clicked.connect(update);delete.clicked.connect(remove);search.textChanged.connect(refresh)
         if key=="service_orders":
-            status.clicked.connect(update)
+            def change_status():
+                r=selected()
+                if not r:return
+                target,ok=QInputDialog.getItem(self,"Estado de orden","Nuevo estado:",ORDER_STATES,ORDER_STATES.index(r["status"]) if r["status"] in ORDER_STATES else 0,False)
+                if ok:
+                    try:self.service.transition_order(r["id"],target);refresh()
+                    except Exception as error:QMessageBox.warning(self,"Estado",str(error))
+            status.clicked.connect(change_status)
+            def show_details():
+                r=selected()
+                if not r:return
+                data=self.service.order_details(r["id"]);o=data["order"]
+                text=f'Folio: {o["folio"]}\\nCliente: {o["client_name"]}\\nEquipo: {o.get("brand") or ""} {o.get("model") or ""}\\nEstado: {o["status"]}\\nFalla: {o["failure_description"]}\\nDiagnóstico: {o["diagnosis"]}\\nTotal: $ {o["total"]:.2f}\\nPagado: $ {o["paid"]:.2f}\\nSaldo: $ {float(o["total"])-float(o["paid"]):.2f}\\n\\nHISTORIAL\\n'
+                text+="\\n".join(f'{e["created_at"]} · {e["to_status"]} · {e["description"]}' for e in data["events"])
+                text+="\\n\\nPAGOS\\n"+"\\n".join(f'{p["created_at"]} · $ {p["amount"]:.2f} · {p["method"]}' for p in data["payments"])
+                text+="\\n\\nREFACCIONES\\n"+"\\n".join(f'{p["description"]} · {p["quantity"]} · $ {p["line_total"]:.2f}' for p in data["parts"])
+                text+="\\n\\nEVIDENCIAS\\n"+"\\n".join(f'{e["caption"]} · {e["file_path"]}' for e in data["evidence"])
+                QMessageBox.information(self,"Expediente "+str(o["folio"]),text)
+            details.clicked.connect(show_details)
+            def attach_evidence():
+                r=selected()
+                if not r:return
+                path,_=QFileDialog.getOpenFileName(self,"Adjuntar evidencia a la orden","","Imágenes y documentos (*.png *.jpg *.jpeg *.webp *.pdf *.doc *.docx);;Todos los archivos (*.*)")
+                if not path:return
+                caption,ok=QInputDialog.getText(self,"Evidencia","Descripción de la evidencia:")
+                if ok:
+                    try:self.service.add_evidence(r["id"],path,caption or "Evidencia de orden","photo" if path.lower().endswith((".png",".jpg",".jpeg",".webp")) else "document");refresh()
+                    except Exception as error:QMessageBox.warning(self,"Evidencia",str(error))
+            evidence.clicked.connect(attach_evidence)
             def register_payment():
                 r=selected()
                 if not r:return
