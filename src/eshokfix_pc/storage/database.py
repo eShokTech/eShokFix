@@ -136,6 +136,22 @@ class Database:
                 (str(APP_VERSION),),
             )
 
+    @staticmethod
+    def _ensure_columns(db: sqlite3.Connection) -> None:
+        additions = {
+            "inventory_items": {"barcode": "TEXT", "active": "INTEGER NOT NULL DEFAULT 1"},
+            "devices": {"device_type": "TEXT NOT NULL DEFAULT 'Teléfono'", "color": "TEXT", "imei": "TEXT", "serial": "TEXT", "accessories": "TEXT", "condition_note": "TEXT"},
+            "service_orders": {"deposit": "REAL NOT NULL DEFAULT 0", "delivered_at": "TEXT"},
+            "purchases": {"paid": "REAL NOT NULL DEFAULT 0", "received_at": "TEXT"},
+            "purchase_items": {"received_quantity": "REAL NOT NULL DEFAULT 0", "returned_quantity": "REAL NOT NULL DEFAULT 0"},
+            "cash_movements": {"payment_method": "TEXT", "related_purchase_id": "TEXT"},
+        }
+        for table, columns in additions.items():
+            existing = {row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
+            for column, declaration in columns.items():
+                if column not in existing:
+                    db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {declaration}")
+
     def health_check(self) -> bool:
         with self.connect() as db:
             return db.execute("PRAGMA quick_check").fetchone()[0] == "ok"
