@@ -101,6 +101,53 @@ class WorkshopService:
             db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at,actor) VALUES(?,?,?,?,?,?,?)", (uid(), order_id, current, target, description, stamp, actor))
         self.outbox.enqueue("service_order", order_id, "EVENT", {"from_status": current, "to_status": target, "description": description, "actor": actor, "created_at": stamp})
 
+
+    def create_sale(self, item_id: str, quantity: float, unit_price: float, payment_method: str, discount: float = 0, notes: str = "") -> str:
+        if quantity <= 0 or unit_price < 0 or discount < 0:
+            raise ValueError("Revisa cantidad, precio y descuento.")
+        sale_id, stamp = uid(), now()
+        with self.database.connect() as db:
+            item = db.execute("SELECT id,name,stock FROM inventory_items WHERE id=? AND deleted_at IS NULL", (item_id,)).fetchone()
+            if item is None:
+                raise ValueError("No se encontró el producto.")
+            if item["stock"] < quantity:
+                raise ValueError("Existencia insuficiente.")
+            subtotal = quantity * unit_price
+            total = subtotal - discount
+            if total < 0:
+                raise ValueError("El descuento no puede superar el subtotal.")
+            folio = f"PV-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM sales').fetchone()[0]:05d}"
+            db.execute("INSERT INTO sales(id,folio,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?)", (sale_id,folio,subtotal,discount,total,payment_method,total,notes,stamp))
+            db.execute("INSERT INTO sale_items(id,sale_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)", (uid(),sale_id,item_id,item["name"],quantity,unit_price,subtotal))
+            db.execute("UPDATE inventory_items SET stock=stock-?,updated_at=?,version=version+1 WHERE id=?", (quantity,stamp,item_id))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)", (uid(),item_id,"OUT",quantity,f"Venta {folio}",stamp))
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,related_sale_id) VALUES(?,?,?,?,?,?,?)", (uid(),"IN",total,f"Venta POS {folio}",payment_method,stamp,sale_id))
+        self.outbox.enqueue("sale",sale_id,"CREATE",{"folio":folio,"item_id":item_id,"quantity":quantity,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method})
+        return sale_id
+
+    def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
+        if amount <= 0 or not concept.strip():
+            raise ValueError("Captura un concepto y un importe mayor a cero.")
+        movement_id, stamp = uid(), now()
+        record = {"id":movement_id,"movement_type":"IN" if income else "OUT","amount":amount,"concept":concept.strip(),"reference":reference.strip(),"created_at":stamp}
+        with self.database.connect() as db:
+            db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(:id,:movement_type,:amount,:concept,:reference,:created_at)",record)
+        self.outbox.enqueue("cash_movement",movement_id,"CREATE",record)
+        return movement_id
+
+    def close_cash_cut(self, counted: float, notes: str = "") -> str:
+        cut_id, stamp = uid(), now()
+        with self.database.connect() as db:
+            last = db.execute("SELECT MAX(closed_at) FROM cash_cuts").fetchone()[0]
+            if last:
+                summary = db.execute("SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) FROM cash_movements WHERE created_at>?",(last,)).fetchone()[0]
+            else:
+                summary = db.execute("SELECT COALESCE(SUM(CASE WHEN movement_type='IN' THEN amount ELSE -amount END),0) FROM cash_movements").fetchone()[0]
+            difference = counted - float(summary or 0)
+            db.execute("INSERT INTO cash_cuts(id,opened_at,closed_at,expected,counted,difference,notes) VALUES(?,?,?,?,?,?,?)",(cut_id,last or "Inicio de operaciones",stamp,float(summary or 0),counted,difference,notes))
+        self.outbox.enqueue("cash_cut",cut_id,"CREATE",{"expected":float(summary or 0),"counted":counted,"difference":difference,"notes":notes})
+        return cut_id
+
     def dashboard(self) -> dict[str, Any]:
         with self.database.connect() as db:
             orders = db.execute("SELECT COUNT(*) total, SUM(CASE WHEN status NOT IN ('ENTREGADO','CANCELADO') THEN 1 ELSE 0 END) active, SUM(CASE WHEN status='LISTO' THEN 1 ELSE 0 END) ready FROM service_orders WHERE deleted_at IS NULL").fetchone()
