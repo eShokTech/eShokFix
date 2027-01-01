@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sys
-from typing import Any
+from typing import Any, ClassVar
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
@@ -9,10 +9,10 @@ from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
-    QVBoxLayout, QWidget, QDoubleSpinBox, QSpinBox, QInputDialog,
+    QVBoxLayout, QWidget, QDoubleSpinBox, QSpinBox,
 )
 
-from eshokfix_pc.domain.workflow import STATUSES, label
+from eshokfix_pc.domain.workflow import label
 from eshokfix_pc.licensing import LicenseError, LicenseManager, SERVER_DEFAULT
 from eshokfix_pc.services.workshop import WorkshopService
 from eshokfix_pc.storage.database import Database
@@ -194,7 +194,7 @@ class DataPage(QWidget):
                 QMessageBox.information(self, "Módulo", "Este módulo se habilitará en la siguiente etapa de implementación.")
                 return
             self.refresh()
-        except Exception as error:
+        except (ValueError, KeyError, TypeError, RuntimeError) as error:
             QMessageBox.critical(self, "No se pudo guardar", str(error))
 
 
@@ -295,7 +295,7 @@ class LicenseDialog(QDialog):
 
 
 class EShokFixWindow(QMainWindow):
-    NAV = [
+    NAV: ClassVar[list[tuple[str, str]]] = [
         ("Inicio", "dashboard"),
         ("Órdenes de servicio", "orders"),
         ("Clientes", "clients"),
