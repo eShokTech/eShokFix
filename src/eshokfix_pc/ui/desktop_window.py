@@ -1,16 +1,38 @@
 from __future__ import annotations
 
 import csv
+import sqlite3
 import sys
+from typing import Any
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QTextDocument
 from PySide6.QtPrintSupport import QPrintDialog, QPrinter
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog,
-    QFormLayout, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow,
-    QMessageBox, QPushButton, QSpinBox, QStackedWidget, QTableWidget, QTableWidgetItem,
-    QTextEdit, QVBoxLayout, QWidget, QInputDialog, QTabWidget, QCheckBox
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHBoxLayout,
+    QHeaderView,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMainWindow,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QStackedWidget,
+    QTableWidget,
+    QTableWidgetItem,
+    QTextEdit,
+    QVBoxLayout,
+    QWidget,
 )
 
 from eshokfix_pc.auth import AuthError, DesktopAuthService
@@ -333,11 +355,11 @@ class DesktopUserDialog(QDialog):
 class DesktopMainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("eShokFix | Gestión integral de taller"); self.resize(1540,960); self.setMinimumSize(1180,760)
-        self.license_manager=EnterpriseLicenseManager(); allowed,reason,state=self.license_manager.authorization()
+        self.license_manager=EnterpriseLicenseManager(); allowed,_reason,state=self.license_manager.authorization()
         if state is not None:
             try:state=self.license_manager.verify_online()
             except EnterpriseLicenseError:pass
-            allowed,reason,state=self.license_manager.authorization()
+            allowed,_reason,state=self.license_manager.authorization()
         if not allowed:
             key,ok=QInputDialog.getText(self,"Activación eShokFix","Clave empresarial ESHK-XXXX-XXXX-XXXX-XXXX:")
             if not ok or not key.strip():raise SystemExit(0)
@@ -346,7 +368,7 @@ class DesktopMainWindow(QMainWindow):
             pin,ok=QInputDialog.getText(self,"Activación","PIN de aprobación de 6 dígitos:")
             if not ok:raise SystemExit(0)
             try:self.license_manager.activate_primary(key,branch,"eShokFix Desktop",pin)
-            except Exception as exc:QMessageBox.critical(self,"Activación",str(exc));raise SystemExit(1)
+            except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as exc:QMessageBox.critical(self,"Activación",str(exc));raise SystemExit(1)
         self.database=Database(); self.service=DesktopService(self.database)
         self.auth=DesktopAuthService(self.database)
         if self.auth.needs_initial_setup():
@@ -514,7 +536,7 @@ class DesktopMainWindow(QMainWindow):
                     dlg=EditDialog("Nuevo registro",fields,self.service,parent=self)
                     if dlg.exec()==QDialog.DialogCode.Accepted:self.service.save_record(key,dlg.data())
                 refresh()
-            except Exception as e:QMessageBox.warning(self,"No se pudo guardar",str(e))
+            except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as e:QMessageBox.warning(self,"No se pudo guardar",str(e))
         def update():
             row=selected()
             if not row:return
@@ -545,7 +567,7 @@ class DesktopMainWindow(QMainWindow):
                 target,ok=QInputDialog.getItem(self,"Estado de orden","Nuevo estado:",ORDER_STATES,ORDER_STATES.index(r["status"]) if r["status"] in ORDER_STATES else 0,False)
                 if ok:
                     try:self.service.transition_order(r["id"],target);refresh()
-                    except Exception as error:QMessageBox.warning(self,"Estado",str(error))
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:QMessageBox.warning(self,"Estado",str(error))
             status.clicked.connect(change_status)
             def show_details():
                 r=selected()
@@ -773,7 +795,6 @@ class DesktopMainWindow(QMainWindow):
             if i<0:return
             row=table._rows[i];data=self.service.quotation_details(row["id"]);q=data["quote"]
             lines="\\n".join(f'{x["description"]} · {x["quantity"]:g} × $ {x["unit_price"]:.2f} = $ {x["line_total"]:.2f}' for x in data["items"])
-            text=f'Cotización {q["folio"]}\\nCliente: {q.get("client_name") or "Sin cliente"}\\nVálida hasta: {q["valid_until"]}\\n\\n{lines}\\n\\nSubtotal: $ {q["subtotal"]:.2f}\\nDescuento: $ {q["discount"]:.2f}\\nTOTAL: $ {q["total"]:.2f}\\nNotas: {q["notes"]}'
             self.print_record({"Folio":q["folio"],"Cliente":q.get("client_name") or "Sin cliente","Vigencia":q["valid_until"],"Conceptos":lines,"Subtotal":q["subtotal"],"Descuento":q["discount"],"Total":q["total"],"Notas":q["notes"]},"Cotización")
         add.clicked.connect(create);preview.clicked.connect(show_quote);refresh();w.refresh=refresh;return w
     def reports_page(self):
