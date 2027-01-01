@@ -30,6 +30,8 @@ class WorkshopService:
     def list_rows(self, table: str, search: str = "", limit: int = 500) -> list[dict[str, Any]]:
         allowed = {
             "clients": ("name", "phone", "email"),
+            "suppliers": ("name", "phone", "email"),
+            "purchases": ("folio", "status", "payment_method", "notes"),
             "service_orders": ("folio", "failure_description", "status", "technician"),
             "inventory_items": ("sku", "name", "category"),
             "sales": ("folio", "payment_method", "notes"),
@@ -107,6 +109,41 @@ class WorkshopService:
             self._queue_in_db(db, "service_order", order_id, "EVENT", {"from_status": current, "to_status": target, "description": description, "actor": actor, "created_at": stamp})
 
 
+    def create_supplier(self, data: dict[str, Any]) -> str:
+        name = str(data.get('name', '')).strip()
+        if not name:
+            raise ValueError('El nombre del proveedor es obligatorio.')
+        supplier_id, stamp = uid(), now()
+        record = {'id':supplier_id,'name':name,'phone':data.get('phone',''),'whatsapp':data.get('whatsapp',''),'email':data.get('email',''),'address':data.get('address',''),'notes':data.get('notes',''),'created_at':stamp,'updated_at':stamp}
+        with self.database.connect() as db:
+            db.execute('INSERT INTO suppliers(id,name,phone,whatsapp,email,address,notes,created_at,updated_at) VALUES(:id,:name,:phone,:whatsapp,:email,:address,:notes,:created_at,:updated_at)', record)
+            self._queue_in_db(db, 'supplier', supplier_id, 'CREATE', record)
+        return supplier_id
+
+    def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = 'PENDIENTE', notes: str = '') -> str:
+        if quantity <= 0 or unit_cost < 0:
+            raise ValueError('Revisa cantidad y costo de compra.')
+        purchase_id, stamp = uid(), now()
+        with self.database.connect() as db:
+            supplier = db.execute('SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL', (supplier_id,)).fetchone()
+            item = db.execute('SELECT id,name FROM inventory_items WHERE id=? AND deleted_at IS NULL', (item_id,)).fetchone()
+            if supplier is None or item is None:
+                raise ValueError('Selecciona un proveedor y un producto válidos.')
+            subtotal = quantity * unit_cost
+            folio = 'OC-' + datetime.now().strftime('%y%m') + '-' + str(db.execute('SELECT COUNT(*)+1 FROM purchases').fetchone()[0]).zfill(5)
+            paid = subtotal if payment_method != 'PENDIENTE' else 0
+            db.execute('INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,notes,created_at,updated_at) VALUES(?,?,?,?,?,? ,?,?,?,?,?,?)', (purchase_id,folio,supplier_id,subtotal,0,subtotal,'RECIBIDA',payment_method,paid,notes,stamp,stamp))
+            db.execute('INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total) VALUES(?,?,?,?,?,?,?)', (uid(),purchase_id,item_id,item['name'],quantity,unit_cost,subtotal))
+            movement_id = uid()
+            db.execute('UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?', (quantity,unit_cost,stamp,item_id))
+            db.execute('INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)', (movement_id,item_id,'IN',quantity,'Compra ' + folio,stamp))
+            self._queue_in_db(db, 'purchase', purchase_id, 'CREATE', {'folio':folio,'supplier_id':supplier_id,'subtotal':subtotal,'total':subtotal,'status':'RECIBIDA','payment_method':payment_method,'amount_paid':paid,'notes':notes})
+            self._queue_in_db(db, 'inventory_movement', movement_id, 'CREATE', {'item_id':item_id,'movement_type':'IN','quantity':quantity,'reason':'Compra ' + folio,'created_at':stamp})
+            if paid > 0:
+                cash_id = uid()
+                db.execute('INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(?,?,?,?,?,?)', (cash_id,'OUT',subtotal,'Compra ' + folio,payment_method,stamp))
+                self._queue_in_db(db, 'cash_movement', cash_id, 'CREATE', {'movement_type':'OUT','amount':subtotal,'concept':'Compra ' + folio,'reference':payment_method,'created_at':stamp})
+        return purchase_id
     def create_sale(self, item_id: str, quantity: float, unit_price: float, payment_method: str, discount: float = 0, notes: str = "") -> str:
         if quantity <= 0 or unit_price < 0 or discount < 0:
             raise ValueError("Revisa cantidad, precio y descuento.")
