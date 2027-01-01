@@ -214,6 +214,31 @@ class LecturaSyncService:
             return False
         with self.database.connect() as db:
             if entity == "inventory_movement":
+                movement_map = db.execute(
+                    "SELECT local_id FROM lectura_entity_map WHERE entity='inventory_movement' AND remote_id=?",
+                    (remote_id,),
+                ).fetchone()
+                local_id = movement_map["local_id"] if movement_map else remote_id
+                if action == "delete":
+                    movement = db.execute(
+                        "SELECT item_id,movement_type,quantity FROM inventory_movements WHERE id=?",
+                        (local_id,),
+                    ).fetchone()
+                    if movement is not None:
+                        quantity = float(movement["quantity"])
+                        movement_type = str(movement["movement_type"]).upper()
+                        delta = -quantity if movement_type == "IN" else quantity
+                        db.execute(
+                            "UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?",
+                            (delta, _now(), movement["item_id"]),
+                        )
+                        db.execute("DELETE FROM inventory_movements WHERE id=?", (local_id,))
+                    db.execute(
+                        "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES('inventory_movement',?,?,?) "
+                        "ON CONFLICT(entity,local_id) DO UPDATE SET last_sequence=excluded.last_sequence",
+                        (local_id, remote_id, int(change.get("sequence", 0))),
+                    )
+                    return True
                 product_remote_id = str(payload.get("product_remote_id") or "")
                 # Older Desktop payloads used the product ID as entity_id.
                 if not product_remote_id:
@@ -224,11 +249,6 @@ class LecturaSyncService:
                 ).fetchone()
                 if item_map is None:
                     return False
-                movement_map = db.execute(
-                    "SELECT local_id FROM lectura_entity_map WHERE entity='inventory_movement' AND remote_id=?",
-                    (remote_id,),
-                ).fetchone()
-                local_id = movement_map["local_id"] if movement_map else remote_id
                 quantity = float(payload.get("quantity") or 0)
                 if quantity < 0:
                     return False
