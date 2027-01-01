@@ -169,6 +169,49 @@ class LecturaSyncService:
                 values = {"id":local_id,"sku":payload.get("sku"),"name":name,"category":payload.get("category") or "General","stock":float(payload.get("stock") or 0),"min_stock":float(payload.get("min_stock") or 0),"cost":float(payload.get("cost") or 0),"price":float(payload.get("price") or 0),"wholesale_price":payload.get("wholesale_price"),"location":payload.get("location") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
                 db.execute("""INSERT INTO inventory_items(id,sku,name,category,stock,min_stock,cost,price,wholesale_price,location,created_at,updated_at) VALUES(:id,:sku,:name,:category,:stock,:min_stock,:cost,:price,:wholesale_price,:location,:created_at,:updated_at)
                     ON CONFLICT(id) DO UPDATE SET sku=excluded.sku,name=excluded.name,category=excluded.category,stock=excluded.stock,min_stock=excluded.min_stock,cost=excluded.cost,price=excluded.price,wholesale_price=excluded.wholesale_price,location=excluded.location,updated_at=excluded.updated_at""", values)
+            elif entity == "service_order":
+                client_remote = str(payload.get("client_id") or "")
+                client_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='client' AND remote_id=?", (client_remote,)).fetchone()
+                if client_map is None:
+                    return False
+                device_id = None
+                device = payload.get("device")
+                if isinstance(device, dict) and any(device.values()):
+                    device_id = str(uuid.uuid4())
+                    db.execute("INSERT INTO devices(id,client_id,brand,model,color,imei,serial,accessories,condition_note,notes,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+                               (device_id,client_map["local_id"],device.get("brand"),device.get("model"),device.get("color"),device.get("imei"),device.get("serial"),device.get("accessories"),device.get("condition_note"),device.get("notes"),payload.get("received_at") or _now()))
+                values = {"id":local_id,"folio":payload.get("folio") or "SYNC-"+local_id[:8],"client_id":client_map["local_id"],"device_id":device_id,"status":payload.get("status") or "RECIBIDO","failure_description":payload.get("failure_description") or payload.get("reported_issue") or "Sin descripción","diagnosis":payload.get("diagnosis") or "","technician":payload.get("technician") or "","received_at":payload.get("received_at") or _now(),"estimated_delivery_at":payload.get("estimated_delivery_at"),"delivered_at":payload.get("delivered_at"),"labor":float(payload.get("labor") or 0),"parts_total":float(payload.get("parts_total") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"paid":float(payload.get("paid") or 0),"deposit":float(payload.get("deposit") or 0),"warranty_days":int(payload.get("warranty_days") or 30),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
+                db.execute("""INSERT INTO service_orders(id,folio,client_id,device_id,status,failure_description,diagnosis,technician,received_at,estimated_delivery_at,delivered_at,labor,parts_total,discount,total,paid,deposit,warranty_days,notes,created_at,updated_at) VALUES(:id,:folio,:client_id,:device_id,:status,:failure_description,:diagnosis,:technician,:received_at,:estimated_delivery_at,:delivered_at,:labor,:parts_total,:discount,:total,:paid,:deposit,:warranty_days,:notes,:created_at,:updated_at)
+                    ON CONFLICT(id) DO UPDATE SET status=excluded.status,diagnosis=excluded.diagnosis,technician=excluded.technician,estimated_delivery_at=excluded.estimated_delivery_at,delivered_at=excluded.delivered_at,labor=excluded.labor,parts_total=excluded.parts_total,discount=excluded.discount,total=excluded.total,paid=excluded.paid,deposit=excluded.deposit,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+                for event in payload.get("events", []) if isinstance(payload.get("events"), list) else []:
+                    if isinstance(event, dict):
+                        db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at,actor) VALUES(?,?,?,?,?,?,?)",
+                                   (str(uuid.uuid4()),local_id,event.get("from_status"),event.get("to_status") or values["status"],event.get("description") or "",event.get("created_at") or _now(),event.get("actor") or "Lectura"))
+                for payment in payload.get("payments", []) if isinstance(payload.get("payments"), list) else []:
+                    if isinstance(payment, dict):
+                        db.execute("INSERT INTO payments(id,order_id,amount,method,reference,notes,created_at) VALUES(?,?,?,?,?,?,?)",
+                                   (str(uuid.uuid4()),local_id,float(payment.get("amount") or 0),payment.get("method") or "OTRO",payment.get("reference") or "",payment.get("notes") or "",payment.get("created_at") or _now()))
+            elif entity == "sale":
+                values = {"id":local_id,"folio":payload.get("folio") or "SYNC-PV-"+local_id[:8],"client_id":None,"subtotal":float(payload.get("subtotal") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"payment_method":payload.get("payment_method") or "OTRO","amount_paid":float(payload.get("amount_paid") or payload.get("total") or 0),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now()}
+                db.execute("""INSERT INTO sales(id,folio,client_id,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(:id,:folio,:client_id,:subtotal,:discount,:total,:payment_method,:amount_paid,:notes,:created_at)
+                    ON CONFLICT(id) DO UPDATE SET subtotal=excluded.subtotal,discount=excluded.discount,total=excluded.total,payment_method=excluded.payment_method,amount_paid=excluded.amount_paid,notes=excluded.notes""",values)
+                for line in payload.get("items", []) if isinstance(payload.get("items"), list) else []:
+                    if isinstance(line, dict):
+                        item_remote = str(line.get("item_id") or "")
+                        item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (item_remote,)).fetchone() if item_remote else None
+                        db.execute("INSERT INTO sale_items(id,sale_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)",
+                                   (str(uuid.uuid4()),local_id,item_map["local_id"] if item_map else None,line.get("description") or "Artículo",float(line.get("quantity") or 1),float(line.get("unit_price") or 0),float(line.get("line_total") or 0)))
+            elif entity == "inventory_movement":
+                item_remote = str(payload.get("item_id") or "")
+                item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (item_remote,)).fetchone()
+                if item_map is None:
+                    return False
+                quantity = float(payload.get("quantity") or 0)
+                movement_type = str(payload.get("movement_type") or "IN").upper()
+                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",
+                           (local_id,item_map["local_id"],movement_type,quantity,payload.get("reason") or "Lectura",payload.get("created_at") or _now()))
+                delta = quantity if movement_type == "IN" else -quantity
+                db.execute("UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?", (delta,_now(),item_map["local_id"]))
             elif entity == "cash_movement":
                 values = {"id":local_id,"movement_type":payload.get("movement_type") or payload.get("type") or "IN","amount":float(payload.get("amount") or 0),"concept":payload.get("concept") or "Movimiento sincronizado","reference":payload.get("reference") or "","created_at":payload.get("created_at") or _now()}
                 db.execute("""INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(:id,:movement_type,:amount,:concept,:reference,:created_at)
