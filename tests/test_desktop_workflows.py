@@ -1,4 +1,4 @@
-from eshokfix_pc.auth import AuthError, DesktopAuthService
+from eshokfix_pc.auth import DesktopAuthService
 from eshokfix_pc.services.desktop import DesktopService
 from eshokfix_pc.storage.database import Database
 
