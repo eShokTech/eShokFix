@@ -81,7 +81,14 @@ CREATE TABLE IF NOT EXISTS warranties (
 );
 CREATE TABLE IF NOT EXISTS users (
  id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE, display_name TEXT NOT NULL,
- role TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL
+ role TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL,
+ password_salt TEXT, password_hash TEXT, permissions_json TEXT NOT NULL DEFAULT '[]',
+ failed_attempts INTEGER NOT NULL DEFAULT 0, locked_until TEXT, last_login_at TEXT
+);
+CREATE TABLE IF NOT EXISTS auth_sessions (
+ id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id),
+ token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, last_seen_at TEXT NOT NULL,
+ expires_at TEXT NOT NULL, revoked_at TEXT
 );
 CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -145,6 +152,7 @@ class Database:
             "purchases": {"paid": "REAL NOT NULL DEFAULT 0", "received_at": "TEXT"},
             "purchase_items": {"received_quantity": "REAL NOT NULL DEFAULT 0", "returned_quantity": "REAL NOT NULL DEFAULT 0"},
             "cash_movements": {"payment_method": "TEXT", "related_purchase_id": "TEXT"},
+            "users": {"password_salt": "TEXT", "password_hash": "TEXT", "permissions_json": "TEXT NOT NULL DEFAULT '[]'", "failed_attempts": "INTEGER NOT NULL DEFAULT 0", "locked_until": "TEXT", "last_login_at": "TEXT"},
         }
         for table, columns in additions.items():
             existing = {row[1] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
