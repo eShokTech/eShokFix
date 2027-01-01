@@ -70,6 +70,17 @@ CREATE TABLE IF NOT EXISTS cash_movements (
  id TEXT PRIMARY KEY, movement_type TEXT NOT NULL, amount REAL NOT NULL, concept TEXT NOT NULL,
  reference TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, related_order_id TEXT, related_sale_id TEXT
 );
+CREATE TABLE IF NOT EXISTS quotations (
+ id TEXT PRIMARY KEY, folio TEXT NOT NULL UNIQUE, client_id TEXT REFERENCES clients(id),
+ status TEXT NOT NULL DEFAULT 'PENDIENTE', subtotal REAL NOT NULL DEFAULT 0,
+ discount REAL NOT NULL DEFAULT 0, total REAL NOT NULL DEFAULT 0,
+ valid_until TEXT, notes TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS quotation_items (
+ id TEXT PRIMARY KEY, quotation_id TEXT NOT NULL REFERENCES quotations(id),
+ item_id TEXT, description TEXT NOT NULL, quantity REAL NOT NULL,
+ unit_price REAL NOT NULL, line_total REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS cash_cuts (
  id TEXT PRIMARY KEY, opened_at TEXT NOT NULL, closed_at TEXT NOT NULL, expected REAL NOT NULL,
  counted REAL NOT NULL, difference REAL NOT NULL, notes TEXT NOT NULL DEFAULT ''
