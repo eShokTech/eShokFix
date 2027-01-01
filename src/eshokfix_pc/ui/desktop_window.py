@@ -414,6 +414,7 @@ class DesktopMainWindow(QMainWindow):
                         if new>float(r["total"]):QMessageBox.warning(self,"Pago","El abono supera el saldo.");return
                         db.execute("UPDATE purchases SET amount_paid=?,paid=?,payment_method=? WHERE id=?",(new,new,method,r["id"]))
                         db.execute("INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,datetime('now'))",(str(__import__('uuid').uuid4()),r["id"],amount,method))
+                        db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",(str(__import__('uuid').uuid4()),"OUT",amount,"Abono compra "+str(r["folio"]),method,__import__('datetime').datetime.now().isoformat(),method,r["id"]))
                         self.service._queue(db,"purchase",r["id"],"PAYMENT",{"amount":amount,"method":method})
                     refresh()
             pay.clicked.connect(purchase_payment)
