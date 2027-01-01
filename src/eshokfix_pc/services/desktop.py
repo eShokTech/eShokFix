@@ -67,7 +67,7 @@ class DesktopService:
         if search.strip():
             sql += " WHERE " + " OR ".join(f"CAST({field} AS TEXT) LIKE ?" for field in fields)
             args.extend([f"%{search.strip()}%"] * len(fields))
-        if table in {"clients", "suppliers", "inventory_items", "service_orders"}:
+        if table in {"clients", "suppliers", "inventory_items", "service_orders", "devices"}:
             sql += (" AND " if " WHERE " in sql else " WHERE ") + "deleted_at IS NULL"
         sql += " ORDER BY rowid DESC LIMIT ?"
         args.append(limit)
