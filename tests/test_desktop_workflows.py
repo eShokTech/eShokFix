@@ -1,0 +1,67 @@
+from eshokfix_pc.services.desktop import DesktopService
+from eshokfix_pc.storage.database import Database
+
+
+def test_desktop_customer_device_order_and_payment_flow(tmp_path):
+    service = DesktopService(Database(tmp_path / "desktop.sqlite3"))
+    client_id = service.save_record("clients", {"name": "Cliente PC", "phone": "8991000000"})
+    device_id = service.create_device({
+        "client_id": client_id, "device_type": "Teléfono", "brand": "Samsung",
+        "model": "A26", "imei": "123456789012345",
+    })
+    order_id = service.create_order({
+        "client_id": client_id, "device_id": device_id,
+        "failure_description": "No carga", "labor": 450, "total": 450,
+    })
+    service.transition_order(order_id, "DIAGNOSTICO", "Revisión inicial")
+    service.record_order_payment(order_id, 150, "EFECTIVO")
+    with service.database.connect() as db:
+        order = db.execute("SELECT status,paid,device_id FROM service_orders WHERE id=?", (order_id,)).fetchone()
+        events = db.execute("SELECT COUNT(*) FROM order_events WHERE order_id=?", (order_id,)).fetchone()[0]
+    assert order["status"] == "DIAGNOSTICO"
+    assert order["paid"] == 150
+    assert order["device_id"] == device_id
+    assert events == 2
+
+
+def test_desktop_inventory_cart_sale_and_purchase_flow(tmp_path):
+    service = DesktopService(Database(tmp_path / "desktop.sqlite3"))
+    supplier_id = service.save_record("suppliers", {"name": "Proveedor PC"})
+    item_id = service.save_record("inventory_items", {
+        "sku": "LCD-001", "barcode": "750000000001", "name": "Pantalla",
+        "category": "Pantallas", "stock": 10, "min_stock": 2,
+        "cost": 200, "price": 500, "wholesale_price": 430,
+    })
+    sale_id = service.create_sale_cart([
+        {"item_id": item_id, "quantity": 2, "unit_price": 430},
+        {"item_id": item_id, "quantity": 1, "unit_price": 500},
+    ], "EFECTIVO", 30)
+    purchase_id = service.create_purchase(supplier_id, item_id, 5, 210, "PENDIENTE", "Reposición")
+    with service.database.connect() as db:
+        sale = db.execute("SELECT total FROM sales WHERE id=?", (sale_id,)).fetchone()
+        lines = db.execute("SELECT COUNT(*) FROM sale_items WHERE sale_id=?", (sale_id,)).fetchone()[0]
+        item = db.execute("SELECT stock FROM inventory_items WHERE id=?", (item_id,)).fetchone()
+        purchase = db.execute("SELECT total,status FROM purchases WHERE id=?", (purchase_id,)).fetchone()
+    assert sale["total"] == 1330
+    assert lines == 2
+    assert item["stock"] == 12
+    assert purchase["total"] == 1050
+    assert purchase["status"] == "RECIBIDA"
+
+
+def test_desktop_warranty_reports_and_cash_cut(tmp_path):
+    service = DesktopService(Database(tmp_path / "desktop.sqlite3"))
+    client_id = service.save_record("clients", {"name": "Cliente Garantía"})
+    order_id = service.create_order({"client_id": client_id, "failure_description": "Falla", "labor": 300})
+    warranty_id = service.create_warranty(order_id, 60, "Garantía de reparación")
+    service.add_cash_movement(True, 300, "Pago de servicio", "EFECTIVO")
+    cut_id = service.close_cash_cut(300, "Corte de prueba")
+    with service.database.connect() as db:
+        warranty = db.execute("SELECT days,status FROM warranties WHERE id=?", (warranty_id,)).fetchone()
+        cut = db.execute("SELECT expected,counted,difference FROM cash_cuts WHERE id=?", (cut_id,)).fetchone()
+    assert warranty["days"] == 60
+    assert warranty["status"] == "VIGENTE"
+    assert cut["expected"] == 300
+    assert cut["counted"] == 300
+    assert cut["difference"] == 0
+    assert service.report("Órdenes")
