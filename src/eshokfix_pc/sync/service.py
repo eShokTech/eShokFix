@@ -230,9 +230,27 @@ class LecturaSyncService:
             # when no mapping exists. This keeps remote references deterministic.
             local_id = mapping["local_id"] if mapping else remote_id
             if action == "delete":
-                table = {"client":"clients","inventory_item":"inventory_items","service_order":"service_orders","sale":"sales","cash_movement":"cash_movements","cash_cut":"cash_cuts","inventory_movement":"inventory_movements"}[entity]
-                if "deleted_at" in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
+                table = {
+                    "client": "clients",
+                    "supplier": "suppliers",
+                    "inventory_item": "inventory_items",
+                    "service_order": "service_orders",
+                    "sale": "sales",
+                    "purchase": "purchases",
+                    "cash_movement": "cash_movements",
+                    "cash_cut": "cash_cuts",
+                    "inventory_movement": "inventory_movements",
+                }[entity]
+                columns = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+                if "deleted_at" in columns:
                     db.execute(f"UPDATE {table} SET deleted_at=? WHERE id=?", (_now(), local_id))
+                elif entity == "purchase":
+                    db.execute("DELETE FROM purchase_payments WHERE purchase_id=?", (local_id,))
+                    db.execute("DELETE FROM purchase_items WHERE purchase_id=?", (local_id,))
+                    db.execute("DELETE FROM purchases WHERE id=?", (local_id,))
+                elif entity == "sale":
+                    db.execute("DELETE FROM sale_items WHERE sale_id=?", (local_id,))
+                    db.execute("DELETE FROM sales WHERE id=?", (local_id,))
                 db.execute("INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?) ON CONFLICT(entity,local_id) DO UPDATE SET last_sequence=excluded.last_sequence", (entity,local_id,remote_id,int(change.get("sequence",0))))
                 return True
             if entity == "supplier":
