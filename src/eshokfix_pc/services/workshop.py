@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from eshokfix_pc.domain.workflow import can_transition
@@ -10,7 +10,7 @@ from eshokfix_pc.sync.outbox import Outbox
 
 
 def now() -> str:
-    return datetime.now(timezone.utc).isoformat()
+    return datetime.now(UTC).isoformat()
 
 
 def uid() -> str:
