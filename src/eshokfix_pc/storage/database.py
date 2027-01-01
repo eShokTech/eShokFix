@@ -66,6 +66,18 @@ CREATE TABLE IF NOT EXISTS sale_items (
  id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), item_id TEXT REFERENCES inventory_items(id),
  description TEXT NOT NULL, quantity REAL NOT NULL, unit_price REAL NOT NULL, line_total REAL NOT NULL
 );
+CREATE TABLE IF NOT EXISTS sale_returns (
+ id TEXT PRIMARY KEY, sale_id TEXT NOT NULL REFERENCES sales(id), amount REAL NOT NULL,
+ reason TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS sale_return_items (
+ id TEXT PRIMARY KEY, return_id TEXT NOT NULL REFERENCES sale_returns(id),
+ sale_item_id TEXT NOT NULL, item_id TEXT, quantity REAL NOT NULL, amount REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS purchase_returns (
+ id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), amount REAL NOT NULL,
+ reason TEXT NOT NULL, created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS cash_movements (
  id TEXT PRIMARY KEY, movement_type TEXT NOT NULL, amount REAL NOT NULL, concept TEXT NOT NULL,
  reference TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, related_order_id TEXT, related_sale_id TEXT
