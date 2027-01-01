@@ -129,6 +129,12 @@ class LecturaSyncService:
                 else:
                     mapping_entity, mapping_local_id = entity, local_id
                 remote_id, base_sequence = self._mapping(mapping_entity, mapping_local_id)
+                if entity == "inventory_movement":
+                    payload["item_local_id"] = mapping_local_id
+                    payload["product_remote_id"] = remote_id
+                    payload.pop("id", None)
+                    payload.pop("item_id", None)
+                    payload.pop("related_order_id", None)
                 operation = {
                     "operation_id": event_id,
                     "entity_type": entity_type,
@@ -187,6 +193,19 @@ class LecturaSyncService:
         if entity is None:
             return False
         with self.database.connect() as db:
+            if entity == "inventory_movement":
+                item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (remote_id,)).fetchone()
+                if item_map is None:
+                    return False
+                local_id = str(change.get("operation_id") or uuid.uuid4())
+                quantity = float(payload.get("quantity") or 0)
+                movement_type = str(payload.get("movement_type") or "IN").upper()
+                db.execute("INSERT OR IGNORE INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",
+                           (local_id,item_map["local_id"],movement_type,quantity,payload.get("reason") or "Lectura",payload.get("created_at") or _now()))
+                if db.execute("SELECT changes()").fetchone()[0]:
+                    delta = quantity if movement_type == "IN" else -quantity
+                    db.execute("UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?", (delta,_now(),item_map["local_id"]))
+                return True
             mapping = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity=? AND remote_id=?", (entity, remote_id)).fetchone()
             local_id = mapping["local_id"] if mapping else str(uuid.uuid4())
             if action == "delete":
@@ -241,17 +260,6 @@ class LecturaSyncService:
                         item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (item_remote,)).fetchone() if item_remote else None
                         db.execute("INSERT INTO sale_items(id,sale_id,item_id,description,quantity,unit_price,line_total) VALUES(?,?,?,?,?,?,?)",
                                    (str(uuid.uuid4()),local_id,item_map["local_id"] if item_map else None,line.get("description") or "Artículo",float(line.get("quantity") or 1),float(line.get("unit_price") or 0),float(line.get("line_total") or 0)))
-            elif entity == "inventory_movement":
-                item_remote = str(payload.get("item_id") or "")
-                item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (item_remote,)).fetchone()
-                if item_map is None:
-                    return False
-                quantity = float(payload.get("quantity") or 0)
-                movement_type = str(payload.get("movement_type") or "IN").upper()
-                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",
-                           (local_id,item_map["local_id"],movement_type,quantity,payload.get("reason") or "Lectura",payload.get("created_at") or _now()))
-                delta = quantity if movement_type == "IN" else -quantity
-                db.execute("UPDATE inventory_items SET stock=MAX(0,stock+?),updated_at=? WHERE id=?", (delta,_now(),item_map["local_id"]))
             elif entity == "cash_movement":
                 values = {"id":local_id,"movement_type":payload.get("movement_type") or payload.get("type") or "IN","amount":float(payload.get("amount") or 0),"concept":payload.get("concept") or "Movimiento sincronizado","reference":payload.get("reference") or "","created_at":payload.get("created_at") or _now()}
                 db.execute("""INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(:id,:movement_type,:amount,:concept,:reference,:created_at)
