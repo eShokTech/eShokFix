@@ -81,17 +81,17 @@ class DesktopAuthService:
                 raise AuthError("La cuenta está desactivada.")
             if row["locked_until"]:
                 locked = datetime.fromisoformat(row["locked_until"])
-                if locked > datetime.now(timezone.utc):
+                if locked > datetime.now(UTC):
                     raise AuthError("Cuenta bloqueada temporalmente por intentos fallidos.")
             salt = bytes.fromhex(row["password_salt"] or "")
             actual = self._derive(password, salt)
             expected = bytes.fromhex(row["password_hash"] or "")
             if not hmac.compare_digest(actual, expected):
                 attempts = int(row["failed_attempts"] or 0) + 1
-                locked = datetime.now(timezone.utc) + timedelta(minutes=15) if attempts >= 5 else None
+                locked = datetime.now(UTC) + timedelta(minutes=15) if attempts >= 5 else None
                 db.execute("UPDATE users SET failed_attempts=?,locked_until=? WHERE id=?", (0 if locked else attempts, locked.isoformat() if locked else None, row["id"]))
                 raise AuthError("Demasiados intentos. Cuenta bloqueada 15 minutos." if locked else "Usuario o contraseña incorrectos.")
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             token = secrets.token_urlsafe(48)
             db.execute("UPDATE auth_sessions SET revoked_at=? WHERE user_id=? AND revoked_at IS NULL", (now.isoformat(), row["id"]))
             db.execute("UPDATE users SET failed_attempts=0,locked_until=NULL,last_login_at=? WHERE id=?", (now.isoformat(), row["id"]))
@@ -111,7 +111,7 @@ class DesktopAuthService:
             if not row:
                 keyring.delete_password(SERVICE, SESSION_KEY)
                 return None
-            now = datetime.now(timezone.utc)
+            now = datetime.now(UTC)
             expires = datetime.fromisoformat(row["expires_at"])
             last = datetime.fromisoformat(row["last_seen_at"])
             if not row["active"] or expires <= now or now-last > timedelta(minutes=30):
@@ -125,7 +125,7 @@ class DesktopAuthService:
         token = keyring.get_password(SERVICE, SESSION_KEY)
         if token:
             with self.database.connect() as db:
-                db.execute("UPDATE auth_sessions SET revoked_at=? WHERE token_hash=?", (datetime.now(timezone.utc).isoformat(), hashlib.sha256(token.encode()).hexdigest()))
+                db.execute("UPDATE auth_sessions SET revoked_at=? WHERE token_hash=?", (datetime.now(UTC).isoformat(), hashlib.sha256(token.encode()).hexdigest()))
             keyring.delete_password(SERVICE, SESSION_KEY)
 
     def save_user(self, username: str, display_name: str, role: str, password: str, active: bool = True, user_id: str | None = None) -> str:
@@ -147,7 +147,7 @@ class DesktopAuthService:
             self._validate(username, display_name, password)
             salt = secrets.token_bytes(16); new_id = str(uuid.uuid4())
             db.execute("INSERT INTO users(id,username,display_name,role,active,created_at,password_salt,password_hash,permissions_json) VALUES(?,?,?,?,?,?,?,?,?)",
-                (new_id,username,display_name,role,int(active),datetime.now(timezone.utc).isoformat(),salt.hex(),self._derive(password,salt).hex(),"[]"))
+                (new_id,username,display_name,role,int(active),datetime.now(UTC).isoformat(),salt.hex(),self._derive(password,salt).hex(),"[]"))
             return new_id
 
     def users(self) -> list[dict]:
