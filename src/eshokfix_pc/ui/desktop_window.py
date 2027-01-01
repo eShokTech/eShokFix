@@ -51,6 +51,7 @@ HEADERS = {
     "users":[("username","Usuario"),("display_name","Nombre"),("role","Rol"),("active","Activo")],
     "settings":[("key","Clave"),("value","Valor")],
     "cash_cuts":[("opened_at","Inicio"),("closed_at","Cierre"),("expected","Esperado"),("counted","Contado"),("difference","Diferencia"),("notes","Notas")],
+    "quotations":[("folio","Folio"),("client_name","Cliente"),("status","Estado"),("subtotal","Subtotal"),("discount","Descuento"),("total","Total"),("valid_until","Vigencia"),("created_at","Fecha")],
 }
 ORDER_STATES = ["REGISTRADO","DIAGNOSTICO","ESPERANDO_AUTORIZACION","EN_REPARACION","LISTO","NO_REPARABLE","ENTREGADO","CANCELADO"]
 
@@ -225,6 +226,49 @@ class PurchaseDialog(QDialog):
         return self.service.create_purchase_cart(str(self.supplier.currentData()),self.lines,self.payment.currentText(),self.notes.text().strip(),self.receive_now.isChecked())
 
 
+class QuoteDialog(QDialog):
+    def __init__(self, service: DesktopService, parent=None):
+        super().__init__(parent);self.service=service;self.lines=[];self.setWindowTitle("Nueva cotización");self.resize(820,540)
+        root=QVBoxLayout(self);form=QFormLayout();self.client=QComboBox();self.client.addItem("Sin cliente asignado",None)
+        for row in service.list_rows("clients"):self.client.addItem(row["name"],row["id"])
+        self.product=QComboBox();self.product.addItem("Concepto / servicio manual",None)
+        for item in service.list_rows("inventory_items"):self.product.addItem(item["name"],item["id"])
+        self.description=QLineEdit();self.description.setPlaceholderText("Mano de obra, servicio o concepto")
+        self.quantity=QDoubleSpinBox();self.quantity.setRange(.01,999999);self.quantity.setValue(1);self.quantity.setDecimals(2)
+        self.price=QDoubleSpinBox();self.price.setMaximum(99999999);self.price.setDecimals(2)
+        add=QPushButton("Agregar concepto");add.setObjectName("primary")
+        form.addRow("Cliente",self.client);form.addRow("Producto de catálogo",self.product);form.addRow("Descripción",self.description);form.addRow("Cantidad",self.quantity);form.addRow("Precio unitario",self.price);form.addRow("",add);root.addLayout(form)
+        self.table=QTableWidget(0,4);self.table.setHorizontalHeaderLabels(["Concepto","Cantidad","Precio","Importe"]);self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(self.table)
+        bottom=QHBoxLayout();self.discount=QDoubleSpinBox();self.discount.setMaximum(99999999);self.discount.setDecimals(2);self.days=QSpinBox();self.days.setRange(1,365);self.days.setValue(15);self.notes=QLineEdit();self.total=QLabel("$0.00");self.total.setStyleSheet("font-size:22px;font-weight:900;color:"+PURPLE)
+        bottom.addWidget(QLabel("Descuento"));bottom.addWidget(self.discount);bottom.addWidget(QLabel("Vigencia (días)"));bottom.addWidget(self.days);bottom.addWidget(self.notes,1);bottom.addWidget(self.total);root.addLayout(bottom)
+        actions=QHBoxLayout();remove=QPushButton("Quitar concepto");remove.clicked.connect(self.remove_line);actions.addWidget(remove);actions.addStretch(1)
+        buttons=QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel|QDialogButtonBox.StandardButton.Save);buttons.button(QDialogButtonBox.StandardButton.Save).setText("Guardar cotización");buttons.accepted.connect(self.accept);buttons.rejected.connect(self.reject);actions.addWidget(buttons);root.addLayout(actions)
+        add.clicked.connect(self.add_line);self.discount.valueChanged.connect(self.recalculate);self.product.currentIndexChanged.connect(self.select_product)
+    def select_product(self,*_):
+        item=next((x for x in self.service.list_rows("inventory_items") if x["id"]==self.product.currentData()),None)
+        if item:self.description.setText(item["name"]);self.price.setValue(float(item.get("price") or 0))
+    def add_line(self):
+        description=self.description.text().strip()
+        if self.product.currentData() is not None:
+            item=next((x for x in self.service.list_rows("inventory_items") if x["id"]==self.product.currentData()),None)
+            if item:description=item["name"]
+        if not description:return
+        self.lines.append({"item_id":self.product.currentData(),"description":description,"quantity":self.quantity.value(),"unit_price":self.price.value()})
+        self.render_lines()
+    def render_lines(self):
+        self.table.setRowCount(len(self.lines))
+        for i,line in enumerate(self.lines):
+            for j,value in enumerate([line["description"],line["quantity"],f'$ {line["unit_price"]:,.2f}',f'$ {line["quantity"]*line["unit_price"]:,.2f}']):self.table.setItem(i,j,QTableWidgetItem(str(value)))
+        self.recalculate()
+    def recalculate(self):
+        subtotal=sum(x["quantity"]*x["unit_price"] for x in self.lines);self.total.setText(f'$ {max(0,subtotal-self.discount.value()):,.2f}')
+    def remove_line(self):
+        row=self.table.currentRow()
+        if 0<=row<len(self.lines):self.lines.pop(row);self.render_lines()
+    def data(self):
+        return self.service.create_quotation(self.client.currentData(),self.lines,self.discount.value(),self.days.value(),self.notes.text().strip())
+
+
 class CredentialsDialog(QDialog):
     def __init__(self, setup: bool, parent=None):
         super().__init__(parent)
@@ -364,6 +408,7 @@ class DesktopMainWindow(QMainWindow):
             if key=="dashboard":page=self.dashboard_page()
             elif key=="pos":page=self.pos_page()
             elif key=="reports":page=self.reports_page()
+            elif key=="quotations":page=self.quotations_page()
             elif key=="sync":page=self.sync_page()
             elif key=="users":page=self.users_page()
             else:page=self.data_page(key)
@@ -688,6 +733,31 @@ class DesktopMainWindow(QMainWindow):
                 QMessageBox.warning(self,"Usuarios","No puedes desactivar tu propia sesión.");return
             self.auth.save_user(row["username"],row["display_name"],row["role"],"",not bool(row["active"]),str(row["id"]));refresh()
         add.clicked.connect(create);edit.clicked.connect(update);toggle.clicked.connect(change_active);refresh();w.refresh=refresh;return w
+    def quotations_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Cotizaciones","Presupuestos de reparación, productos y servicios"))
+        bar=QHBoxLayout();add=QPushButton("+ Nueva cotización");add.setObjectName("primary");preview=QPushButton("Ver / imprimir");bar.addWidget(add);bar.addWidget(preview);bar.addStretch(1);root.addLayout(bar)
+        table=QTableWidget(0,8);table.setHorizontalHeaderLabels(["Folio","Cliente","Estado","Subtotal","Descuento","Total","Vigencia","Fecha"]);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table)
+        def refresh():
+            rows=self.service.list_rows("quotations")
+            with self.database.connect() as db:
+                for row in rows:
+                    client=db.execute("SELECT name FROM clients WHERE id=?",(row.get("client_id"),)).fetchone() if row.get("client_id") else None;row["client_name"]=client["name"] if client else "Sin cliente"
+            table._rows=rows;table.setRowCount(len(rows))
+            for i,row in enumerate(rows):
+                for j,key in enumerate(["folio","client_name","status","subtotal","discount","total","valid_until","created_at"]):table.setItem(i,j,QTableWidgetItem(str(row.get(key,""))))
+        def create():
+            dialog=QuoteDialog(self.service,self)
+            if dialog.exec()==QDialog.DialogCode.Accepted:
+                try:dialog.data();refresh()
+                except Exception as error:QMessageBox.warning(self,"Cotización",str(error))
+        def show_quote():
+            i=table.currentRow()
+            if i<0:return
+            row=table._rows[i];data=self.service.quotation_details(row["id"]);q=data["quote"]
+            lines="\\n".join(f'{x["description"]} · {x["quantity"]:g} × $ {x["unit_price"]:.2f} = $ {x["line_total"]:.2f}' for x in data["items"])
+            text=f'Cotización {q["folio"]}\\nCliente: {q.get("client_name") or "Sin cliente"}\\nVálida hasta: {q["valid_until"]}\\n\\n{lines}\\n\\nSubtotal: $ {q["subtotal"]:.2f}\\nDescuento: $ {q["discount"]:.2f}\\nTOTAL: $ {q["total"]:.2f}\\nNotas: {q["notes"]}'
+            self.print_record({"Folio":q["folio"],"Cliente":q.get("client_name") or "Sin cliente","Vigencia":q["valid_until"],"Conceptos":lines,"Subtotal":q["subtotal"],"Descuento":q["discount"],"Total":q["total"],"Notas":q["notes"]},"Cotización")
+        add.clicked.connect(create);preview.clicked.connect(show_quote);refresh();w.refresh=refresh;return w
     def reports_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Reportes","Indicadores y exportación de datos operativos"))
         bar=QHBoxLayout();kind=QComboBox();kind.addItems(["Ventas","Compras","Órdenes","Inventario bajo","Clientes"]);export=QPushButton("Exportar CSV");bar.addWidget(kind);bar.addWidget(export);root.addLayout(bar)
