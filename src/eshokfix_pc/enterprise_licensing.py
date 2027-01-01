@@ -6,7 +6,7 @@ import json
 import secrets
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import urlparse
 
@@ -42,7 +42,7 @@ def utc_timestamp(value: Any) -> datetime:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
         if parsed.tzinfo is None:
             raise ValueError
-        return parsed.astimezone(timezone.utc)
+        return parsed.astimezone(UTC)
     except ValueError as exc:
         raise EnterpriseLicenseError("App Manager devolvió una fecha inválida.") from exc
 
@@ -161,7 +161,7 @@ class EnterpriseLicenseManager:
             signature = base64.urlsafe_b64decode(lease["signature"] + "=" * (-len(lease["signature"]) % 4))
             ed25519.Ed25519PublicKey.from_public_bytes(public_key).verify(signature, canonical_json(payload))
             return True
-        except Exception:
+        except Exception:  # noqa: BLE001
             return False
 
     def _save_state(self, state: dict[str, Any]) -> None:
