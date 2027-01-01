@@ -5,7 +5,7 @@ import hmac
 import json
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import keyring
 
@@ -62,7 +62,7 @@ class DesktopAuthService:
                 db.execute("UPDATE users SET display_name=?,role=?,active=?,password_salt=?,password_hash=? WHERE id=?", (*values, existing["id"]))
             else:
                 db.execute("INSERT INTO users(id,username,display_name,role,active,created_at,password_salt,password_hash,permissions_json) VALUES(?,?,?,?,?,?,?,?,?)",
-                    (str(uuid.uuid4()), username, display_name, "ADMIN", 1, datetime.now(timezone.utc).isoformat(), salt.hex(), values[4], "[]"))
+                    (str(uuid.uuid4()), username, display_name, "ADMIN", 1, datetime.now(UTC).isoformat(), salt.hex(), values[4], "[]"))
 
     @staticmethod
     def _validate(username: str, display_name: str, password: str) -> None:
