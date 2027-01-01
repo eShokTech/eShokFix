@@ -121,6 +121,53 @@ class LecturaSyncService:
                 break
         return pushed, conflicts, failed
 
+
+    def _apply_remote(self, change: dict[str, Any]) -> bool:
+        entity_type = str(change.get("entity_type") or "")
+        remote_id = str(change.get("entity_id") or "")
+        action = str(change.get("action") or "upsert").lower()
+        payload = change.get("payload") if isinstance(change.get("payload"), dict) else {}
+        entity = next((name for name, kind in ENTITY_TYPES.items() if kind == entity_type), None)
+        if entity is None:
+            return False
+        with self.database.connect() as db:
+            mapping = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity=? AND remote_id=?", (entity, remote_id)).fetchone()
+            local_id = mapping["local_id"] if mapping else str(uuid.uuid4())
+            if action == "delete":
+                table = {"client":"clients","inventory_item":"inventory_items","service_order":"service_orders","sale":"sales","cash_movement":"cash_movements","cash_cut":"cash_cuts","inventory_movement":"inventory_movements"}[entity]
+                if "deleted_at" in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
+                    db.execute(f"UPDATE {table} SET deleted_at=? WHERE id=?", (_now(), local_id))
+                db.execute("INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?) ON CONFLICT(entity,local_id) DO UPDATE SET last_sequence=excluded.last_sequence", (entity,local_id,remote_id,int(change.get("sequence",0))))
+                return True
+            if entity == "client":
+                required = str(payload.get("name") or "").strip()
+                if not required:
+                    return False
+                values = {"id":local_id,"name":required,"phone":payload.get("phone"),"whatsapp":payload.get("whatsapp"),"email":payload.get("email"),"address":payload.get("address"),"notes":payload.get("notes"),"created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
+                db.execute("""INSERT INTO clients(id,name,phone,whatsapp,email,address,notes,created_at,updated_at) VALUES(:id,:name,:phone,:whatsapp,:email,:address,:notes,:created_at,:updated_at)
+                    ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,whatsapp=excluded.whatsapp,email=excluded.email,address=excluded.address,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+            elif entity == "inventory_item":
+                name = str(payload.get("name") or "").strip()
+                if not name:
+                    return False
+                values = {"id":local_id,"sku":payload.get("sku"),"name":name,"category":payload.get("category") or "General","stock":float(payload.get("stock") or 0),"min_stock":float(payload.get("min_stock") or 0),"cost":float(payload.get("cost") or 0),"price":float(payload.get("price") or 0),"wholesale_price":payload.get("wholesale_price"),"location":payload.get("location") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
+                db.execute("""INSERT INTO inventory_items(id,sku,name,category,stock,min_stock,cost,price,wholesale_price,location,created_at,updated_at) VALUES(:id,:sku,:name,:category,:stock,:min_stock,:cost,:price,:wholesale_price,:location,:created_at,:updated_at)
+                    ON CONFLICT(id) DO UPDATE SET sku=excluded.sku,name=excluded.name,category=excluded.category,stock=excluded.stock,min_stock=excluded.min_stock,cost=excluded.cost,price=excluded.price,wholesale_price=excluded.wholesale_price,location=excluded.location,updated_at=excluded.updated_at""", values)
+            elif entity == "cash_movement":
+                values = {"id":local_id,"movement_type":payload.get("movement_type") or payload.get("type") or "IN","amount":float(payload.get("amount") or 0),"concept":payload.get("concept") or "Movimiento sincronizado","reference":payload.get("reference") or "","created_at":payload.get("created_at") or _now()}
+                db.execute("""INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at) VALUES(:id,:movement_type,:amount,:concept,:reference,:created_at)
+                    ON CONFLICT(id) DO UPDATE SET movement_type=excluded.movement_type,amount=excluded.amount,concept=excluded.concept,reference=excluded.reference""", values)
+            elif entity == "cash_cut":
+                values = {"id":local_id,"opened_at":payload.get("opened_at") or "Inicio de operaciones","closed_at":payload.get("closed_at") or _now(),"expected":float(payload.get("expected") or 0),"counted":float(payload.get("counted") or 0),"difference":float(payload.get("difference") or 0),"notes":payload.get("notes") or ""}
+                db.execute("""INSERT INTO cash_cuts(id,opened_at,closed_at,expected,counted,difference,notes) VALUES(:id,:opened_at,:closed_at,:expected,:counted,:difference,:notes)
+                    ON CONFLICT(id) DO UPDATE SET expected=excluded.expected,counted=excluded.counted,difference=excluded.difference,notes=excluded.notes""", values)
+            else:
+                # Complex order, ticket and stock-event payloads are retained in
+                # the inbox until their full relationship adapters are applied.
+                return False
+            db.execute("INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?) ON CONFLICT(entity,local_id) DO UPDATE SET remote_id=excluded.remote_id,last_sequence=excluded.last_sequence", (entity,local_id,remote_id,int(change.get("sequence",0))))
+            return True
+
     def _pull(self, client: LecturaClient) -> tuple[int, int]:
         with self.database.connect() as db:
             row = db.execute("SELECT value FROM lectura_sync_state WHERE key='server_cursor'").fetchone()
@@ -158,9 +205,18 @@ class LecturaSyncService:
                                        (str(uuid.uuid4()),entity,local_id,"{}",json.dumps(payload,ensure_ascii=False),_now()))
                             db.execute("INSERT INTO sync_inbox(event_id,received_at,applied_at) VALUES(?,?,?)",(event_id,_now(),None))
                             continue
-                    # Persist the durable inbox item before advancing the cursor.
-                    db.execute("INSERT INTO sync_inbox(event_id,received_at,applied_at) VALUES(?,?,?)",(event_id,_now(),_now()))
+                    # Persist the full remote event before applying it locally.
+                    db.execute("INSERT INTO lectura_inbox(event_id,sequence,entity_type,remote_entity_id,action,payload,received_at,applied_at) VALUES(?,?,?,?,?,?,?,NULL)",
+                               (event_id,int(change.get("sequence",0)),entity_type,remote_id,str(change.get("action") or "upsert"),json.dumps(payload,ensure_ascii=False),_now()))
+                if self._apply_remote(change):
+                    with self.database.connect() as db:
+                        db.execute("UPDATE lectura_inbox SET applied_at=? WHERE event_id=?",(_now(),event_id))
                     pulled += 1
+                else:
+                    conflicts += 1
+                    with self.database.connect() as db:
+                        db.execute("INSERT INTO sync_conflicts(id,entity,entity_id,local_payload,remote_payload,detected_at) VALUES(?,?,?,?,?,?)",
+                                   (str(uuid.uuid4()),entity_type,remote_id,"{}",json.dumps(payload,ensure_ascii=False),_now()))
             next_cursor = response.get("next_cursor", cursor)
             if not isinstance(next_cursor, int) or next_cursor < cursor:
                 raise EnterpriseLicenseError("Lectura devolvió un cursor inválido.")
