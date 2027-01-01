@@ -79,6 +79,9 @@ class DesktopService:
             raise ValueError("No se permite modificar este módulo.")
         fields = self.TABLES[table]
         values = {key: data.get(key) for key in fields}
+        if table == "inventory_items":
+            values["sku"] = str(values.get("sku") or "").strip() or None
+            values["barcode"] = str(values.get("barcode") or "").strip() or None
         if table in {"clients", "suppliers"} and not str(values.get("name") or "").strip():
             raise ValueError("El nombre es obligatorio.")
         if table == "inventory_items":
@@ -101,7 +104,8 @@ class DesktopService:
         current = stamp()
         with self.database.connect() as db:
             if record_id:
-                assignments = ", ".join(f"{key}=:{key}" for key in fields)
+                update_fields = [key for key in fields if key != "created_at"]
+                assignments = ", ".join(f"{key}=:{key}" for key in update_fields)
                 values["id"] = record_id
                 if table == "settings":
                     db.execute("UPDATE settings SET value=:value WHERE key=:key", values)
