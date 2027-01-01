@@ -87,6 +87,11 @@ class LecturaSyncService:
                 payload["events"] = [dict(x) for x in db.execute("SELECT from_status,to_status,description,created_at,actor FROM order_events WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
                 payload["payments"] = [dict(x) for x in db.execute("SELECT amount,method,reference,notes,created_at FROM payments WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
                 payload["evidences"] = [dict(x) for x in db.execute("SELECT file_hash,caption,kind,created_at FROM evidences WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
+                warranty = db.execute(
+                    "SELECT starts_at,ends_at,days,terms,status FROM warranties WHERE order_id=?",
+                    (local_id,),
+                ).fetchone()
+                payload["warranty"] = dict(warranty) if warranty else None
             elif entity == "sale":
                 items = [dict(x) for x in db.execute("SELECT item_id,description,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id", (local_id,)).fetchall()]
                 for item in items:
@@ -367,8 +372,12 @@ class LecturaSyncService:
                 values = {"id":local_id,"folio":payload.get("folio") or "SYNC-"+local_id[:8],"client_id":client_map["local_id"],"device_id":device_id,"status":payload.get("workflow_status") or payload.get("status") or "RECIBIDO","failure_description":payload.get("failure_description") or payload.get("reported_issue") or "Sin descripción","diagnosis":payload.get("diagnosis") or "","technician":payload.get("technician") or "","received_at":payload.get("received_at") or _now(),"estimated_delivery_at":payload.get("estimated_delivery_at"),"delivered_at":payload.get("delivered_at"),"labor":float(payload.get("labor") or 0),"parts_total":float(payload.get("parts_total") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"paid":float(payload.get("paid") or 0),"deposit":float(payload.get("deposit") or 0),"warranty_days":int(payload.get("warranty_days") or 30),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
                 db.execute("""INSERT INTO service_orders(id,folio,client_id,device_id,status,failure_description,diagnosis,technician,received_at,estimated_delivery_at,delivered_at,labor,parts_total,discount,total,paid,deposit,warranty_days,notes,created_at,updated_at) VALUES(:id,:folio,:client_id,:device_id,:status,:failure_description,:diagnosis,:technician,:received_at,:estimated_delivery_at,:delivered_at,:labor,:parts_total,:discount,:total,:paid,:deposit,:warranty_days,:notes,:created_at,:updated_at)
                     ON CONFLICT(id) DO UPDATE SET status=excluded.status,diagnosis=excluded.diagnosis,technician=excluded.technician,estimated_delivery_at=excluded.estimated_delivery_at,delivered_at=excluded.delivered_at,labor=excluded.labor,parts_total=excluded.parts_total,discount=excluded.discount,total=excluded.total,paid=excluded.paid,deposit=excluded.deposit,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+                # Events, payments and evidence are full snapshots. Replace child
+                # rows so repeated remote upserts cannot duplicate them.
                 db.execute("DELETE FROM order_events WHERE order_id=?", (local_id,))
                 db.execute("DELETE FROM payments WHERE order_id=?", (local_id,))
+                db.execute("DELETE FROM evidences WHERE order_id=?", (local_id,))
+                db.execute("DELETE FROM warranties WHERE order_id=?", (local_id,))
                 for event in payload.get("events", []) if isinstance(payload.get("events"), list) else []:
                     if isinstance(event, dict):
                         db.execute("INSERT INTO order_events(id,order_id,from_status,to_status,description,created_at,actor) VALUES(?,?,?,?,?,?,?)",
@@ -377,6 +386,27 @@ class LecturaSyncService:
                     if isinstance(payment, dict):
                         db.execute("INSERT INTO payments(id,order_id,amount,method,reference,notes,created_at) VALUES(?,?,?,?,?,?,?)",
                                    (str(uuid.uuid4()),local_id,float(payment.get("amount") or 0),payment.get("method") or "OTRO",payment.get("reference") or "",payment.get("notes") or "",payment.get("created_at") or _now()))
+                for evidence in payload.get("evidences", []) if isinstance(payload.get("evidences"), list) else []:
+                    if isinstance(evidence, dict):
+                        file_hash = str(evidence.get("file_hash") or "")
+                        # Only metadata and digest are transferred, not the binary.
+                        file_path = str(evidence.get("file_path") or ("remote://" + file_hash if file_hash else "remote://unavailable"))
+                        db.execute(
+                            "INSERT INTO evidences(id,order_id,file_path,file_hash,caption,kind,created_at) VALUES(?,?,?,?,?,?,?)",
+                            (str(uuid.uuid4()), local_id, file_path, file_hash or None,
+                             evidence.get("caption") or "", evidence.get("kind") or "photo",
+                             evidence.get("created_at") or _now()),
+                        )
+                warranty = payload.get("warranty")
+                if isinstance(warranty, dict):
+                    starts_at = warranty.get("starts_at") or values["received_at"]
+                    ends_at = warranty.get("ends_at") or starts_at
+                    days = int(warranty.get("days") or values["warranty_days"])
+                    db.execute(
+                        "INSERT INTO warranties(id,order_id,starts_at,ends_at,days,terms,status) VALUES(?,?,?,?,?,?,?)",
+                        (str(uuid.uuid4()), local_id, starts_at, ends_at, days,
+                         warranty.get("terms") or "", warranty.get("status") or "VIGENTE"),
+                    )
             elif entity == "sale":
                 values = {"id":local_id,"folio":payload.get("folio") or "SYNC-PV-"+local_id[:8],"client_id":None,"subtotal":float(payload.get("subtotal") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"payment_method":payload.get("payment_method") or "OTRO","amount_paid":float(payload.get("amount_paid") or payload.get("total") or 0),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now()}
                 db.execute("""INSERT INTO sales(id,folio,client_id,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(:id,:folio,:client_id,:subtotal,:discount,:total,:payment_method,:amount_paid,:notes,:created_at)
