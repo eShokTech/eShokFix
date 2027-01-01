@@ -264,6 +264,9 @@ class LecturaSyncService:
                 values = {"id":local_id,"folio":payload.get("folio") or "SYNC-OC-"+local_id[:8],"supplier_id":supplier_map["local_id"] if supplier_map else None,"subtotal":float(payload.get("subtotal") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"status":payload.get("status") or "RECIBIDA","payment_method":payload.get("payment_method") or "PENDIENTE","amount_paid":float(payload.get("amount_paid") or 0),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
                 db.execute("""INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,notes,created_at,updated_at) VALUES(:id,:folio,:supplier_id,:subtotal,:discount,:total,:status,:payment_method,:amount_paid,:notes,:created_at,:updated_at)
                     ON CONFLICT(id) DO UPDATE SET subtotal=excluded.subtotal,discount=excluded.discount,total=excluded.total,status=excluded.status,payment_method=excluded.payment_method,amount_paid=excluded.amount_paid,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+                # Purchase upserts are snapshots, not deltas.
+                # Replace lines to prevent duplicates on retries and edits.
+                db.execute("DELETE FROM purchase_items WHERE purchase_id=?", (local_id,))
                 for line in payload.get("items", []) if isinstance(payload.get("items"), list) else []:
                     if isinstance(line, dict):
                         item_remote = str(line.get("item_id") or "")
@@ -313,6 +316,9 @@ class LecturaSyncService:
                 values = {"id":local_id,"folio":payload.get("folio") or "SYNC-PV-"+local_id[:8],"client_id":None,"subtotal":float(payload.get("subtotal") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"payment_method":payload.get("payment_method") or "OTRO","amount_paid":float(payload.get("amount_paid") or payload.get("total") or 0),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now()}
                 db.execute("""INSERT INTO sales(id,folio,client_id,subtotal,discount,total,payment_method,amount_paid,notes,created_at) VALUES(:id,:folio,:client_id,:subtotal,:discount,:total,:payment_method,:amount_paid,:notes,:created_at)
                     ON CONFLICT(id) DO UPDATE SET subtotal=excluded.subtotal,discount=excluded.discount,total=excluded.total,payment_method=excluded.payment_method,amount_paid=excluded.amount_paid,notes=excluded.notes""",values)
+                # Sale upserts are snapshots, not deltas.
+                # Replace lines to prevent duplicates on retries and edits.
+                db.execute("DELETE FROM sale_items WHERE sale_id=?", (local_id,))
                 for line in payload.get("items", []) if isinstance(payload.get("items"), list) else []:
                     if isinstance(line, dict):
                         item_remote = str(line.get("item_id") or "")
