@@ -104,6 +104,10 @@ class DesktopService:
         current = stamp()
         with self.database.connect() as db:
             if record_id:
+                if table == "inventory_items":
+                    previous=db.execute("SELECT price FROM inventory_items WHERE id=?",(record_id,)).fetchone()
+                    if previous and round(float(previous["price"] or 0),2)!=round(float(values.get("price") or 0),2):
+                        db.execute("INSERT INTO inventory_price_history(id,inventory_item_id,old_price,new_price,changed_at) VALUES(?,?,?,?,?)",(ident(),record_id,float(previous["price"] or 0),float(values.get("price") or 0),current))
                 update_fields = [key for key in fields if key != "created_at"]
                 assignments = ", ".join(f"{key}=:{key}" for key in update_fields)
                 values["id"] = record_id
@@ -233,6 +237,23 @@ class DesktopService:
             self._queue(db,"sale",sale_id,"CREATE",{"folio":folio,"client_id":client_id,"subtotal":subtotal,"discount":discount,"total":total,"payment_method":payment_method,"items":[{"item_id":i["id"],"quantity":q,"unit_price":p,"line_total":t} for i,q,p,t in prepared]})
         return sale_id
 
+
+    def adjust_inventory(self, item_id: str, delta: float, reason: str) -> None:
+        if not delta or not reason.strip(): raise ValueError("Indica una cantidad distinta de cero y el motivo del ajuste.")
+        current=stamp()
+        with self.database.connect() as db:
+            row=db.execute("SELECT stock FROM inventory_items WHERE id=? AND deleted_at IS NULL",(item_id,)).fetchone()
+            if not row: raise ValueError("Artículo no encontrado.")
+            new_stock=float(row["stock"])+delta
+            if new_stock<0: raise ValueError("No puedes dejar existencias negativas.")
+            kind="IN" if delta>0 else "OUT"
+            db.execute("UPDATE inventory_items SET stock=?,updated_at=?,version=version+1 WHERE id=?",(new_stock,current,item_id))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),item_id,kind,abs(delta),reason.strip(),current))
+            self._queue(db,"inventory_item",item_id,"UPDATE",{"stock":new_stock,"movement_type":kind,"quantity":abs(delta),"reason":reason.strip()})
+
+    def inventory_price_history(self, item_id: str) -> list[dict[str, Any]]:
+        with self.database.connect() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM inventory_price_history WHERE inventory_item_id=? ORDER BY changed_at DESC",(item_id,)).fetchall()]
 
     def sale_items(self, sale_id: str) -> list[dict[str, Any]]:
         with self.database.connect() as db:
