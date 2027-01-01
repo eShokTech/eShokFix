@@ -304,8 +304,9 @@ class DesktopMainWindow(QMainWindow):
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
         self.stack=QStackedWidget();self.pages={};self.buttons={}
+        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         for label,key in MODULES:
-            b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));sl.addWidget(b);self.buttons[key]=b
+            b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));b.setEnabled(self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")));sl.addWidget(b);self.buttons[key]=b
         sl.addStretch(1);sl.addWidget(QLabel("eShokTech · Windows"));outer.addWidget(side);outer.addWidget(self.stack,1);self.setCentralWidget(central)
         self.setStyleSheet("""
         QMainWindow,QWidget{background:#F7F5FA;color:#292432;font-family:'Segoe UI';}
@@ -323,6 +324,10 @@ class DesktopMainWindow(QMainWindow):
         """)
         self.open_page("dashboard")
     def open_page(self,key):
+        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        if not self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")):
+            QMessageBox.warning(self,"Permisos","Tu usuario no tiene permiso para abrir este módulo.")
+            return
         if key not in self.pages:
             if key=="dashboard":page=self.dashboard_page()
             elif key=="pos":page=self.pos_page()
@@ -357,8 +362,12 @@ class DesktopMainWindow(QMainWindow):
         bar=QHBoxLayout();search=QLineEdit();search.setPlaceholderText("Buscar por nombre, folio, teléfono, SKU o código…");bar.addWidget(search,1)
         add=QPushButton("+ Nuevo");add.setObjectName("primary");bar.addWidget(add)
         edit=QPushButton("Editar");delete=QPushButton("Archivar / eliminar");delete.setObjectName("danger");bar.addWidget(edit);bar.addWidget(delete)
+        manage_permissions={"clients":"clients.manage","devices":"devices.manage","suppliers":"purchases.manage","inventory_items":"inventory.manage","service_orders":"orders.manage","purchases":"purchases.manage","sales":"sales.manage","cash_movements":"cash.manage","warranties":"orders.manage","users":"users.manage","settings":"settings.manage"}
+        can_manage=self.auth.can(self.current_user,manage_permissions.get(key,"settings.manage"))
+        add.setEnabled(can_manage);edit.setEnabled(can_manage);delete.setEnabled(can_manage)
         if key=="service_orders":
             status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden")
+            status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
             for b in (status,pay,part,warranty,printb):bar.addWidget(b)
         elif key=="inventory_items":adjust=QPushButton("Ajustar stock");bar.addWidget(adjust)
         elif key=="purchases":pay=QPushButton("Registrar abono");bar.addWidget(pay)
