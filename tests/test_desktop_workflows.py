@@ -110,3 +110,20 @@ def test_desktop_sale_return_restores_stock_and_posts_refund(tmp_path):
     assert refund == 200
     assert cash["movement_type"] == "OUT"
     assert cash["amount"] == 200
+
+
+def test_desktop_inventory_adjustment_and_price_history(tmp_path):
+    service = DesktopService(Database(tmp_path / "inventory.sqlite3"))
+    item_id = service.save_record("inventory_items", {"name": "Flex", "stock": 3, "price": 100})
+    service.adjust_inventory(item_id, 2, "Conteo físico")
+    service.save_record("inventory_items", {"name": "Flex", "stock": 5, "price": 120}, item_id)
+    history = service.inventory_price_history(item_id)
+    with service.database.connect() as db:
+        item = db.execute("SELECT stock,price FROM inventory_items WHERE id=?", (item_id,)).fetchone()
+        movements = db.execute("SELECT COUNT(*) FROM inventory_movements WHERE item_id=?", (item_id,)).fetchone()[0]
+    assert item["stock"] == 5
+    assert item["price"] == 120
+    assert len(history) == 1
+    assert history[0]["old_price"] == 100
+    assert history[0]["new_price"] == 120
+    assert movements == 1
