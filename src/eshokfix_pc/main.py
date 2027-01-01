@@ -255,6 +255,71 @@ class DataPage(QWidget):
                 )
                 if dialog.exec() == QDialog.DialogCode.Accepted:
                     self.service.create_client(dialog.values())
+            elif self.table == "suppliers":
+                dialog = RecordDialog(
+                    "Nuevo proveedor",
+                    [
+                        ("name", "Nombre / Razón social", "required"),
+                        ("phone", "Teléfono", "text"),
+                        ("whatsapp", "WhatsApp", "text"),
+                        ("email", "Correo", "text"),
+                        ("address", "Dirección", "text"),
+                        ("notes", "Notas", "memo"),
+                    ],
+                    self,
+                )
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_supplier(dialog.values())
+            elif self.table == "purchases":
+                suppliers = self.service.list_rows("suppliers")
+                products = self.service.list_rows("inventory_items")
+                if not suppliers or not products:
+                    QMessageBox.warning(
+                        self, "Faltan datos",
+                        "Registra un proveedor y un producto antes de capturar una compra.",
+                    )
+                    return
+                dialog = QDialog(self)
+                dialog.setWindowTitle("Registrar compra y entrada de inventario")
+                form = QFormLayout(dialog)
+                supplier = QComboBox()
+                product = QComboBox()
+                for row in suppliers:
+                    supplier.addItem(str(row["name"]), row["id"])
+                for row in products:
+                    product.addItem(str(row["name"]), row["id"])
+                quantity = QDoubleSpinBox()
+                quantity.setRange(0.01, 999999)
+                quantity.setValue(1)
+                quantity.setDecimals(2)
+                cost = QDoubleSpinBox()
+                cost.setRange(0, 999999)
+                cost.setDecimals(2)
+                payment = QComboBox()
+                payment.addItems(["PENDIENTE", "EFECTIVO", "TARJETA", "TRANSFERENCIA"])
+                notes = QLineEdit()
+                form.addRow("Proveedor", supplier)
+                form.addRow("Producto", product)
+                form.addRow("Cantidad", quantity)
+                form.addRow("Costo unitario", cost)
+                form.addRow("Pago", payment)
+                form.addRow("Notas", notes)
+                buttons = QDialogButtonBox(
+                    QDialogButtonBox.StandardButton.Cancel
+                    | QDialogButtonBox.StandardButton.Save
+                )
+                buttons.accepted.connect(dialog.accept)
+                buttons.rejected.connect(dialog.reject)
+                form.addRow(buttons)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_purchase(
+                        str(supplier.currentData()),
+                        str(product.currentData()),
+                        quantity.value(),
+                        cost.value(),
+                        payment.currentText(),
+                        notes.text().strip(),
+                    )
             elif self.table == "inventory_items":
                 dialog = RecordDialog(
                     "Nuevo producto / refacción",
@@ -529,7 +594,9 @@ class EShokFixWindow(QMainWindow):
         ("Inicio", "dashboard"),
         ("Órdenes de servicio", "orders"),
         ("Clientes", "clients"),
+        ("Proveedores", "suppliers"),
         ("Inventario y refacciones", "inventory"),
+        ("Compras", "purchases"),
         ("Punto de venta", "sales"),
         ("Caja y cortes", "cash"),
         ("Garantías", "warranties"),
@@ -643,6 +710,14 @@ class EShokFixWindow(QMainWindow):
                         "Clientes", "clients",
                         [("name", "Nombre"), ("phone", "Teléfono"),
                          ("whatsapp", "WhatsApp"), ("email", "Correo")],
+                    ),
+                    "suppliers": (
+                        "Proveedores", "suppliers",
+                        [("name", "Proveedor"), ("phone", "Teléfono"), ("whatsapp", "WhatsApp"), ("email", "Correo")],
+                    ),
+                    "purchases": (
+                        "Compras", "purchases",
+                        [("folio", "Folio"), ("status", "Estado"), ("total", "Total"), ("amount_paid", "Pagado"), ("payment_method", "Pago"), ("created_at", "Fecha")],
                     ),
                     "inventory": (
                         "Inventario y refacciones", "inventory_items",
