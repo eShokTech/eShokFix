@@ -1,43 +1,273 @@
 from __future__ import annotations
 
 import sys
+from typing import Any
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import QApplication, QLabel, QMainWindow, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
+    QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
+    QVBoxLayout, QWidget, QDoubleSpinBox, QSpinBox,
+)
+
+from eshokfix_pc.domain.workflow import STATUSES, label
+from eshokfix_pc.services.workshop import WorkshopService
+from eshokfix_pc.storage.database import Database
+
+
+PURPLE = "#6C4AB6"
+
+
+class RecordDialog(QDialog):
+    def __init__(self, title: str, fields: list[tuple[str, str, str]], parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setMinimumWidth(480)
+        self.inputs: dict[str, QWidget] = {}
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+        for key, caption, kind in fields:
+            if kind == "memo":
+                widget = QTextEdit()
+                widget.setFixedHeight(76)
+            elif kind == "number":
+                widget = QDoubleSpinBox()
+                widget.setRange(0, 999999999)
+                widget.setDecimals(2)
+            elif kind == "integer":
+                widget = QSpinBox()
+                widget.setRange(0, 3650)
+            else:
+                widget = QLineEdit()
+                if kind == "required":
+                    widget.setPlaceholderText("Obligatorio")
+            self.inputs[key] = widget
+            form.addRow(caption, widget)
+        layout.addLayout(form)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Save)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+    def values(self) -> dict[str, Any]:
+        result: dict[str, Any] = {}
+        for key, widget in self.inputs.items():
+            if isinstance(widget, QTextEdit):
+                result[key] = widget.toPlainText().strip()
+            elif isinstance(widget, (QDoubleSpinBox, QSpinBox)):
+                result[key] = widget.value()
+            elif isinstance(widget, QLineEdit):
+                result[key] = widget.text().strip()
+        return result
+
+
+class DataPage(QWidget):
+    def __init__(self, service: WorkshopService, table: str, title: str, columns: list[tuple[str, str]], parent=None) -> None:
+        super().__init__(parent)
+        self.service, self.table, self.columns = service, table, columns
+        root = QVBoxLayout(self)
+        root.setContentsMargins(26, 22, 26, 22)
+        head = QHBoxLayout()
+        self.heading = QLabel(title)
+        self.heading.setObjectName("pageTitle")
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Buscar...")
+        self.search.setMaximumWidth(300)
+        self.search.textChanged.connect(self.refresh)
+        self.add_button = QPushButton("+ Nuevo")
+        self.add_button.setObjectName("primary")
+        self.add_button.clicked.connect(self.create_record)
+        head.addWidget(self.heading)
+        head.addStretch(1)
+        head.addWidget(self.search)
+        head.addWidget(self.add_button)
+        root.addLayout(head)
+        self.table_widget = QTableWidget(0, len(columns))
+        self.table_widget.setHorizontalHeaderLabels([caption for _, caption in columns])
+        self.table_widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table_widget.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.table_widget.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.table_widget.verticalHeader().setVisible(False)
+        root.addWidget(self.table_widget)
+        self.refresh()
+
+    def refresh(self) -> None:
+        rows = self.service.list_rows(self.table, self.search.text())
+        self.table_widget.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            for column_index, (field, _) in enumerate(self.columns):
+                value = row.get(field, "")
+                if field == "status":
+                    value = label(str(value))
+                if isinstance(value, float):
+                    value = f"{value:,.2f}"
+                item = QTableWidgetItem("" if value is None else str(value))
+                item.setData(Qt.ItemDataRole.UserRole, row.get("id"))
+                self.table_widget.setItem(row_index, column_index, item)
+
+    def create_record(self) -> None:
+        QMessageBox.information(self, "eShokFix", "Este formulario se habilitará al completar el flujo del módulo.")
+
+
+class DashboardPage(QWidget):
+    def __init__(self, service: WorkshopService, parent=None) -> None:
+        super().__init__(parent)
+        self.service = service
+        self.root = QVBoxLayout(self)
+        self.root.setContentsMargins(28, 24, 28, 24)
+        self.refresh()
+
+    def refresh(self) -> None:
+        while self.root.count():
+            item = self.root.takeAt(0)
+            if item.widget():
+                item.widget().deleteLater()
+        data = self.service.dashboard()
+        title = QLabel("Resumen del taller")
+        title.setObjectName("pageTitle")
+        self.root.addWidget(title)
+        subtitle = QLabel("Actividad y operación en tiempo real en este equipo")
+        subtitle.setObjectName("muted")
+        self.root.addWidget(subtitle)
+        metrics = QHBoxLayout()
+        for caption, value in [
+            ("Órdenes activas", data["orders_active"]),
+            ("Listas para entregar", data["orders_ready"]),
+            ("Clientes", data["clients"]),
+            ("Productos con stock bajo", data["low_stock"]),
+            ("Ventas de hoy", f"$ {data['sales_today']:,.2f}"),
+        ]:
+            card = QFrame()
+            card.setObjectName("metric")
+            box = QVBoxLayout(card)
+            number = QLabel(str(value))
+            number.setObjectName("metricValue")
+            name = QLabel(caption)
+            name.setObjectName("muted")
+            box.addWidget(number)
+            box.addWidget(name)
+            metrics.addWidget(card)
+        self.root.addLayout(metrics)
+        recent_title = QLabel("Órdenes recientes")
+        recent_title.setObjectName("sectionTitle")
+        self.root.addWidget(recent_title)
+        table = QTableWidget(0, 4)
+        table.setHorizontalHeaderLabels(["Folio", "Cliente", "Equipo / Falla", "Estado"])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        recent = data["recent"]
+        table.setRowCount(len(recent))
+        for i, row in enumerate(recent):
+            for j, key in enumerate(["folio", "client", "failure_description", "status"]):
+                table.setItem(i, j, QTableWidgetItem(label(str(row[key])) if key == "status" else str(row[key])))
+        self.root.addWidget(table)
+        self.root.addStretch(1)
 
 
 class EShokFixWindow(QMainWindow):
+    NAV = [
+        ("Inicio", "dashboard"),
+        ("Órdenes de servicio", "orders"),
+        ("Clientes", "clients"),
+        ("Inventario y refacciones", "inventory"),
+        ("Punto de venta", "sales"),
+        ("Caja y cortes", "cash"),
+        ("Garantías", "warranties"),
+        ("Reportes", "reports"),
+        ("Usuarios y permisos", "users"),
+        ("Configuración", "settings"),
+        ("Licencia y sincronización", "sync"),
+    ]
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("eShokFix | Taller")
-        self.resize(1440, 900)
-        self.setMinimumSize(1100, 700)
+        self.resize(1500, 940)
+        self.setMinimumSize(1120, 720)
+        self.database = Database()
+        self.service = WorkshopService(self.database)
 
-        root = QWidget(self)
-        layout = QVBoxLayout(root)
-        layout.setContentsMargins(36, 30, 36, 30)
-        layout.setSpacing(16)
-
-        title = QLabel("eShokFix")
-        title.setObjectName("appTitle")
-        subtitle = QLabel("Centro de operaciones del taller")
-        subtitle.setObjectName("muted")
-        status = QLabel("Escritorio inicializado. Los módulos y servicios se incorporarán por etapas.")
-        status.setWordWrap(True)
-        status.setObjectName("status")
-
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-        layout.addStretch(1)
-        layout.addWidget(status)
-        layout.addStretch(2)
-        self.setCentralWidget(root)
+        central = QWidget()
+        outer = QHBoxLayout(central)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.setSpacing(0)
+        sidebar = QFrame()
+        sidebar.setObjectName("sidebar")
+        sidebar.setFixedWidth(245)
+        side = QVBoxLayout(sidebar)
+        side.setContentsMargins(18, 24, 18, 20)
+        brand = QLabel("eShokFix")
+        brand.setObjectName("brand")
+        tagline = QLabel("GESTIÓN DE TALLER")
+        tagline.setObjectName("sideCaption")
+        side.addWidget(brand)
+        side.addWidget(tagline)
+        side.addSpacing(24)
+        self.stack = QStackedWidget()
+        self.pages: dict[str, QWidget] = {}
+        self.nav_buttons: dict[str, QPushButton] = {}
+        for caption, key in self.NAV:
+            button = QPushButton(caption)
+            button.setObjectName("navButton")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(lambda checked=False, page=key: self.open_page(page))
+            side.addWidget(button)
+            self.nav_buttons[key] = button
+        side.addStretch(1)
+        side.addWidget(QLabel("eShokTech · Desktop"))
+        outer.addWidget(side)
+        outer.addWidget(self.stack, 1)
+        self.setCentralWidget(central)
         self.setStyleSheet("""
-            QMainWindow, QWidget { background: #F7F5FA; color: #282333; }
-            QLabel#appTitle { color: #6C4AB6; font-size: 34px; font-weight: 800; }
-            QLabel#muted { color: #82788E; font-size: 14px; }
-            QLabel#status { background: white; border: 1px solid #E8E1F0; border-radius: 12px; padding: 18px; font-size: 14px; }
+            QMainWindow, QWidget { background:#F7F5FA; color:#292432; font-family:'Segoe UI'; }
+            QFrame#sidebar { background:#FFFFFF; border-right:1px solid #E8E1F0; }
+            QLabel#brand { color:#6C4AB6; font-size:28px; font-weight:800; }
+            QLabel#sideCaption { color:#92889D; font-size:9px; font-weight:700; letter-spacing:2px; }
+            QPushButton#navButton { text-align:left; border:0; border-radius:9px; padding:12px 10px; color:#655B70; font-size:13px; }
+            QPushButton#navButton:hover { background:#F0EAF8; color:#6C4AB6; }
+            QLabel#pageTitle { color:#30283A; font-size:25px; font-weight:800; }
+            QLabel#sectionTitle { color:#30283A; font-size:17px; font-weight:700; padding-top:14px; }
+            QLabel#muted { color:#91879B; font-size:12px; }
+            QFrame#metric { background:white; border:1px solid #E8E1F0; border-radius:14px; min-height:94px; }
+            QLabel#metricValue { color:#6C4AB6; font-size:25px; font-weight:800; }
+            QLineEdit, QTextEdit, QComboBox, QSpinBox, QDoubleSpinBox { background:white; border:1px solid #DED6E8; border-radius:7px; padding:8px; }
+            QTableWidget { background:white; border:1px solid #E8E1F0; border-radius:10px; gridline-color:#F0ECF4; }
+            QHeaderView::section { background:#F0EAF8; color:#51445F; border:0; padding:9px; font-weight:700; }
+            QPushButton#primary { background:#6C4AB6; color:white; border:0; border-radius:8px; padding:9px 16px; font-weight:700; }
+            QPushButton#primary:hover { background:#57389A; }
         """)
+        self.open_page("dashboard")
+
+    def open_page(self, key: str) -> None:
+        if key not in self.pages:
+            if key == "dashboard":
+                page = DashboardPage(self.service)
+            else:
+                config = {
+                    "orders": ("Órdenes de servicio", "service_orders", [("folio","Folio"),("status","Estado"),("failure_description","Falla"),("technician","Técnico"),("total","Total"),("paid","Pagado")]),
+                    "clients": ("Clientes", "clients", [("name","Nombre"),("phone","Teléfono"),("whatsapp","WhatsApp"),("email","Correo")]),
+                    "inventory": ("Inventario y refacciones", "inventory_items", [("sku","SKU"),("name","Producto"),("category","Categoría"),("stock","Existencia"),("price","Precio"),("wholesale_price","Mayoreo")]),
+                    "sales": ("Punto de venta", "sales", [("folio","Folio"),("subtotal","Subtotal"),("discount","Descuento"),("total","Total"),("payment_method","Pago"),("created_at","Fecha")]),
+                    "cash": ("Caja y cortes", "cash_movements", [("movement_type","Tipo"),("concept","Concepto"),("amount","Importe"),("reference","Referencia"),("created_at","Fecha")]),
+                    "warranties": ("Garantías", "warranties", [("order_id","Orden"),("status","Estado"),("starts_at","Inicio"),("ends_at","Vence"),("days","Días")]),
+                    "reports": ("Reportes", "sales", [("folio","Folio"),("total","Total"),("payment_method","Método"),("created_at","Fecha")]),
+                    "users": ("Usuarios y permisos", "users", [("username","Usuario"),("display_name","Nombre"),("role","Rol"),("active","Activo")]),
+                    "settings": ("Configuración", "settings", [("key","Parámetro"),("value","Valor")]),
+                    "sync": ("Licencia y sincronización", "sync_outbox", [("entity","Módulo"),("operation","Operación"),("sync_state","Estado"),("created_at","Creado"),("last_error","Error")]),
+                }
+                title, table, columns = config[key]
+                page = DataPage(self.service, table, title, columns)
+            self.pages[key] = page
+            self.stack.addWidget(page)
+        page = self.pages[key]
+        if isinstance(page, DashboardPage):
+            page.refresh()
+        if isinstance(page, DataPage):
+            page.refresh()
+        self.stack.setCurrentWidget(page)
+        for name, button in self.nav_buttons.items():
+            button.setStyleSheet("background:#F0EAF8;color:#6C4AB6;font-weight:700;" if name == key else "")
 
 
 def main() -> int:
