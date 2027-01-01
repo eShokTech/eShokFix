@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from eshokfix_pc.domain.workflow import STATUSES, label
+from eshokfix_pc.licensing import LicenseError, LicenseManager, SERVER_DEFAULT
 from eshokfix_pc.services.workshop import WorkshopService
 from eshokfix_pc.storage.database import Database
 
@@ -216,6 +217,48 @@ class DashboardPage(QWidget):
         self.root.addStretch(1)
 
 
+class LicenseDialog(QDialog):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle('Activar eShokFix')
+        self.setMinimumWidth(500)
+        self.manager: LicenseManager | None = None
+        layout = QVBoxLayout(self)
+        title = QLabel('Licencia eShokFix')
+        title.setObjectName('pageTitle')
+        info = QLabel('Conecta con App Manager y activa este equipo con tu clave oficial.')
+        info.setWordWrap(True)
+        self.server = QLineEdit(SERVER_DEFAULT)
+        self.server.setPlaceholderText('https://tu-servidor-de-licencias')
+        self.license_key = QLineEdit()
+        self.license_key.setPlaceholderText('XXXX-XXXX-XXXX-XXXX')
+        self.license_key.setEchoMode(QLineEdit.EchoMode.Password)
+        form = QFormLayout()
+        form.addRow('Servidor App Manager', self.server)
+        form.addRow('Clave de licencia', self.license_key)
+        self.feedback = QLabel('')
+        self.feedback.setWordWrap(True)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Ok)
+        buttons.button(QDialogButtonBox.StandardButton.Ok).setText('Verificar y activar')
+        buttons.accepted.connect(self.activate)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(title)
+        layout.addWidget(info)
+        layout.addLayout(form)
+        layout.addWidget(self.feedback)
+        layout.addWidget(buttons)
+
+    def activate(self) -> None:
+        try:
+            manager = LicenseManager(self.server.text().strip())
+            state = manager.activate(self.license_key.text().strip())
+            self.manager = manager
+            self.feedback.setText(f"Licencia activada: {state['license_id']}")
+            self.accept()
+        except Exception as error:
+            self.feedback.setText(str(error))
+
+
 class EShokFixWindow(QMainWindow):
     NAV = [
         ("Inicio", "dashboard"),
@@ -236,6 +279,20 @@ class EShokFixWindow(QMainWindow):
         self.setWindowTitle("eShokFix | Taller")
         self.resize(1500, 940)
         self.setMinimumSize(1120, 720)
+        self.license_manager = LicenseManager()
+        try:
+            allowed, reason, self.license_state = self.license_manager.check_local()
+        except LicenseError as error:
+            allowed, reason, self.license_state = False, str(error), None
+        if not allowed:
+            dialog = LicenseDialog(self)
+            if dialog.exec() != QDialog.DialogCode.Accepted or dialog.manager is None:
+                raise SystemExit(0)
+            self.license_manager = dialog.manager
+            allowed, reason, self.license_state = self.license_manager.check_local()
+            if not allowed:
+                QMessageBox.critical(self, 'Licencia no válida', reason)
+                raise SystemExit(1)
         self.database = Database()
         self.service = WorkshopService(self.database)
 
