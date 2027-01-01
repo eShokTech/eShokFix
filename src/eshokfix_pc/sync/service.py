@@ -224,7 +224,14 @@ class LecturaSyncService:
                     db.execute(f"UPDATE {table} SET deleted_at=? WHERE id=?", (_now(), local_id))
                 db.execute("INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?) ON CONFLICT(entity,local_id) DO UPDATE SET last_sequence=excluded.last_sequence", (entity,local_id,remote_id,int(change.get("sequence",0))))
                 return True
-            if entity == "client":
+            if entity == "supplier":
+                name = str(payload.get("name") or "").strip()
+                if not name:
+                    return False
+                values = {"id":local_id,"name":name,"phone":payload.get("phone"),"whatsapp":payload.get("whatsapp"),"email":payload.get("email"),"address":payload.get("address"),"notes":payload.get("notes"),"created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
+                db.execute("""INSERT INTO suppliers(id,name,phone,whatsapp,email,address,notes,created_at,updated_at) VALUES(:id,:name,:phone,:whatsapp,:email,:address,:notes,:created_at,:updated_at)
+                    ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,whatsapp=excluded.whatsapp,email=excluded.email,address=excluded.address,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+            elif entity == "client":
                 required = str(payload.get("name") or "").strip()
                 if not required:
                     return False
@@ -238,6 +245,22 @@ class LecturaSyncService:
                 values = {"id":local_id,"sku":payload.get("sku"),"name":name,"category":payload.get("category") or "General","stock":float(payload.get("stock") or 0),"min_stock":float(payload.get("min_stock") or 0),"cost":float(payload.get("cost") or 0),"price":float(payload.get("price") or 0),"wholesale_price":payload.get("wholesale_price"),"location":payload.get("location") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
                 db.execute("""INSERT INTO inventory_items(id,sku,name,category,stock,min_stock,cost,price,wholesale_price,location,created_at,updated_at) VALUES(:id,:sku,:name,:category,:stock,:min_stock,:cost,:price,:wholesale_price,:location,:created_at,:updated_at)
                     ON CONFLICT(id) DO UPDATE SET sku=excluded.sku,name=excluded.name,category=excluded.category,stock=excluded.stock,min_stock=excluded.min_stock,cost=excluded.cost,price=excluded.price,wholesale_price=excluded.wholesale_price,location=excluded.location,updated_at=excluded.updated_at""", values)
+            elif entity == "purchase":
+                supplier_remote = str(payload.get("supplier_id") or "")
+                supplier_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='supplier' AND remote_id=?", (supplier_remote,)).fetchone() if supplier_remote else None
+                if supplier_remote and supplier_map is None:
+                    return False
+                values = {"id":local_id,"folio":payload.get("folio") or "SYNC-OC-"+local_id[:8],"supplier_id":supplier_map["local_id"] if supplier_map else None,"subtotal":float(payload.get("subtotal") or 0),"discount":float(payload.get("discount") or 0),"total":float(payload.get("total") or 0),"status":payload.get("status") or "RECIBIDA","payment_method":payload.get("payment_method") or "PENDIENTE","amount_paid":float(payload.get("amount_paid") or 0),"notes":payload.get("notes") or "","created_at":payload.get("created_at") or _now(),"updated_at":payload.get("updated_at") or _now()}
+                db.execute("""INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,notes,created_at,updated_at) VALUES(:id,:folio,:supplier_id,:subtotal,:discount,:total,:status,:payment_method,:amount_paid,:notes,:created_at,:updated_at)
+                    ON CONFLICT(id) DO UPDATE SET subtotal=excluded.subtotal,discount=excluded.discount,total=excluded.total,status=excluded.status,payment_method=excluded.payment_method,amount_paid=excluded.amount_paid,notes=excluded.notes,updated_at=excluded.updated_at""", values)
+                for line in payload.get("items", []) if isinstance(payload.get("items"), list) else []:
+                    if isinstance(line, dict):
+                        item_remote = str(line.get("item_id") or "")
+                        item_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='inventory_item' AND remote_id=?", (item_remote,)).fetchone() if item_remote else None
+                        if item_remote and item_map is None:
+                            return False
+                        db.execute("INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total) VALUES(?,?,?,?,?,?,?)",
+                                   (str(uuid.uuid4()),local_id,item_map["local_id"] if item_map else None,line.get("description") or "Artículo",float(line.get("quantity") or 1),float(line.get("unit_cost") or 0),float(line.get("line_total") or 0)))
             elif entity == "service_order":
                 client_remote = str(payload.get("client_id") or "")
                 client_map = db.execute("SELECT local_id FROM lectura_entity_map WHERE entity='client' AND remote_id=?", (client_remote,)).fetchone()
