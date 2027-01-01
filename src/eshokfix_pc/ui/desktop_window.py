@@ -36,7 +36,10 @@ from PySide6.QtWidgets import (
 )
 
 from eshokfix_pc.auth import AuthError, DesktopAuthService
-from eshokfix_pc.enterprise_licensing import EnterpriseLicenseError, EnterpriseLicenseManager
+from eshokfix_pc.enterprise_licensing import (
+    EnterpriseLicenseError,
+    EnterpriseLicenseManager,
+)
 from eshokfix_pc.services.desktop import DesktopService
 from eshokfix_pc.storage.database import Database
 from eshokfix_pc.sync.service import LecturaSyncService
