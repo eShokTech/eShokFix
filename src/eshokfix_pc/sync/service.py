@@ -11,9 +11,11 @@ from eshokfix_pc.sync.client import LecturaClient
 
 ENTITY_TYPES = {
     "client": "crm.client",
+    "supplier": "crm.supplier",
     "inventory_item": "catalog.product",
     "service_order": "service.order",
     "sale": "sales.ticket",
+    "purchase": "purchases.order",
     "cash_movement": "cash.movement",
     "cash_cut": "cash.cut",
     "inventory_movement": "catalog.stock",
@@ -55,8 +57,8 @@ class LecturaSyncService:
 
     def _snapshot(self, entity: str, local_id: str, queued: dict[str, Any]) -> dict[str, Any]:
         table = {
-            "client": "clients", "inventory_item": "inventory_items",
-            "service_order": "service_orders", "sale": "sales",
+            "client": "clients", "supplier": "suppliers", "inventory_item": "inventory_items",
+            "service_order": "service_orders", "sale": "sales", "purchase": "purchases",
             "cash_movement": "cash_movements", "cash_cut": "cash_cuts",
             "inventory_movement": "inventory_movements",
         }.get(entity)
@@ -79,6 +81,14 @@ class LecturaSyncService:
                 payload["evidences"] = [dict(x) for x in db.execute("SELECT file_hash,caption,kind,created_at FROM evidences WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
             elif entity == "sale":
                 items = [dict(x) for x in db.execute("SELECT item_id,description,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id", (local_id,)).fetchall()]
+                for item in items:
+                    if item.get("item_id"):
+                        item["item_id"] = self._mapping("inventory_item", str(item["item_id"]))[0]
+                payload["items"] = items
+            elif entity == "purchase":
+                if payload.get("supplier_id"):
+                    payload["supplier_id"] = self._mapping("supplier", str(payload["supplier_id"]))[0]
+                items = [dict(x) for x in db.execute("SELECT item_id,description,quantity,unit_cost,line_total FROM purchase_items WHERE purchase_id=? ORDER BY id", (local_id,)).fetchall()]
                 for item in items:
                     if item.get("item_id"):
                         item["item_id"] = self._mapping("inventory_item", str(item["item_id"]))[0]
