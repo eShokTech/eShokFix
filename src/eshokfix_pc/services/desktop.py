@@ -232,6 +232,37 @@ class DesktopService:
         return sale_id
 
 
+    def sale_items(self, sale_id: str) -> list[dict[str, Any]]:
+        with self.database.connect() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM sale_items WHERE sale_id=? ORDER BY rowid",(sale_id,)).fetchall()]
+
+    def return_sale_item(self, sale_id: str, sale_item_id: str, quantity: float, reason: str, refund_method: str = "EFECTIVO") -> None:
+        if quantity<=0 or not reason.strip(): raise ValueError("Indica una cantidad y el motivo de devolución.")
+        if refund_method not in {"EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"}: raise ValueError("Método de reembolso no válido.")
+        current=stamp()
+        with self.database.connect() as db:
+            row=db.execute("""SELECT si.*,s.folio,s.subtotal,s.total sale_total,s.amount_paid,i.stock
+                FROM sale_items si JOIN sales s ON s.id=si.sale_id LEFT JOIN inventory_items i ON i.id=si.item_id
+                WHERE si.id=? AND si.sale_id=?""",(sale_item_id,sale_id)).fetchone()
+            if not row: raise ValueError("No se encontró la partida de venta.")
+            ordered=float(row["quantity"]);returned=float(row["returned_quantity"] or 0)
+            if quantity>ordered-returned+0.000001: raise ValueError("La cantidad supera lo que queda disponible para devolución.")
+            subtotal=float(row["subtotal"] or 0);sale_total=float(row["sale_total"] or 0)
+            amount=round(quantity*float(row["unit_price"])*(sale_total/subtotal if subtotal>0 else 0),2)
+            return_id=ident()
+            db.execute("INSERT INTO sale_returns(id,sale_id,amount,reason,created_at) VALUES(?,?,?,?,?)",(return_id,sale_id,amount,reason.strip(),current))
+            db.execute("INSERT INTO sale_return_items(id,return_id,sale_item_id,item_id,quantity,amount) VALUES(?,?,?,?,?,?)",(ident(),return_id,sale_item_id,row["item_id"],quantity,amount))
+            db.execute("UPDATE sale_items SET returned_quantity=returned_quantity+? WHERE id=?",(quantity,sale_item_id))
+            if row["item_id"]:
+                db.execute("UPDATE inventory_items SET stock=stock+?,updated_at=? WHERE id=?",(quantity,current,row["item_id"]))
+                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),row["item_id"],"IN",quantity,"Devolución venta "+row["folio"],current))
+            new_total=max(0.0,round(sale_total-amount,2));paid=max(0.0,round(float(row["amount_paid"] or 0)-amount,2))
+            status="RETURNED" if new_total<=0.00001 else "PARTIALLY_RETURNED"
+            db.execute("UPDATE sales SET total=?,amount_paid=?,status=? WHERE id=?",(new_total,paid,status,sale_id))
+            if amount>0:
+                db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_sale_id) VALUES(?,?,?,?,?,?,?,?)",(ident(),"OUT",amount,"Reembolso venta "+row["folio"],refund_method,current,refund_method,sale_id))
+            self._queue(db,"sale",sale_id,"RETURN_ITEM",{"return_id":return_id,"sale_item_id":sale_item_id,"quantity":quantity,"amount":amount,"reason":reason.strip(),"refund_method":refund_method,"status":status})
+
     def create_purchase_cart(self, supplier_id: str, items: list[dict[str, Any]], payment_method: str = "PENDIENTE", notes: str = "") -> str:
         if not items:
             raise ValueError("Agrega al menos un artículo a la compra.")
