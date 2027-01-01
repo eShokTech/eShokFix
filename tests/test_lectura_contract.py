@@ -245,3 +245,90 @@ def test_remote_purchase_delete_removes_child_rows_and_purchase(tmp_path) -> Non
     assert purchase is None
     assert lines == []
     assert payments == []
+
+
+class _CapturingLecturaClient:
+    def __init__(self) -> None:
+        self.operations: list[dict] = []
+
+    def push_operation(self, operation: dict) -> dict:
+        self.operations.append(operation)
+        return {"sequence": 7}
+
+
+def test_remote_stock_movement_uses_movement_identity_and_applies_once(tmp_path) -> None:
+    service = _service(tmp_path)
+    with service.database.connect() as db:
+        db.execute(
+            "INSERT INTO inventory_items(id,name,stock,created_at,updated_at) VALUES(?,?,?,?,?)",
+            ("item-local", "Pantalla", 10, "2027-01-01", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?)",
+            ("inventory_item", "item-local", "remote-product-1", 3),
+        )
+
+    change = {
+        "sequence": 4,
+        "operation_id": "stock-operation-1",
+        "entity_type": "catalog.stock",
+        "entity_id": "remote-stock-movement-1",
+        "action": "upsert",
+        "payload": {
+            "product_remote_id": "remote-product-1",
+            "movement_type": "IN",
+            "quantity": 5,
+            "reason": "Recepción",
+            "created_at": "2027-01-01",
+        },
+    }
+    assert service._apply_remote(change) is True
+    assert service._apply_remote(change) is True
+
+    with service.database.connect() as db:
+        item = db.execute(
+            "SELECT stock FROM inventory_items WHERE id='item-local'"
+        ).fetchone()
+        movements = db.execute(
+            "SELECT id FROM inventory_movements WHERE id='remote-stock-movement-1'"
+        ).fetchall()
+        mapping = db.execute(
+            "SELECT remote_id,last_sequence FROM lectura_entity_map "
+            "WHERE entity='inventory_movement' AND local_id='remote-stock-movement-1'"
+        ).fetchone()
+
+    assert item["stock"] == 15
+    assert len(movements) == 1
+    assert mapping["remote_id"] == "remote-stock-movement-1"
+    assert mapping["last_sequence"] == 4
+
+
+def test_outbound_stock_movement_has_own_remote_id_and_product_reference(tmp_path) -> None:
+    service = _service(tmp_path)
+    with service.database.connect() as db:
+        db.execute(
+            "INSERT INTO inventory_items(id,name,stock,created_at,updated_at) VALUES(?,?,?,?,?)",
+            ("item-local", "Batería", 4, "2027-01-01", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            ("movement-local", "item-local", "OUT", 1, "Venta", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO sync_outbox(event_id,entity,entity_id,operation,payload,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            ("stock-event-1", "inventory_movement", "movement-local", "UPSERT", "{}", "2027-01-01"),
+        )
+
+    client = _CapturingLecturaClient()
+    pushed, conflicts, failed = service._push(client)
+
+    assert (pushed, conflicts, failed) == (1, 0, 0)
+    operation = client.operations[0]
+    assert operation["entity_type"] == "catalog.stock"
+    assert operation["entity_id"] != "movement-local"
+    assert operation["payload"]["product_remote_id"]
+    assert operation["payload"]["item_local_id"] == "item-local"
+    assert operation["payload"]["movement_type"] == "OUT"
+    assert operation["payload"]["quantity"] == 1
