@@ -332,3 +332,42 @@ def test_outbound_stock_movement_has_own_remote_id_and_product_reference(tmp_pat
     assert operation["payload"]["item_local_id"] == "item-local"
     assert operation["payload"]["movement_type"] == "OUT"
     assert operation["payload"]["quantity"] == 1
+
+
+def test_remote_stock_movement_delete_reverses_stock_once(tmp_path) -> None:
+    service = _service(tmp_path)
+    with service.database.connect() as db:
+        db.execute(
+            "INSERT INTO inventory_items(id,name,stock,created_at,updated_at) VALUES(?,?,?,?,?)",
+            ("item-delete", "Flex", 12, "2027-01-01", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) "
+            "VALUES(?,?,?,?,?,?)",
+            ("movement-delete", "item-delete", "IN", 2, "Recepción", "2027-01-01"),
+        )
+        db.execute(
+            "INSERT INTO lectura_entity_map(entity,local_id,remote_id,last_sequence) VALUES(?,?,?,?)",
+            ("inventory_movement", "movement-delete", "remote-movement-delete", 1),
+        )
+
+    change = {
+        "sequence": 2,
+        "operation_id": "delete-stock-operation",
+        "entity_type": "catalog.stock",
+        "entity_id": "remote-movement-delete",
+        "action": "delete",
+        "payload": {},
+    }
+    assert service._apply_remote(change) is True
+    assert service._apply_remote(change) is True
+
+    with service.database.connect() as db:
+        item = db.execute(
+            "SELECT stock FROM inventory_items WHERE id='item-delete'"
+        ).fetchone()
+        movement = db.execute(
+            "SELECT id FROM inventory_movements WHERE id='movement-delete'"
+        ).fetchone()
+    assert item["stock"] == 10
+    assert movement is None
