@@ -279,6 +279,43 @@ class DesktopService:
             self._queue(db,"cash_cut",cut_id,"CREATE",{"opened_at":opened,"closed_at":current,"expected":expected,"counted":counted,"difference":counted-expected,"notes":notes})
         return cut_id
 
+
+    def update_order(self, order_id: str, data: dict[str, Any]) -> None:
+        with self.database.connect() as db:
+            row=db.execute("SELECT parts_total FROM service_orders WHERE id=?",(order_id,)).fetchone()
+            if not row: raise ValueError("No se encontró la orden.")
+            labor=float(data.get("labor") or 0); discount=float(data.get("discount") or 0)
+            parts=float(row["parts_total"] or 0); total=labor+parts-discount
+            if min(labor,discount,total)<0: raise ValueError("Importes de orden no válidos.")
+            current=stamp()
+            db.execute("UPDATE service_orders SET diagnosis=?,technician=?,labor=?,discount=?,total=?,warranty_days=?,estimated_delivery_at=?,notes=?,updated_at=?,version=version+1 WHERE id=?",
+                (data.get("diagnosis",""),data.get("technician",""),labor,discount,total,int(data.get("warranty_days") or 0),data.get("estimated_delivery_at"),data.get("notes",""),current,order_id))
+            self._queue(db,"service_order",order_id,"UPDATE",{"diagnosis":data.get("diagnosis",""),"technician":data.get("technician",""),"labor":labor,"discount":discount,"total":total,"warranty_days":int(data.get("warranty_days") or 0),"estimated_delivery_at":data.get("estimated_delivery_at"),"notes":data.get("notes","")})
+
+    def add_evidence(self, order_id: str, file_path: str, caption: str, kind: str = "document") -> str:
+        import hashlib
+        from pathlib import Path
+        path=Path(file_path)
+        if not path.is_file(): raise ValueError("No se encontró el archivo seleccionado.")
+        digest=hashlib.sha256(path.read_bytes()).hexdigest()
+        evidence_id=ident(); current=stamp()
+        with self.database.connect() as db:
+            if not db.execute("SELECT id FROM service_orders WHERE id=?",(order_id,)).fetchone(): raise ValueError("No se encontró la orden.")
+            db.execute("INSERT INTO evidences(id,order_id,file_path,file_hash,caption,kind,created_at) VALUES(?,?,?,?,?,?,?)",(evidence_id,order_id,str(path.resolve()),digest,caption,kind,current))
+            self._queue(db,"evidence",evidence_id,"CREATE",{"order_id":order_id,"file_hash":digest,"caption":caption,"kind":kind,"file_name":path.name,"created_at":current})
+        return evidence_id
+
+    def order_details(self, order_id: str) -> dict[str, Any]:
+        with self.database.connect() as db:
+            order=db.execute("SELECT o.*,c.name client_name,c.phone client_phone,d.brand,d.model,d.imei,d.serial FROM service_orders o JOIN clients c ON c.id=o.client_id LEFT JOIN devices d ON d.id=o.device_id WHERE o.id=?",(order_id,)).fetchone()
+            if not order: raise ValueError("No se encontró la orden.")
+            events=db.execute("SELECT * FROM order_events WHERE order_id=? ORDER BY created_at",(order_id,)).fetchall()
+            payments=db.execute("SELECT * FROM payments WHERE order_id=? ORDER BY created_at",(order_id,)).fetchall()
+            parts=db.execute("SELECT * FROM order_parts WHERE order_id=?",(order_id,)).fetchall()
+            evidence=db.execute("SELECT * FROM evidences WHERE order_id=? ORDER BY created_at",(order_id,)).fetchall()
+            warranty=db.execute("SELECT * FROM warranties WHERE order_id=?",(order_id,)).fetchone()
+        return {"order":dict(order),"events":[dict(x) for x in events],"payments":[dict(x) for x in payments],"parts":[dict(x) for x in parts],"evidence":[dict(x) for x in evidence],"warranty":dict(warranty) if warranty else None}
+
     def dashboard(self) -> dict[str, Any]:
         with self.database.connect() as db:
             orders=db.execute("SELECT COUNT(*) total,SUM(CASE WHEN status NOT IN ('ENTREGADO','CANCELADO') THEN 1 ELSE 0 END) active,SUM(CASE WHEN status='LISTO' THEN 1 ELSE 0 END) ready FROM service_orders WHERE deleted_at IS NULL").fetchone()
