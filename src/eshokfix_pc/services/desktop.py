@@ -212,11 +212,13 @@ class DesktopService:
         if not items: raise ValueError("Agrega al menos un producto.")
         sale_id, current = ident(), stamp()
         with self.database.connect() as db:
-            prepared=[]; subtotal=0.0
+            prepared=[]; subtotal=0.0; requested={}
             for line in items:
                 item=db.execute("SELECT id,name,stock,price,wholesale_price FROM inventory_items WHERE id=? AND deleted_at IS NULL",(line["item_id"],)).fetchone()
                 qty=float(line["quantity"]); price=float(line.get("unit_price", item["price"] if item else 0))
-                if not item or qty<=0 or price<0 or float(item["stock"])<qty: raise ValueError("Producto inexistente o existencias insuficientes.")
+                if not item or qty<=0 or price<0: raise ValueError("Producto inexistente o datos de venta no válidos.")
+                requested[item["id"]]=requested.get(item["id"],0.0)+qty
+                if requested[item["id"]]>float(item["stock"])+0.000001: raise ValueError("Existencia insuficiente para la cantidad total del carrito.")
                 total=round(qty*price,2); subtotal+=total
                 prepared.append((item,qty,price,total))
             total=round(subtotal-float(discount),2)
