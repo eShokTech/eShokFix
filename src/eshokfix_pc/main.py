@@ -208,6 +208,10 @@ class DataPage(QWidget):
         self.add_button = QPushButton("+ Nuevo")
         self.add_button.setObjectName("primary")
         self.add_button.clicked.connect(self.create_record)
+        if self.table == 'cash_movements':
+            cut_button = QPushButton('Cerrar corte')
+            cut_button.clicked.connect(self.close_cash_cut)
+            head.addWidget(cut_button)
         head.addWidget(heading)
         head.addStretch(1)
         head.addWidget(self.search)
@@ -241,6 +245,19 @@ class DataPage(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, row.get("id"))
                 self.table_widget.setItem(row_index, column_index, item)
 
+    def close_cash_cut(self) -> None:
+        counted, accepted = QInputDialog.getDouble(self, 'Corte de caja', 'Efectivo contado:', 0, 0, 999999999, 2)
+        if not accepted:
+            return
+        notes, accepted = QInputDialog.getText(self, 'Notas del corte', 'Observaciones:')
+        if not accepted:
+            return
+        try:
+            self.service.close_cash_cut(counted, notes)
+            self.refresh()
+            QMessageBox.information(self, 'Corte guardado', 'El corte de caja quedó registrado y en cola de sincronización.')
+        except (ValueError, RuntimeError) as error:
+            QMessageBox.warning(self, 'No se pudo cerrar el corte', str(error))
     def change_order_status(self, row: int, _column: int) -> None:
         item = self.table_widget.item(row, 0)
         if item is None:
