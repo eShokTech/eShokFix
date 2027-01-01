@@ -26,7 +26,9 @@ CUSTOMER_KEY = "eshokfix.multibranch.customer_license_key.v1"
 
 
 class EnterpriseLicenseError(RuntimeError):
-    pass
+    def __init__(self, message: str, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
 
 
 def canonical_json(value: Any) -> bytes:
@@ -90,7 +92,7 @@ class EnterpriseLicenseManager:
                 message = detail.get("message") or detail.get("message_es") or detail.get("code")
             else:
                 message = detail or (data.get("message") if isinstance(data, dict) else None)
-            raise EnterpriseLicenseError(str(message or f"App Manager respondió HTTP {response.status_code}."))
+            raise EnterpriseLicenseError(str(message or f"App Manager respondió HTTP {response.status_code}."), response.status_code)
         if not isinstance(data, dict):
             raise EnterpriseLicenseError("App Manager devolvió una respuesta incompleta.")
         return data
@@ -180,7 +182,7 @@ class EnterpriseLicenseManager:
             if not self._verify_lease(state["lease"], public_key, state["key_id"], fingerprint, installation_id, True):
                 return None
             payload = state["lease"]["payload"]
-            if state.get("remote_revoked") or utc_timestamp(payload["expires_at"]) <= datetime.now(timezone.utc):
+            if state.get("remote_revoked"):
                 return None
             return state
         except (ValueError, KeyError, TypeError, EnterpriseLicenseError):
@@ -220,9 +222,16 @@ class EnterpriseLicenseManager:
             raise EnterpriseLicenseError("No existe una licencia empresarial válida en este equipo.")
         _, fingerprint, _ = self._device_identity()
         proof = self._device_proof(state["installation_id"], "device_validation")
-        response = self._request("POST", "/api/v1/licenses/verify", {
-            "activation_token": state["activation_token"], "installation_id": state["installation_id"], **proof,
-        })
+        try:
+            response = self._request("POST", "/api/v1/licenses/verify", {
+                "activation_token": state["activation_token"], "installation_id": state["installation_id"], **proof,
+            })
+        except EnterpriseLicenseError as error:
+            message = str(error).upper()
+            if error.status_code in {401, 403} or any(term in message for term in ("REVOK", "REVOC", "EXPIRED", "DISABLED", "NOT_AUTHORIZED")):
+                state["remote_revoked"] = True
+                self._save_state(state)
+            raise
         lease = response.get("lease")
         if not isinstance(lease, dict) or not self._verify_lease(lease, base64.b64decode(state["public_key"]), state["key_id"], fingerprint, state["installation_id"]):
             raise EnterpriseLicenseError("App Manager devolvió un lease inválido.")
@@ -235,6 +244,8 @@ class EnterpriseLicenseManager:
         state = self.restore()
         if state is None:
             return False, "Este equipo necesita activación empresarial.", None
+        if state.get("remote_revoked"):
+            return False, "App Manager revocó la autorización de este equipo.", state
         payload = state["lease"]["payload"]
         expiry = utc_timestamp(payload["expires_at"])
         if expiry <= datetime.now(timezone.utc):
