@@ -175,7 +175,7 @@ class LicenseManager:
             verified = self._verify_artifacts(response, state["license_id"], installation_id, state["activation_id"])
             verified["activation_token"] = state["activation_token"]
             verified["server_status"] = state.get("server_status", "active")
-            verified["last_seen_utc"] = state.get("last_seen_utc", datetime.now(timezone.utc).isoformat())
+            verified["last_seen_utc"] = state.get("last_seen_utc", datetime.now(UTC).isoformat())
             return verified
         except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
             raise LicenseError("Los datos locales de licencia están incompletos o dañados.") from exc
@@ -186,7 +186,7 @@ class LicenseManager:
             return False, "Este equipo todavía no tiene una licencia activada.", None
         if state.get("server_status") != "active":
             return False, "App Manager informó que la licencia no está activa.", state
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         last_seen = _timestamp(state.get("last_seen_utc"), "last_seen_utc")
         if now < last_seen:
             return False, "La fecha del equipo retrocedió. Corrige la fecha y hora.", state
@@ -215,7 +215,7 @@ class LicenseManager:
         if not self._verify_signature(challenge, str(response.get("signature", ""))):
             raise LicenseError("La firma de identidad de App Manager no es válida.")
         server_time = _timestamp(challenge.get("issued_at"), "issued_at")
-        if abs((datetime.now(timezone.utc) - server_time).total_seconds()) > 300:
+        if abs((datetime.now(UTC) - server_time).total_seconds()) > 300:
             raise LicenseError("La hora del equipo no coincide con App Manager.")
 
     def activate(self, license_key: str) -> dict[str, Any]:
