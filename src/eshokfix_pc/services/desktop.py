@@ -136,7 +136,7 @@ class DesktopService:
         if table not in self.TABLES or table in {"settings", "users"}:
             raise ValueError("La eliminación de este registro requiere una operación administrativa.")
         with self.database.connect() as db:
-            if table in {"clients", "suppliers", "inventory_items", "service_orders"}:
+            if table in {"clients", "suppliers", "inventory_items", "service_orders", "devices"}:
                 db.execute(f"UPDATE {table} SET deleted_at=?,updated_at=? WHERE id=?", (stamp(), stamp(), record_id))
             else:
                 db.execute(f"DELETE FROM {table} WHERE id=?", (record_id,))
