@@ -76,7 +76,7 @@ def test_desktop_multi_item_purchase_partial_receiving(tmp_path):
     purchase_id = service.create_purchase_cart(supplier_id, [
         {"item_id": first, "quantity": 3, "unit_cost": 200},
         {"item_id": second, "quantity": 2, "unit_cost": 150},
-    ])
+    ], receive_immediately=False)
     lines = service.purchase_items(purchase_id)
     service.receive_purchase_item(purchase_id, lines[0]["id"], 2)
     with service.database.connect() as db:
