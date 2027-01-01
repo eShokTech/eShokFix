@@ -68,11 +68,27 @@ class LecturaSyncService:
                 return {}
             payload: dict[str, Any] = dict(row)
             if entity == "service_order":
+                client_local_id = str(payload.get("client_id") or "")
+                if client_local_id:
+                    payload["client_id"] = self._mapping("client", client_local_id)[0]
+                device = db.execute("SELECT brand,model,color,imei,serial,accessories,condition_note,notes FROM devices WHERE id=?", (payload.get("device_id"),)).fetchone() if payload.get("device_id") else None
+                payload["device"] = dict(device) if device else {}
+                payload["device_id"] = None
                 payload["events"] = [dict(x) for x in db.execute("SELECT from_status,to_status,description,created_at,actor FROM order_events WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
                 payload["payments"] = [dict(x) for x in db.execute("SELECT amount,method,reference,notes,created_at FROM payments WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
                 payload["evidences"] = [dict(x) for x in db.execute("SELECT file_hash,caption,kind,created_at FROM evidences WHERE order_id=? ORDER BY created_at,id", (local_id,)).fetchall()]
             elif entity == "sale":
-                payload["items"] = [dict(x) for x in db.execute("SELECT item_id,description,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id", (local_id,)).fetchall()]
+                items = [dict(x) for x in db.execute("SELECT item_id,description,quantity,unit_price,line_total FROM sale_items WHERE sale_id=? ORDER BY id", (local_id,)).fetchall()]
+                for item in items:
+                    if item.get("item_id"):
+                        item["item_id"] = self._mapping("inventory_item", str(item["item_id"]))[0]
+                payload["items"] = items
+            elif entity == "cash_movement":
+                for field, mapped_entity in (("related_order_id", "service_order"), ("related_sale_id", "sale")):
+                    if payload.get(field):
+                        payload[field] = self._mapping(mapped_entity, str(payload[field]))[0]
+            elif entity == "inventory_movement" and payload.get("item_id"):
+                payload["item_id"] = self._mapping("inventory_item", str(payload["item_id"]))[0]
             return payload
 
     def _push(self, client: LecturaClient) -> tuple[int, int, int]:
