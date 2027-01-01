@@ -3,6 +3,7 @@ from __future__ import annotations
 import os
 import sqlite3
 import uuid
+from contextlib import closing
 from pathlib import Path
 
 from eshokfix_pc.storage.database import Database
@@ -22,7 +23,7 @@ class DatabaseBackup:
             raise ValueError("El archivo de respaldo está vacío o no existe.")
         uri = f"file:{path.resolve().as_posix()}?mode=ro"
         try:
-            with sqlite3.connect(uri, uri=True, timeout=15) as connection:
+            with closing(sqlite3.connect(uri, uri=True, timeout=15)) as connection:
                 result = connection.execute("PRAGMA quick_check").fetchone()
                 if not result or result[0] != "ok":
                     raise ValueError("La base de datos no superó la comprobación de integridad.")
@@ -46,10 +47,12 @@ class DatabaseBackup:
         target.parent.mkdir(parents=True, exist_ok=True)
         temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.tmp")
         try:
-            with self.database.connect() as origin:
-                with sqlite3.connect(temporary) as backup:
+            with closing(self.database.connect()) as origin:
+                with closing(sqlite3.connect(temporary)) as backup:
                     origin.backup(backup)
-                    backup.execute("PRAGMA integrity_check")
+                    result = backup.execute("PRAGMA integrity_check").fetchone()
+                    if not result or result[0] != "ok":
+                        raise ValueError("El respaldo generado no superó la comprobación de integridad.")
             self._validate(temporary)
             os.replace(temporary, target)
             return target
@@ -66,9 +69,12 @@ class DatabaseBackup:
         temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}.restore")
         try:
             source_uri = f"file:{backup_path.as_posix()}?mode=ro"
-            with sqlite3.connect(source_uri, uri=True, timeout=15) as origin:
-                with sqlite3.connect(temporary) as restored:
+            with closing(sqlite3.connect(source_uri, uri=True, timeout=15)) as origin:
+                with closing(sqlite3.connect(temporary)) as restored:
                     origin.backup(restored)
+                    result = restored.execute("PRAGMA integrity_check").fetchone()
+                    if not result or result[0] != "ok":
+                        raise ValueError("La restauración temporal no superó la comprobación de integridad.")
             self._validate(temporary)
             os.replace(temporary, target)
             Path(f"{target}-wal").unlink(missing_ok=True)
