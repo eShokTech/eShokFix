@@ -82,6 +82,8 @@ class DesktopService:
         if table == "inventory_items":
             values["sku"] = str(values.get("sku") or "").strip() or None
             values["barcode"] = str(values.get("barcode") or "").strip() or None
+            values["category"] = str(values.get("category") or "General").strip() or "General"
+            values["location"] = str(values.get("location") or "").strip()
         if table in {"clients", "suppliers"} and not str(values.get("name") or "").strip():
             raise ValueError("El nombre es obligatorio.")
         if table == "inventory_items":
