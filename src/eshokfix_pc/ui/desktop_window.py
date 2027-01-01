@@ -401,7 +401,8 @@ class DesktopMainWindow(QMainWindow):
             status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden");details=QPushButton("Ver expediente");evidence=QPushButton("Adjuntar evidencia")
             status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
             for b in (details,evidence,status,pay,part,warranty,printb):bar.addWidget(b)
-        elif key=="inventory_items":adjust=QPushButton("Ajustar stock");bar.addWidget(adjust)
+        elif key=="inventory_items":
+            adjust=QPushButton("Ajustar stock");history=QPushButton("Historial");bar.addWidget(adjust);bar.addWidget(history)
         elif key=="purchases":
             pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");bar.addWidget(pay);bar.addWidget(receive)
         elif key=="sales":
@@ -565,6 +566,16 @@ class DesktopMainWindow(QMainWindow):
                     refresh()
                 except Exception as error:QMessageBox.warning(self,"Inventario",str(error))
             adjust.clicked.connect(stock_adjust)
+            def show_inventory_history():
+                r=selected()
+                if not r:return
+                prices=self.service.inventory_price_history(r["id"])
+                with self.database.connect() as db:
+                    movements=[dict(x) for x in db.execute("SELECT movement_type,quantity,reason,created_at FROM inventory_movements WHERE item_id=? ORDER BY created_at DESC LIMIT 50",(r["id"],)).fetchall()]
+                lines=["HISTORIAL DE EXISTENCIAS"]+[f'{x["created_at"]} · {x["movement_type"]} {x["quantity"]} · {x["reason"]}' for x in movements]
+                lines+=["","HISTORIAL DE PRECIOS"]+[f'{x["changed_at"]} · $ {x["old_price"]:.2f} → $ {x["new_price"]:.2f}' for x in prices]
+                QMessageBox.information(self,"Historial de inventario","\\n".join(lines))
+            history.clicked.connect(show_inventory_history)
         if key=="purchases":
             def purchase_payment():
                 r=selected()
