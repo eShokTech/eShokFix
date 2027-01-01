@@ -1,3 +1,4 @@
+from eshokfix_pc.auth import AuthError, DesktopAuthService
 from eshokfix_pc.services.desktop import DesktopService
 from eshokfix_pc.storage.database import Database
 
@@ -159,3 +160,25 @@ def test_desktop_purchase_return_reduces_stock_and_refunds_cash(tmp_path):
     assert purchase["total"] == 400
     assert purchase["amount_paid"] == 400
     assert refund == 200
+
+
+def test_desktop_first_run_admin_login_and_session_restore(tmp_path, monkeypatch):
+    import eshokfix_pc.auth as auth_module
+
+    secrets_store = {}
+    monkeypatch.setattr(auth_module.keyring, "set_password", lambda service, key, value: secrets_store.__setitem__((service, key), value))
+    monkeypatch.setattr(auth_module.keyring, "get_password", lambda service, key: secrets_store.get((service, key)))
+    monkeypatch.setattr(auth_module.keyring, "delete_password", lambda service, key: secrets_store.pop((service, key), None))
+    database = Database(tmp_path / "auth.sqlite3")
+    auth = DesktopAuthService(database)
+    assert auth.needs_initial_setup()
+    auth.create_initial_admin("adminpc", "Administrador PC", "ClaveSegura123")
+    assert not auth.needs_initial_setup()
+    user = auth.login("adminpc", "ClaveSegura123")
+    assert user["role"] == "ADMIN"
+    restored = auth.restore_session()
+    assert restored is not None
+    assert restored["username"] == "adminpc"
+    assert auth.can(restored, "users.manage")
+    auth.logout()
+    assert auth.restore_session() is None
