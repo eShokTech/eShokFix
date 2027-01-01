@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS inventory_items (
  price REAL NOT NULL DEFAULT 0, wholesale_price REAL, location TEXT NOT NULL DEFAULT '',
  created_at TEXT NOT NULL, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, deleted_at TEXT
 );
+CREATE TABLE IF NOT EXISTS inventory_price_history (
+ id TEXT PRIMARY KEY, inventory_item_id TEXT NOT NULL REFERENCES inventory_items(id),
+ old_price REAL NOT NULL, new_price REAL NOT NULL, changed_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS inventory_movements (
  id TEXT PRIMARY KEY, item_id TEXT NOT NULL REFERENCES inventory_items(id), movement_type TEXT NOT NULL,
  quantity REAL NOT NULL, reason TEXT NOT NULL DEFAULT '', related_order_id TEXT,
