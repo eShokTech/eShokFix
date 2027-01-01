@@ -89,6 +89,8 @@ CREATE TABLE IF NOT EXISTS sync_outbox (
  payload TEXT NOT NULL, created_at TEXT NOT NULL, sync_state TEXT NOT NULL DEFAULT 'PENDING',
  attempts INTEGER NOT NULL DEFAULT 0, last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS lectura_entity_map (entity TEXT NOT NULL, local_id TEXT NOT NULL, remote_id TEXT NOT NULL, last_sequence INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(entity,local_id), UNIQUE(entity,remote_id));
+CREATE TABLE IF NOT EXISTS lectura_sync_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_inbox (
  event_id TEXT PRIMARY KEY, received_at TEXT NOT NULL, applied_at TEXT
 );
