@@ -288,7 +288,7 @@ class DesktopService:
                 db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_sale_id) VALUES(?,?,?,?,?,?,?,?)",(ident(),"OUT",amount,"Reembolso venta "+row["folio"],refund_method,current,refund_method,sale_id))
             self._queue(db,"sale",sale_id,"RETURN_ITEM",{"return_id":return_id,"sale_item_id":sale_item_id,"quantity":quantity,"amount":amount,"reason":reason.strip(),"refund_method":refund_method,"status":status})
 
-    def create_purchase_cart(self, supplier_id: str, items: list[dict[str, Any]], payment_method: str = "PENDIENTE", notes: str = "") -> str:
+    def create_purchase_cart(self, supplier_id: str, items: list[dict[str, Any]], payment_method: str = "PENDIENTE", notes: str = "", receive_immediately: bool = True) -> str:
         if not items:
             raise ValueError("Agrega al menos un artículo a la compra.")
         purchase_id, current = ident(), stamp()
@@ -308,16 +308,17 @@ class DesktopService:
             paid=subtotal if payment_method!="PENDIENTE" else 0.0
             folio=f"CP-{datetime.now().strftime('%y%m')}-{db.execute('SELECT COUNT(*)+1 FROM purchases').fetchone()[0]:05d}"
             db.execute("INSERT INTO purchases(id,folio,supplier_id,subtotal,discount,total,status,payment_method,amount_paid,paid,notes,created_at,updated_at,received_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (purchase_id,folio,supplier_id,subtotal,0,subtotal,"RECIBIDA",payment_method,paid,paid,notes,current,current,current))
+                (purchase_id,folio,supplier_id,subtotal,0,subtotal,"RECIBIDA" if receive_immediately else "PEDIDO",payment_method,paid,paid,notes,current,current,current if receive_immediately else None))
             for item,quantity,unit_cost,line_total in prepared:
                 db.execute("INSERT INTO purchase_items(id,purchase_id,item_id,description,quantity,unit_cost,line_total,received_quantity) VALUES(?,?,?,?,?,?,?,?)",
-                    (ident(),purchase_id,item["id"],item["name"],quantity,unit_cost,line_total,quantity))
-                db.execute("UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?",(quantity,unit_cost,current,item["id"]))
-                db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),item["id"],"IN",quantity,"Compra "+folio,current))
+                    (ident(),purchase_id,item["id"],item["name"],quantity,unit_cost,line_total,quantity if receive_immediately else 0))
+                if receive_immediately:
+                    db.execute("UPDATE inventory_items SET stock=stock+?,cost=?,updated_at=?,version=version+1 WHERE id=?",(quantity,unit_cost,current,item["id"]))
+                    db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),item["id"],"IN",quantity,"Compra "+folio,current))
             if paid>0:
                 db.execute("INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,?)",(ident(),purchase_id,paid,payment_method,current))
                 db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",(ident(),"OUT",paid,"Pago compra "+folio,payment_method,current,payment_method,purchase_id))
-            self._queue(db,"purchase",purchase_id,"CREATE",{"folio":folio,"supplier_id":supplier_id,"subtotal":subtotal,"total":subtotal,"paid":paid,"amount_paid":paid,"status":"RECIBIDA","payment_method":payment_method,"notes":notes,"items":[{"item_id":item["id"],"quantity":quantity,"unit_cost":unit_cost,"line_total":line_total} for item,quantity,unit_cost,line_total in prepared]})
+            self._queue(db,"purchase",purchase_id,"CREATE",{"folio":folio,"supplier_id":supplier_id,"subtotal":subtotal,"total":subtotal,"paid":paid,"amount_paid":paid,"status":"RECIBIDA" if receive_immediately else "PEDIDO","receive_immediately":receive_immediately,"payment_method":payment_method,"notes":notes,"items":[{"item_id":item["id"],"quantity":quantity,"unit_cost":unit_cost,"line_total":line_total} for item,quantity,unit_cost,line_total in prepared]})
         return purchase_id
 
     def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
