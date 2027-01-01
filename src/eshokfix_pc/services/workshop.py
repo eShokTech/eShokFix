@@ -7,7 +7,6 @@ from typing import Any
 
 from eshokfix_pc.domain.workflow import can_transition
 from eshokfix_pc.storage.database import Database
-from eshokfix_pc.sync.outbox import Outbox
 
 
 def now() -> str:
@@ -21,7 +20,6 @@ def uid() -> str:
 class WorkshopService:
     def __init__(self, database: Database) -> None:
         self.database = database
-        self.outbox = Outbox(database)
 
     def _queue_in_db(self, db, entity: str, entity_id: str, operation: str, payload: dict[str, Any]) -> None:
         db.execute(
