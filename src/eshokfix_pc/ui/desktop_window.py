@@ -402,7 +402,8 @@ class DesktopMainWindow(QMainWindow):
             status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
             for b in (details,evidence,status,pay,part,warranty,printb):bar.addWidget(b)
         elif key=="inventory_items":adjust=QPushButton("Ajustar stock");bar.addWidget(adjust)
-        elif key=="purchases":pay=QPushButton("Registrar abono");bar.addWidget(pay)
+        elif key=="purchases":
+            pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");bar.addWidget(pay);bar.addWidget(receive)
         elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
         elif key=="sales":printb=QPushButton("Imprimir ticket");bar.addWidget(printb)
         root.addLayout(bar);table=QTableWidget();table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);table.verticalHeader().setVisible(False);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
@@ -580,6 +581,22 @@ class DesktopMainWindow(QMainWindow):
                         self.service._queue(db,"purchase",r["id"],"PAYMENT",{"amount":amount,"method":method})
                     refresh()
             pay.clicked.connect(purchase_payment)
+            def receive_purchase():
+                r=selected()
+                if not r:return
+                lines=self.service.purchase_items(r["id"])
+                pending=[line for line in lines if float(line.get("received_quantity") or 0)<float(line["quantity"])]
+                if not pending:
+                    QMessageBox.information(self,"Recepción","Esta compra ya está recibida.");return
+                labels=[f'{line["description"]} · Pendiente {float(line["quantity"])-float(line.get("received_quantity") or 0):g}' for line in pending]
+                chosen,ok=QInputDialog.getItem(self,"Recibir mercancía","Partida:",labels,0,False)
+                if not ok:return
+                line=pending[labels.index(chosen)];remaining=float(line["quantity"])-float(line.get("received_quantity") or 0)
+                quantity,ok=QInputDialog.getDouble(self,"Cantidad recibida","Cantidad:",remaining,.01,remaining,2)
+                if ok:
+                    try:self.service.receive_purchase_item(r["id"],line["id"],quantity);refresh()
+                    except Exception as error:QMessageBox.warning(self,"Recepción",str(error))
+            receive.clicked.connect(receive_purchase)
         if key=="cash_movements":
             cut.clicked.connect(lambda:self.close_cut(refresh))
         if key=="sales":printb.clicked.connect(lambda:self.print_record(selected(),"Ticket de venta"))
