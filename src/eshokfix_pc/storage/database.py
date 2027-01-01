@@ -152,6 +152,8 @@ class Database:
             "service_orders": {"deposit": "REAL NOT NULL DEFAULT 0", "delivered_at": "TEXT"},
             "purchases": {"paid": "REAL NOT NULL DEFAULT 0", "received_at": "TEXT"},
             "purchase_items": {"received_quantity": "REAL NOT NULL DEFAULT 0", "returned_quantity": "REAL NOT NULL DEFAULT 0"},
+            "sale_items": {"returned_quantity": "REAL NOT NULL DEFAULT 0"},
+            "sales": {"status": "TEXT NOT NULL DEFAULT 'COMPLETED'"},
             "cash_movements": {"payment_method": "TEXT", "related_purchase_id": "TEXT"},
             "users": {"password_salt": "TEXT", "password_hash": "TEXT", "permissions_json": "TEXT NOT NULL DEFAULT '[]'", "failed_attempts": "INTEGER NOT NULL DEFAULT 0", "locked_until": "TEXT", "last_login_at": "TEXT"},
         }
