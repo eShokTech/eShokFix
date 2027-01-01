@@ -156,7 +156,7 @@ class EnterpriseLicenseManager:
             if payload.get("installation_id") != installation_id or payload.get("document_type") != "eshok_enterprise_device_lease":
                 return False
             expiry = utc_timestamp(payload.get("expires_at"))
-            if not allow_expired and expiry <= datetime.now(timezone.utc):
+            if not allow_expired and expiry <= datetime.now(UTC):
                 return False
             signature = base64.urlsafe_b64decode(lease["signature"] + "=" * (-len(lease["signature"]) % 4))
             ed25519.Ed25519PublicKey.from_public_bytes(public_key).verify(signature, canonical_json(payload))
@@ -211,12 +211,58 @@ class EnterpriseLicenseManager:
         state = {"server_url": self.gateway_url, "activation_token": token, "installation_id": installation_id,
                  "fingerprint": fingerprint, "public_key": base64.b64encode(public_key).decode(), "key_id": key_id,
                  "lease": lease, "check_interval_days": int(result.get("check_interval_days", 8)),
-                 "last_verified_at": datetime.now(timezone.utc).isoformat(), "remote_revoked": False}
+                 "last_verified_at": datetime.now(UTC).isoformat(), "remote_revoked": False}
         self._save_state(state)
         keyring.set_password(SERVICE, CUSTOMER_KEY, normalized)
         return state
 
-    def request_secondary_access(self, license_key: str, branch_name: str, device_label: str, on_progress=None, is_cancelled=None) -> dict[str, Any]:\n        normalized = license_key.strip().upper()\n        if not normalized.startswith('ESHK-') or len(normalized) != 24:\n            raise EnterpriseLicenseError('La clave empresarial debe tener formato ESHK-XXXX-XXXX-XXXX-XXXX.')\n        public_key, key_id = self._public_key()\n        installation_id = self._installation_id()\n        _, fingerprint, _ = self._device_identity()\n        proof = self._device_proof(installation_id, 'access_request')\n        request = self._request('POST', '/api/v1/licenses/access-requests', {\n            'product_code': PRODUCT_CODE, 'license_key': normalized, 'installation_id': installation_id,\n            'device_label': device_label.strip() or 'eShokFix Desktop', 'branch_name': branch_name.strip() or 'Sucursal secundaria', **proof,\n        })\n        request_id = request.get('request_id')\n        request_secret = request.get('request_secret')\n        if not isinstance(request_id, str) or not isinstance(request_secret, str) or len(request_secret) < 32:\n            raise EnterpriseLicenseError('App Manager no devolvió una solicitud de acceso válida.')\n        if on_progress:\n            on_progress('Solicitud enviada. Esperando aprobación del dispositivo principal…')\n        deadline = time.monotonic() + 1500\n        while time.monotonic() < deadline:\n            if is_cancelled and is_cancelled():\n                raise EnterpriseLicenseError('Solicitud cancelada. Puedes retomarla desde el dispositivo principal.')\n            time.sleep(3)\n            status = self._request('POST', '/api/v1/licenses/access-requests/' + request_id + '/status', {'request_secret': request_secret})\n            current = status.get('status')\n            if current == 'pending':\n                if on_progress:\n                    on_progress('Solicitud pendiente. El dispositivo principal debe aprobar este equipo.')\n                continue\n            if current in {'rejected', 'expired'}:\n                raise EnterpriseLicenseError('El acceso fue rechazado.' if current == 'rejected' else 'La solicitud de acceso venció.')\n            if current != 'approved':\n                raise EnterpriseLicenseError('App Manager devolvió un estado de aprobación desconocido.')\n            token, lease = status.get('activation_token'), status.get('lease')\n            if not isinstance(token, str) or len(token) < 32 or not isinstance(lease, dict):\n                raise EnterpriseLicenseError('La aprobación no incluyó un lease empresarial válido.')\n            if not self._verify_lease(lease, public_key, key_id, fingerprint, installation_id):\n                raise EnterpriseLicenseError('La firma del lease aprobado no es válida.')\n            state = {'server_url': self.gateway_url, 'activation_token': token, 'installation_id': installation_id,\n                     'fingerprint': fingerprint, 'public_key': base64.b64encode(public_key).decode(), 'key_id': key_id,\n                     'lease': lease, 'check_interval_days': int(status.get('check_interval_days', 8)),\n                     'last_verified_at': datetime.now(timezone.utc).isoformat(), 'remote_revoked': False}\n            self._save_state(state)\n            keyring.set_password(SERVICE, CUSTOMER_KEY, normalized)\n            return state\n        raise EnterpriseLicenseError('La solicitud sigue pendiente de aprobación. Vuelve a intentarlo más tarde.')\n    def verify_online(self) -> dict[str, Any]:
+    def request_secondary_access(self, license_key: str, branch_name: str, device_label: str, on_progress=None, is_cancelled=None) -> dict[str, Any]:
+        normalized = license_key.strip().upper()
+        if not normalized.startswith('ESHK-') or len(normalized) != 24:
+            raise EnterpriseLicenseError('La clave empresarial debe tener formato ESHK-XXXX-XXXX-XXXX-XXXX.')
+        public_key, key_id = self._public_key()
+        installation_id = self._installation_id()
+        _, fingerprint, _ = self._device_identity()
+        proof = self._device_proof(installation_id, 'access_request')
+        request = self._request('POST', '/api/v1/licenses/access-requests', {
+            'product_code': PRODUCT_CODE, 'license_key': normalized, 'installation_id': installation_id,
+            'device_label': device_label.strip() or 'eShokFix Desktop', 'branch_name': branch_name.strip() or 'Sucursal secundaria', **proof,
+        })
+        request_id = request.get('request_id')
+        request_secret = request.get('request_secret')
+        if not isinstance(request_id, str) or not isinstance(request_secret, str) or len(request_secret) < 32:
+            raise EnterpriseLicenseError('App Manager no devolvió una solicitud de acceso válida.')
+        if on_progress:
+            on_progress('Solicitud enviada. Esperando aprobación del dispositivo principal…')
+        deadline = time.monotonic() + 1500
+        while time.monotonic() < deadline:
+            if is_cancelled and is_cancelled():
+                raise EnterpriseLicenseError('Solicitud cancelada. Puedes retomarla desde el dispositivo principal.')
+            time.sleep(3)
+            status = self._request('POST', '/api/v1/licenses/access-requests/' + request_id + '/status', {'request_secret': request_secret})
+            current = status.get('status')
+            if current == 'pending':
+                if on_progress:
+                    on_progress('Solicitud pendiente. El dispositivo principal debe aprobar este equipo.')
+                continue
+            if current in {'rejected', 'expired'}:
+                raise EnterpriseLicenseError('El acceso fue rechazado.' if current == 'rejected' else 'La solicitud de acceso venció.')
+            if current != 'approved':
+                raise EnterpriseLicenseError('App Manager devolvió un estado de aprobación desconocido.')
+            token, lease = status.get('activation_token'), status.get('lease')
+            if not isinstance(token, str) or len(token) < 32 or not isinstance(lease, dict):
+                raise EnterpriseLicenseError('La aprobación no incluyó un lease empresarial válido.')
+            if not self._verify_lease(lease, public_key, key_id, fingerprint, installation_id):
+                raise EnterpriseLicenseError('La firma del lease aprobado no es válida.')
+            state = {'server_url': self.gateway_url, 'activation_token': token, 'installation_id': installation_id,
+                     'fingerprint': fingerprint, 'public_key': base64.b64encode(public_key).decode(), 'key_id': key_id,
+                     'lease': lease, 'check_interval_days': int(status.get('check_interval_days', 8)),
+                     'last_verified_at': datetime.now(UTC).isoformat(), 'remote_revoked': False}
+            self._save_state(state)
+            keyring.set_password(SERVICE, CUSTOMER_KEY, normalized)
+            return state
+        raise EnterpriseLicenseError('La solicitud sigue pendiente de aprobación. Vuelve a intentarlo más tarde.')
+    def verify_online(self) -> dict[str, Any]:
         state = self.restore()
         if state is None:
             raise EnterpriseLicenseError("No existe una licencia empresarial válida en este equipo.")
@@ -236,7 +282,7 @@ class EnterpriseLicenseManager:
         if not isinstance(lease, dict) or not self._verify_lease(lease, base64.b64decode(state["public_key"]), state["key_id"], fingerprint, state["installation_id"]):
             raise EnterpriseLicenseError("App Manager devolvió un lease inválido.")
         state["lease"] = lease
-        state["last_verified_at"] = datetime.now(timezone.utc).isoformat()
+        state["last_verified_at"] = datetime.now(UTC).isoformat()
         self._save_state(state)
         return state
 
@@ -248,6 +294,6 @@ class EnterpriseLicenseManager:
             return False, "App Manager revocó la autorización de este equipo.", state
         payload = state["lease"]["payload"]
         expiry = utc_timestamp(payload["expires_at"])
-        if expiry <= datetime.now(timezone.utc):
+        if expiry <= datetime.now(UTC):
             return False, "El lease de este equipo venció. Conecta con App Manager.", state
         return True, "Autorización empresarial vigente.", state
