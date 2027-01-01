@@ -267,6 +267,29 @@ class DesktopService:
     def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
         return self.create_purchase_cart(supplier_id,[{"item_id":item_id,"quantity":quantity,"unit_cost":unit_cost}],payment_method,notes)
 
+    def purchase_items(self, purchase_id: str) -> list[dict[str, Any]]:
+        with self.database.connect() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM purchase_items WHERE purchase_id=? ORDER BY rowid",(purchase_id,)).fetchall()]
+
+    def receive_purchase_item(self, purchase_id: str, purchase_item_id: str, quantity: float) -> None:
+        if quantity<=0: raise ValueError("La cantidad recibida debe ser mayor a cero.")
+        current=stamp()
+        with self.database.connect() as db:
+            row=db.execute("""SELECT pi.*,p.folio,p.status purchase_status,i.stock FROM purchase_items pi
+                JOIN purchases p ON p.id=pi.purchase_id JOIN inventory_items i ON i.id=pi.item_id
+                WHERE pi.id=? AND pi.purchase_id=?""",(purchase_item_id,purchase_id)).fetchone()
+            if not row: raise ValueError("No se encontró la partida de compra.")
+            if row["purchase_status"]=="CANCELADA": raise ValueError("La compra está cancelada.")
+            ordered=float(row["quantity"]);received=float(row["received_quantity"] or 0)
+            if quantity>ordered-received+0.000001: raise ValueError("La cantidad supera lo pendiente por recibir.")
+            db.execute("UPDATE purchase_items SET received_quantity=received_quantity+? WHERE id=?",(quantity,purchase_item_id))
+            db.execute("UPDATE inventory_items SET stock=stock+?,updated_at=? WHERE id=?",(quantity,current,row["item_id"]))
+            db.execute("INSERT INTO inventory_movements(id,item_id,movement_type,quantity,reason,created_at) VALUES(?,?,?,?,?,?)",(ident(),row["item_id"],"IN",quantity,"Recepción de compra "+row["folio"],current))
+            pending=db.execute("SELECT COUNT(*) FROM purchase_items WHERE purchase_id=? AND received_quantity<quantity-0.000001",(purchase_id,)).fetchone()[0]
+            status="RECIBIDA" if pending==0 else "RECIBIDA_PARCIAL"
+            db.execute("UPDATE purchases SET status=?,received_at=?,updated_at=? WHERE id=?",(status,current,current,purchase_id))
+            self._queue(db,"purchase",purchase_id,"RECEIVE_ITEMS",{"purchase_item_id":purchase_item_id,"item_id":row["item_id"],"quantity":quantity,"status":status})
+
     def add_cash_movement(self, income: bool, amount: float, concept: str, reference: str = "") -> str:
         if amount <= 0 or not concept.strip():
             raise ValueError("Captura un concepto y un importe mayor a cero.")
