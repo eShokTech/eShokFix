@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QFrame,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPushButton, QStackedWidget, QTableWidget, QTableWidgetItem, QTextEdit,
-    QVBoxLayout, QWidget, QDoubleSpinBox, QSpinBox,
+    QVBoxLayout, QWidget, QDoubleSpinBox, QSpinBox, QInputDialog,
 )
 
 from eshokfix_pc.domain.workflow import STATUSES, label
@@ -108,7 +108,58 @@ class DataPage(QWidget):
                 self.table_widget.setItem(row_index, column_index, item)
 
     def create_record(self) -> None:
-        QMessageBox.information(self, "eShokFix", "Este formulario se habilitará al completar el flujo del módulo.")
+        try:
+            if self.table == "clients":
+                dialog = RecordDialog("Nuevo cliente", [
+                    ("name", "Nombre completo", "required"), ("phone", "Teléfono", "text"),
+                    ("whatsapp", "WhatsApp", "text"), ("email", "Correo", "text"),
+                    ("address", "Dirección", "text"), ("notes", "Notas", "memo"),
+                ], self)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_client(dialog.values())
+            elif self.table == "inventory_items":
+                dialog = RecordDialog("Nuevo producto / refacción", [
+                    ("sku", "SKU / Código", "text"), ("name", "Nombre", "required"),
+                    ("category", "Categoría", "text"), ("stock", "Existencia inicial", "number"),
+                    ("min_stock", "Stock mínimo", "number"), ("cost", "Costo", "number"),
+                    ("price", "Precio público", "number"), ("wholesale_price", "Precio mayoreo", "number"),
+                    ("location", "Ubicación", "text"),
+                ], self)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_inventory_item(dialog.values())
+            elif self.table == "service_orders":
+                clients = self.service.list_rows("clients")
+                if not clients:
+                    QMessageBox.warning(self, "Falta un cliente", "Primero registra al cliente para abrir su orden.")
+                    return
+                dialog = QDialog(self)
+                dialog.setWindowTitle("Nueva orden de servicio")
+                dialog.setMinimumWidth(520)
+                form = QFormLayout(dialog)
+                client = QComboBox()
+                for row in clients:
+                    client.addItem(f"{row['name']} · {row.get('phone') or 'Sin teléfono'}", row["id"])
+                failure = QTextEdit()
+                failure.setPlaceholderText("Describe la falla reportada por el cliente")
+                failure.setFixedHeight(90)
+                technician = QLineEdit()
+                labor = QDoubleSpinBox(); labor.setRange(0, 999999); labor.setDecimals(2)
+                deposit = QDoubleSpinBox(); deposit.setRange(0, 999999); deposit.setDecimals(2)
+                notes = QTextEdit(); notes.setFixedHeight(65)
+                form.addRow("Cliente", client); form.addRow("Falla reportada", failure)
+                form.addRow("Técnico", technician); form.addRow("Mano de obra", labor)
+                form.addRow("Anticipo", deposit); form.addRow("Notas", notes)
+                buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Cancel | QDialogButtonBox.StandardButton.Save)
+                buttons.accepted.connect(dialog.accept); buttons.rejected.connect(dialog.reject)
+                form.addRow(buttons)
+                if dialog.exec() == QDialog.DialogCode.Accepted:
+                    self.service.create_order({"client_id": client.currentData(), "failure_description": failure.toPlainText().strip(), "technician": technician.text().strip(), "labor": labor.value(), "total": labor.value(), "deposit": deposit.value(), "paid": deposit.value(), "notes": notes.toPlainText().strip()})
+            else:
+                QMessageBox.information(self, "Módulo", "Este módulo se habilitará en la siguiente etapa de implementación.")
+                return
+            self.refresh()
+        except Exception as error:
+            QMessageBox.critical(self, "No se pudo guardar", str(error))
 
 
 class DashboardPage(QWidget):
