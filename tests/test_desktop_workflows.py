@@ -257,3 +257,39 @@ def test_recreating_order_warranty_updates_existing_record_identity(tmp_path):
     assert rows[0]["terms"] == "Garantía ampliada"
     assert events[-1]["entity_id"] == first_id
     assert events[-1]["operation"] == "UPDATE"
+
+
+def test_supplier_catalog_saves_vendor_stock_cost_and_suggested_price_inputs(tmp_path):
+    service = DesktopService(Database(tmp_path / "supplier-catalog.sqlite3"))
+    supplier_id = service.save_record("suppliers", {"name": "Proveedor de pantallas"})
+
+    item_id = service.save_supplier_catalog_item(
+        supplier_id,
+        {
+            "name": "Pantalla Samsung A26",
+            "barcode": "7501234567890",
+            "sku": "SAM-A26-LCD",
+            "category": "Pantallas",
+            "stock": 8,
+            "cost": 420,
+            "markup_type": "PERCENT",
+            "markup_value": 25,
+        },
+    )
+    rows = service.supplier_catalog_items(supplier_id)
+
+    assert len(rows) == 1
+    assert rows[0]["id"] == item_id
+    assert rows[0]["stock"] == 8
+    assert rows[0]["cost"] == 420
+    assert rows[0]["markup_type"] == "PERCENT"
+    assert rows[0]["markup_value"] == 25
+
+    try:
+        service.save_supplier_catalog_item(
+            supplier_id, {"name": "Costo inválido", "cost": -1}
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("negative supplier costs must be rejected")
