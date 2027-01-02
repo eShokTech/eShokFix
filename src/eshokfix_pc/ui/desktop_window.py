@@ -54,7 +54,8 @@ MODULES = [
     ("Inventario y refacciones", "inventory_items"), ("Punto de venta", "pos"),
     ("Compras", "purchases"), ("Caja y movimientos", "cash_movements"),
     ("Cotizaciones", "quotations"), ("Cortes de caja", "cash_cuts"),
-    ("Garantías", "warranties"), ("Reportes", "reports"),
+    ("Garantías", "warranties"), ("Consulta de precios", "price_checker"),
+    ("Búsqueda global", "global_search"), ("Reportes", "reports"),
     ("Usuarios y permisos", "users"), ("Configuración", "settings"),
     ("Licencia y sincronización", "sync"),
 ]
@@ -428,7 +429,7 @@ class DesktopMainWindow(QMainWindow):
         """)
         self.open_page("dashboard")
     def open_page(self,key):
-        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","cash_cuts":"cash.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","cash_cuts":"cash.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         if not self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")):
             QMessageBox.warning(self,"Permisos","Tu usuario no tiene permiso para abrir este módulo.")
             return
@@ -436,6 +437,8 @@ class DesktopMainWindow(QMainWindow):
             if key=="dashboard":page=self.dashboard_page()
             elif key=="pos":page=self.pos_page()
             elif key=="reports":page=self.reports_page()
+            elif key=="global_search":page=self.global_search_page()
+            elif key=="price_checker":page=self.price_checker_page()
             elif key=="quotations":page=self.quotations_page()
             elif key=="sync":page=self.sync_page()
             elif key=="users":page=self.users_page()
@@ -754,6 +757,54 @@ class DesktopMainWindow(QMainWindow):
             backup.clicked.connect(create_backup);restore.clicked.connect(restore_backup)
         if key=="sales":printb.clicked.connect(lambda:self.print_record(selected(),"Ticket de venta"))
         refresh();w.refresh=refresh;return w
+    def global_search_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
+        root.addLayout(self.header("Búsqueda global","Localiza clientes, equipos, órdenes, artículos, ventas, compras y garantías"))
+        search=QLineEdit();search.setPlaceholderText("Nombre, teléfono, IMEI, serie, folio, SKU o código de barras…");root.addWidget(search)
+        table=QTableWidget(0,4);table.setHorizontalHeaderLabels(["Módulo","Registro","Detalle","Identificador"]);table.setColumnHidden(3,True)
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
+        sources=[
+            ("Clientes","clients","name",("phone","whatsapp","email")),
+            ("Equipos","devices","model",("brand","imei","serial","device_type")),
+            ("Órdenes","service_orders","folio",("failure_description","diagnosis","status")),
+            ("Inventario","inventory_items","name",("sku","barcode","category")),
+            ("Proveedores","suppliers","name",("phone","email")),
+            ("Compras","purchases","folio",("status","payment_method")),
+            ("Ventas","sales","folio",("payment_method","notes")),
+            ("Cotizaciones","quotations","folio",("status","notes")),
+            ("Garantías","warranties","order_id",("status","terms")),
+        ]
+        def refresh():
+            query=search.text().strip()
+            rows=[]
+            if len(query)>=2:
+                for label,module,title_field,detail_fields in sources:
+                    for item in self.service.list_rows(module,query,limit=40):
+                        title=str(item.get(title_field) or item.get("name") or item.get("folio") or item.get("id") or "")
+                        detail=" · ".join(str(item.get(field) or "") for field in detail_fields if item.get(field) not in (None,""))
+                        rows.append((label,title,detail,str(item.get("id") or "")))
+            table.setRowCount(len(rows))
+            for i,row in enumerate(rows):
+                for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(value))
+            table._rows=rows
+        search.textChanged.connect(refresh);refresh();w.refresh=refresh;return w
+
+    def price_checker_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
+        root.addLayout(self.header("Consulta rápida de precios","Consulta precios público y mayoreo, costo y existencias sin modificar el catálogo"))
+        search=QLineEdit();search.setPlaceholderText("Buscar por nombre, SKU o código de barras…");root.addWidget(search)
+        table=QTableWidget(0,7);table.setHorizontalHeaderLabels(["Artículo","SKU","Código de barras","Existencia","Costo","Público","Mayoreo"])
+        table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
+        def refresh():
+            rows=self.service.list_rows("inventory_items",search.text())
+            table.setRowCount(len(rows));table._rows=rows
+            for i,item in enumerate(rows):
+                values=[item.get("name",""),item.get("sku") or "",item.get("barcode") or "",f'{float(item.get("stock") or 0):g}',f'$ {float(item.get("cost") or 0):,.2f}',f'$ {float(item.get("price") or 0):,.2f}',f'$ {float(item.get("wholesale_price") or 0):,.2f}' if item.get("wholesale_price") is not None else "No definido"]
+                for j,value in enumerate(values):table.setItem(i,j,QTableWidgetItem(str(value)))
+        search.textChanged.connect(refresh);refresh();w.refresh=refresh;return w
+
     def pos_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Punto de venta","Venta rápida con carrito, precios de mayoreo y lector USB"))
         row=QHBoxLayout();button=QPushButton("＋ Nueva venta / abrir carrito");button.setObjectName("primary");row.addWidget(button);row.addStretch(1);root.addLayout(row)
