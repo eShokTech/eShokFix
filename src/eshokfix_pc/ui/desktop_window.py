@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 import sqlite3
 import sys
+from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -41,6 +42,7 @@ from eshokfix_pc.enterprise_licensing import (
     EnterpriseLicenseManager,
 )
 from eshokfix_pc.services.desktop import DesktopService
+from eshokfix_pc.storage.backup import DatabaseBackup
 from eshokfix_pc.storage.database import Database
 from eshokfix_pc.sync.service import LecturaSyncService
 
@@ -50,7 +52,8 @@ MODULES = [
     ("Inicio", "dashboard"), ("Órdenes de servicio", "service_orders"),
     ("Clientes", "clients"), ("Equipos", "devices"), ("Proveedores", "suppliers"),
     ("Inventario y refacciones", "inventory_items"), ("Punto de venta", "pos"),
-    ("Compras", "purchases"), ("Caja y cortes", "cash_movements"),
+    ("Compras", "purchases"), ("Caja y movimientos", "cash_movements"),
+    ("Cotizaciones", "quotations"), ("Cortes de caja", "cash_cuts"),
     ("Garantías", "warranties"), ("Reportes", "reports"),
     ("Usuarios y permisos", "users"), ("Configuración", "settings"),
     ("Licencia y sincronización", "sync"),
@@ -480,6 +483,11 @@ class DesktopMainWindow(QMainWindow):
         elif key=="sales":
             printb=QPushButton("Imprimir ticket");return_sale=QPushButton("Devolver producto");bar.addWidget(printb);bar.addWidget(return_sale)
         elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
+        elif key=="settings":
+            backup=QPushButton("Crear respaldo");restore=QPushButton("Restaurar respaldo")
+            backup.setEnabled(self.auth.can(self.current_user,"settings.manage"))
+            restore.setEnabled(self.auth.can(self.current_user,"settings.manage"))
+            bar.addWidget(backup);bar.addWidget(restore)
         root.addLayout(bar);table=QTableWidget();table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows);table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers);table.verticalHeader().setVisible(False);table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
         def refresh():
             if key=="service_orders":
@@ -722,6 +730,28 @@ class DesktopMainWindow(QMainWindow):
             return_sale.clicked.connect(process_return)
         if key=="cash_movements":
             cut.clicked.connect(lambda:self.close_cut(refresh))
+        if key=="settings":
+            def create_backup():
+                path,_=QFileDialog.getSaveFileName(self,"Guardar respaldo de eShokFix","eshokfix-respaldo.sqlite3","Base de datos SQLite (*.sqlite3 *.db)")
+                if not path:return
+                try:
+                    saved=DatabaseBackup(self.database).create_backup(Path(path))
+                    QMessageBox.information(self,"Respaldo creado",f"El respaldo se verificó correctamente:\\n{saved}")
+                except (ValueError,RuntimeError,OSError,sqlite3.Error) as error:
+                    QMessageBox.warning(self,"Respaldo",str(error))
+            def restore_backup():
+                path,_=QFileDialog.getOpenFileName(self,"Seleccionar respaldo de eShokFix","","Base de datos SQLite (*.sqlite3 *.db)")
+                if not path:return
+                answer=QMessageBox.warning(self,"Restaurar respaldo","Se reemplazarán los datos locales actuales por los del respaldo seleccionado. Esta acción no se puede deshacer.\\n\\n¿Continuar?",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+                if answer!=QMessageBox.StandardButton.Yes:return
+                try:
+                    DatabaseBackup(self.database).restore_backup(Path(path))
+                    for page in self.pages.values():
+                        if hasattr(page,"refresh"):page.refresh()
+                    QMessageBox.information(self,"Restauración completada","La base de datos fue restaurada y superó la comprobación de integridad.")
+                except (ValueError,RuntimeError,OSError,sqlite3.Error) as error:
+                    QMessageBox.warning(self,"Restauración",str(error))
+            backup.clicked.connect(create_backup);restore.clicked.connect(restore_backup)
         if key=="sales":printb.clicked.connect(lambda:self.print_record(selected(),"Ticket de venta"))
         refresh();w.refresh=refresh;return w
     def pos_page(self):
