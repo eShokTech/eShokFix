@@ -677,17 +677,14 @@ class DesktopMainWindow(QMainWindow):
                 r=selected()
                 if not r:return
                 amount,ok=QInputDialog.getDouble(self,"Abono de compra","Importe:",0,0,99999999,2)
-                if not ok or amount<=0:return
-                method,ok=QInputDialog.getItem(self,"Método","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA"],0,False)
+                if not ok:return
+                method,ok=QInputDialog.getItem(self,"Método","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA","OTRO"],0,False)
                 if ok:
-                    with self.database.connect() as db:
-                        paid=float(r.get("amount_paid") or r.get("paid") or 0);new=paid+amount
-                        if new>float(r["total"]):QMessageBox.warning(self,"Pago","El abono supera el saldo.");return
-                        db.execute("UPDATE purchases SET amount_paid=?,paid=?,payment_method=? WHERE id=?",(new,new,method,r["id"]))
-                        db.execute("INSERT INTO purchase_payments(id,purchase_id,amount,method,created_at) VALUES(?,?,?,?,datetime('now'))",(str(__import__('uuid').uuid4()),r["id"],amount,method))
-                        db.execute("INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",(str(__import__('uuid').uuid4()),"OUT",amount,"Abono compra "+str(r["folio"]),method,__import__('datetime').datetime.now().isoformat(),method,r["id"]))
-                        self.service._queue(db,"purchase",r["id"],"PAYMENT",{"amount":amount,"method":method})
-                    refresh()
+                    try:
+                        self.service.record_purchase_payment(r["id"],amount,method)
+                        refresh()
+                    except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:
+                        QMessageBox.warning(self,"Pago",str(error))
             pay.clicked.connect(purchase_payment)
             def receive_purchase():
                 r=selected()
