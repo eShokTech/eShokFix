@@ -247,7 +247,7 @@ def test_recreating_order_warranty_updates_existing_record_identity(tmp_path):
             "SELECT id,days,terms FROM warranties WHERE order_id=?", (order_id,)
         ).fetchall()
         events = db.execute(
-            "SELECT entity_id,operation FROM sync_outbox WHERE entity='warranty' ORDER BY created_at"
+            "SELECT entity_id,operation FROM sync_outbox WHERE entity='warranty' ORDER BY rowid"
         ).fetchall()
 
     assert first_id == second_id
