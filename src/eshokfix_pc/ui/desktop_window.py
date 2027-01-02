@@ -442,6 +442,7 @@ class DesktopMainWindow(QMainWindow):
             elif key=="quotations":page=self.quotations_page()
             elif key=="sync":page=self.sync_page()
             elif key=="users":page=self.users_page()
+            elif key=="settings":page=self.settings_page()
             else:page=self.data_page(key)
             self.pages[key]=page;self.stack.addWidget(page)
         page=self.pages[key]
@@ -757,6 +758,63 @@ class DesktopMainWindow(QMainWindow):
             backup.clicked.connect(create_backup);restore.clicked.connect(restore_backup)
         if key=="sales":printb.clicked.connect(lambda:self.print_record(selected(),"Ticket de venta"))
         refresh();w.refresh=refresh;return w
+    def settings_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
+        root.addLayout(self.header("Configuración del establecimiento","Datos comerciales, preferencias operativas y protección de la información"))
+        form=QFormLayout();fields=[
+            ("shop_name","Nombre del establecimiento"),
+            ("business.phone","Teléfono"),
+            ("business.whatsapp","WhatsApp"),
+            ("business.email","Correo"),
+            ("business.rfc","RFC"),
+            ("business.address","Dirección"),
+            ("business.facebook","Facebook"),
+            ("ticket.footer","Pie de ticket"),
+        ]
+        stored={row["key"]:row["value"] for row in self.service.list_rows("settings")}
+        widgets={}
+        for key,label in fields:
+            widget=QLineEdit(str(stored.get(key) or ""));widgets[key]=widget;form.addRow(label,widget)
+        warranty=QSpinBox();warranty.setRange(0,3650);warranty.setValue(int(stored.get("warranty.default_days") or 30))
+        form.addRow("Garantía predeterminada (días)",warranty);root.addLayout(form)
+        actions=QHBoxLayout();save=QPushButton("Guardar configuración");save.setObjectName("primary")
+        backup=QPushButton("Crear respaldo");restore=QPushButton("Restaurar respaldo")
+        can_manage=self.auth.can(self.current_user,"settings.manage")
+        for button in (save,backup,restore):button.setEnabled(can_manage)
+        actions.addWidget(save);actions.addStretch(1);actions.addWidget(backup);actions.addWidget(restore);root.addLayout(actions)
+        note=QLabel("Los respaldos se validan antes de guardarse o restaurarse. La restauración sustituye los datos locales actuales.")
+        note.setWordWrap(True);note.setStyleSheet("color:#93889D");root.addWidget(note);root.addStretch(1)
+        def save_settings():
+            try:
+                for key,widget in widgets.items():
+                    self.service.save_record("settings",{"key":key,"value":widget.text().strip()})
+                self.service.save_record("settings",{"key":"warranty.default_days","value":str(warranty.value())})
+                QMessageBox.information(self,"Configuración","Los datos del establecimiento se guardaron correctamente.")
+            except (ValueError,RuntimeError,KeyError,TypeError,OSError,sqlite3.Error) as error:
+                QMessageBox.warning(self,"Configuración",str(error))
+        def create_backup():
+            path,_=QFileDialog.getSaveFileName(self,"Guardar respaldo de eShokFix","eshokfix-respaldo.sqlite3","Base de datos SQLite (*.sqlite3 *.db)")
+            if not path:return
+            try:
+                saved=DatabaseBackup(self.database).create_backup(Path(path))
+                QMessageBox.information(self,"Respaldo creado",f"El respaldo se verificó correctamente:\\n{saved}")
+            except (ValueError,RuntimeError,OSError,sqlite3.Error) as error:
+                QMessageBox.warning(self,"Respaldo",str(error))
+        def restore_backup():
+            path,_=QFileDialog.getOpenFileName(self,"Seleccionar respaldo de eShokFix","","Base de datos SQLite (*.sqlite3 *.db)")
+            if not path:return
+            answer=QMessageBox.warning(self,"Restaurar respaldo","Se reemplazarán los datos locales actuales por los del respaldo seleccionado. Esta acción no se puede deshacer.\\n\\n¿Continuar?",QMessageBox.StandardButton.Yes|QMessageBox.StandardButton.No,QMessageBox.StandardButton.No)
+            if answer!=QMessageBox.StandardButton.Yes:return
+            try:
+                DatabaseBackup(self.database).restore_backup(Path(path))
+                for page in self.pages.values():
+                    if hasattr(page,"refresh"):page.refresh()
+                QMessageBox.information(self,"Restauración completada","La base de datos fue restaurada y superó la comprobación de integridad.")
+            except (ValueError,RuntimeError,OSError,sqlite3.Error) as error:
+                QMessageBox.warning(self,"Restauración",str(error))
+        save.clicked.connect(save_settings);backup.clicked.connect(create_backup);restore.clicked.connect(restore_backup)
+        return w
+
     def global_search_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
         root.addLayout(self.header("Búsqueda global","Localiza clientes, equipos, órdenes, artículos, ventas, compras y garantías"))
