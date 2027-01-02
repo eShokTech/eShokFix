@@ -326,6 +326,44 @@ class DesktopService:
     def create_purchase(self, supplier_id: str, item_id: str, quantity: float, unit_cost: float, payment_method: str = "PENDIENTE", notes: str = "") -> str:
         return self.create_purchase_cart(supplier_id,[{"item_id":item_id,"quantity":quantity,"unit_cost":unit_cost}],payment_method,notes)
 
+    def record_purchase_payment(self, purchase_id: str, amount: float, method: str, reference: str = "") -> None:
+        if amount <= 0:
+            raise ValueError("El abono debe ser mayor a cero.")
+        if method not in {"EFECTIVO", "TARJETA", "TRANSFERENCIA", "OTRO"}:
+            raise ValueError("Método de pago no válido.")
+        current = stamp()
+        with self.database.connect() as db:
+            purchase = db.execute(
+                "SELECT folio,total,amount_paid,paid FROM purchases WHERE id=?",
+                (purchase_id,),
+            ).fetchone()
+            if not purchase:
+                raise ValueError("No se encontró la compra.")
+            paid = max(float(purchase["amount_paid"] or 0), float(purchase["paid"] or 0))
+            balance = max(0.0, float(purchase["total"] or 0) - paid)
+            if amount > balance + 0.000001:
+                raise ValueError("El abono supera el saldo pendiente de la compra.")
+            new_paid = round(paid + amount, 2)
+            db.execute(
+                "UPDATE purchases SET amount_paid=?,paid=?,payment_method=?,updated_at=? WHERE id=?",
+                (new_paid, new_paid, method, current, purchase_id),
+            )
+            db.execute(
+                "INSERT INTO purchase_payments(id,purchase_id,amount,method,reference,created_at) VALUES(?,?,?,?,?,?)",
+                (ident(), purchase_id, amount, method, reference.strip(), current),
+            )
+            db.execute(
+                "INSERT INTO cash_movements(id,movement_type,amount,concept,reference,created_at,payment_method,related_purchase_id) VALUES(?,?,?,?,?,?,?,?)",
+                (ident(), "OUT", amount, "Abono compra " + purchase["folio"], reference.strip() or method, current, method, purchase_id),
+            )
+            self._queue(
+                db,
+                "purchase",
+                purchase_id,
+                "PAYMENT",
+                {"amount": amount, "method": method, "reference": reference.strip(), "amount_paid": new_paid},
+            )
+
     def purchase_items(self, purchase_id: str) -> list[dict[str, Any]]:
         with self.database.connect() as db:
             return [dict(r) for r in db.execute("SELECT * FROM purchase_items WHERE purchase_id=? ORDER BY rowid",(purchase_id,)).fetchall()]
