@@ -409,7 +409,7 @@ class DesktopMainWindow(QMainWindow):
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
         self.stack=QStackedWidget();self.pages={};self.buttons={}
-        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","cash_cuts":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","cash_cuts":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         for label,key in MODULES:
             b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));b.setEnabled(self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")));sl.addWidget(b);self.buttons[key]=b
         sl.addStretch(1);sl.addWidget(QLabel("eShokTech · Windows"));outer.addWidget(side);outer.addWidget(self.stack,1);self.setCentralWidget(central)
@@ -470,7 +470,7 @@ class DesktopMainWindow(QMainWindow):
         bar=QHBoxLayout();search=QLineEdit();search.setPlaceholderText("Buscar por nombre, folio, teléfono, SKU o código…");bar.addWidget(search,1)
         add=QPushButton("+ Nuevo");add.setObjectName("primary");bar.addWidget(add)
         edit=QPushButton("Editar");delete=QPushButton("Archivar / eliminar");delete.setObjectName("danger");bar.addWidget(edit);bar.addWidget(delete)
-        manage_permissions={"clients":"clients.manage","devices":"devices.manage","suppliers":"purchases.manage","inventory_items":"inventory.manage","service_orders":"orders.manage","purchases":"purchases.manage","sales":"sales.manage","cash_movements":"cash.manage","warranties":"orders.manage","users":"users.manage","settings":"settings.manage"}
+        manage_permissions={"clients":"clients.manage","devices":"devices.manage","suppliers":"purchases.manage","inventory_items":"inventory.manage","service_orders":"orders.manage","quotations":"quotations.manage","purchases":"purchases.manage","sales":"sales.manage","cash_movements":"cash.manage","warranties":"orders.manage","users":"users.manage","settings":"settings.manage"}
         can_manage=self.auth.can(self.current_user,manage_permissions.get(key,"settings.manage"))
         derived_view=key in {"sales","warranties","cash_cuts"}
         add.setEnabled(can_manage and not derived_view)
