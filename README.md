@@ -19,16 +19,17 @@ Reconstruir la aplicación de PC sobre una base mantenible, tomando eShokFix Mob
 
 1. Panel e indicadores del taller.
 2. Clientes y dispositivos.
-3. Órdenes de servicio, diagnóstico, estados, historial y evidencias.
-4. Cotizaciones, mano de obra, refacciones, anticipos y pagos.
-5. Inventario, movimientos y alertas de existencias.
-6. Punto de venta, ventas y precios de mayoreo.
-7. Caja, movimientos, cortes y conciliación.
-8. Garantías.
-9. Reportes.
-10. Usuarios, roles, permisos y auditoría.
-11. Configuración del establecimiento, impresión y respaldos.
-12. Estado de licencia, dispositivos vinculados y sincronización.
+3. Proveedores y catálogo de artículos, costos y existencias informadas por proveedor.
+4. Órdenes de servicio, diagnóstico, estados, historial y evidencias.
+5. Cotizaciones, mano de obra, refacciones, anticipos y pagos.
+6. Inventario, movimientos y alertas de existencias.
+7. Punto de venta, ventas y precios de mayoreo.
+8. Caja, movimientos, cortes y conciliación.
+9. Garantías.
+10. Reportes.
+11. Usuarios, roles, permisos y auditoría.
+12. Configuración del establecimiento, impresión y respaldos.
+13. Estado de licencia, dispositivos vinculados y sincronización.
 
 ## Reglas de sincronización
 
