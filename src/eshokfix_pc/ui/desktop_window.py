@@ -368,21 +368,7 @@ class DesktopUserDialog(QDialog):
 class DesktopMainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("eShokFix | Gestión integral de taller"); self.resize(1540,960); self.setMinimumSize(1180,760)
-        self.license_manager=EnterpriseLicenseManager(); allowed,_reason,state=self.license_manager.authorization()
-        if state is not None:
-            try:state=self.license_manager.verify_online()
-            except EnterpriseLicenseError:pass
-            allowed,_reason,state=self.license_manager.authorization()
-        if not allowed:
-            key,ok=QInputDialog.getText(self,"Activación eShokFix","Clave empresarial ESHK-XXXX-XXXX-XXXX-XXXX:")
-            if not ok or not key.strip():raise SystemExit(0)
-            branch,ok=QInputDialog.getText(self,"Activación","Sucursal:",text="Sucursal principal")
-            if not ok:raise SystemExit(0)
-            pin,ok=QInputDialog.getText(self,"Activación","PIN de aprobación de 6 dígitos:")
-            if not ok:raise SystemExit(0)
-            try:self.license_manager.activate_primary(key,branch,"eShokFix Desktop",pin)
-            except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as exc:QMessageBox.critical(self,"Activación",str(exc));raise SystemExit(1)
-        self.database=Database(); self.service=DesktopService(self.database)
+        # Licensing is intentionally deferred; local workshop operation is available for live acceptance testing.\n        self.license_manager=EnterpriseLicenseManager()\n        self.database=Database(); self.service=DesktopService(self.database)
         self.auth=DesktopAuthService(self.database)
         if self.auth.needs_initial_setup():
             setup=CredentialsDialog(True,self)
@@ -435,7 +421,7 @@ class DesktopMainWindow(QMainWindow):
         """)
         self.open_page("dashboard")
     def open_page(self,key):
-        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","cash_cuts":"cash.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","alerts":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","cash_cuts":"cash.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         if not self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")):
             QMessageBox.warning(self,"Permisos","Tu usuario no tiene permiso para abrir este módulo.")
             return
