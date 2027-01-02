@@ -230,3 +230,30 @@ def test_purchase_payment_validates_balance_and_updates_cash_atomically(tmp_path
         assert db.execute(
             "SELECT COUNT(*) FROM purchase_payments WHERE purchase_id=?", (purchase_id,)
         ).fetchone()[0] == 1
+
+
+def test_recreating_order_warranty_updates_existing_record_identity(tmp_path):
+    service = DesktopService(Database(tmp_path / "warranty-update.sqlite3"))
+    client_id = service.save_record("clients", {"name": "Cliente"})
+    order_id = service.create_order(
+        {"client_id": client_id, "failure_description": "Reparación"}
+    )
+
+    first_id = service.create_warranty(order_id, 30, "Garantía inicial")
+    second_id = service.create_warranty(order_id, 90, "Garantía ampliada")
+
+    with service.database.connect() as db:
+        rows = db.execute(
+            "SELECT id,days,terms FROM warranties WHERE order_id=?", (order_id,)
+        ).fetchall()
+        events = db.execute(
+            "SELECT entity_id,operation FROM sync_outbox WHERE entity='warranty' ORDER BY created_at"
+        ).fetchall()
+
+    assert first_id == second_id
+    assert len(rows) == 1
+    assert rows[0]["id"] == first_id
+    assert rows[0]["days"] == 90
+    assert rows[0]["terms"] == "Garantía ampliada"
+    assert events[-1]["entity_id"] == first_id
+    assert events[-1]["operation"] == "UPDATE"
