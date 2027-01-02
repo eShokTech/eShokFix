@@ -14,6 +14,15 @@ CREATE TABLE IF NOT EXISTS clients (
  version INTEGER NOT NULL DEFAULT 1, deleted_at TEXT
 );
 CREATE TABLE IF NOT EXISTS suppliers (id TEXT PRIMARY KEY, name TEXT NOT NULL, phone TEXT, whatsapp TEXT, email TEXT, address TEXT, notes TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1, deleted_at TEXT);
+CREATE TABLE IF NOT EXISTS supplier_catalog_items (
+ id TEXT PRIMARY KEY, supplier_id TEXT NOT NULL REFERENCES suppliers(id),
+ name TEXT NOT NULL, barcode TEXT NOT NULL DEFAULT '', sku TEXT NOT NULL DEFAULT '',
+ category TEXT NOT NULL DEFAULT 'Refacciones', stock REAL NOT NULL DEFAULT 0,
+ cost REAL NOT NULL DEFAULT 0, markup_type TEXT NOT NULL DEFAULT 'PERCENT',
+ markup_value REAL NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1,
+ updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_supplier_catalog_supplier ON supplier_catalog_items(supplier_id,active,name);
 CREATE TABLE IF NOT EXISTS devices (
  id TEXT PRIMARY KEY, client_id TEXT NOT NULL REFERENCES clients(id), brand TEXT,
  model TEXT, color TEXT, imei TEXT, serial TEXT, accessories TEXT,
