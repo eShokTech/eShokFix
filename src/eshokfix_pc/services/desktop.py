@@ -150,6 +150,47 @@ class DesktopService:
                 db.execute(f"DELETE FROM {table} WHERE id=?", (record_id,))
             self._queue(db, table.rstrip("s"), record_id, "DELETE", {"id": record_id})
 
+    def supplier_catalog_items(self, supplier_id: str) -> list[dict[str, Any]]:
+        with self.database.connect() as db:
+            return [
+                dict(row)
+                for row in db.execute(
+                    """SELECT * FROM supplier_catalog_items
+                       WHERE supplier_id=? AND active=1 ORDER BY name COLLATE NOCASE""",
+                    (supplier_id,),
+                ).fetchall()
+            ]
+
+    def save_supplier_catalog_item(self, supplier_id: str, data: dict[str, Any]) -> str:
+        name = str(data.get("name") or "").strip()
+        category = str(data.get("category") or "Refacciones").strip() or "Refacciones"
+        markup_type = str(data.get("markup_type") or "PERCENT").upper()
+        stock = float(data.get("stock") or 0)
+        cost = float(data.get("cost") or 0)
+        markup_value = float(data.get("markup_value") or 0)
+        if not name:
+            raise ValueError("El nombre del artículo es obligatorio.")
+        if min(stock, cost, markup_value) < 0:
+            raise ValueError("Existencia, costo e incremento no pueden ser negativos.")
+        if markup_type not in {"PERCENT", "FIXED"}:
+            raise ValueError("Tipo de incremento no válido.")
+        current = stamp()
+        item_id = ident()
+        with self.database.connect() as db:
+            if not db.execute(
+                "SELECT id FROM suppliers WHERE id=? AND deleted_at IS NULL", (supplier_id,)
+            ).fetchone():
+                raise ValueError("No se encontró el proveedor.")
+            db.execute(
+                """INSERT INTO supplier_catalog_items
+                   (id,supplier_id,name,barcode,sku,category,stock,cost,markup_type,markup_value,active,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,1,?)""",
+                (item_id, supplier_id, name, str(data.get("barcode") or "").strip(),
+                 str(data.get("sku") or "").strip(), category, stock, cost,
+                 markup_type, markup_value, current),
+            )
+        return item_id
+
     def create_device(self, data: dict[str, Any]) -> str:
         return self.save_record("devices", data)
 
