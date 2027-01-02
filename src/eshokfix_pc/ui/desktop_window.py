@@ -224,6 +224,66 @@ class CartDialog(QDialog):
         return self.service.create_sale_cart(self.lines,self.payment.currentText(),self.discount.value(),self.client.currentData(),self.notes.text().strip())
 
 
+class SupplierCatalogDialog(QDialog):
+    def __init__(self, service: DesktopService, supplier: dict[str, Any], parent=None):
+        super().__init__(parent)
+        self.service=service
+        self.supplier=supplier
+        self.setWindowTitle("Catálogo · "+str(supplier.get("name") or "Proveedor"))
+        self.resize(850,520)
+        root=QVBoxLayout(self)
+        header=QLabel("Artículos y precios informados por el proveedor")
+        header.setStyleSheet("font-size:18px;font-weight:800;color:"+PURPLE)
+        root.addWidget(header)
+        actions=QHBoxLayout()
+        add=QPushButton("Agregar artículo")
+        add.setObjectName("primary")
+        actions.addWidget(add)
+        actions.addStretch(1)
+        root.addLayout(actions)
+        self.table=QTableWidget(0,7)
+        self.table.setHorizontalHeaderLabels(["Artículo","SKU","Código de barras","Categoría","Existencia proveedor","Costo","Precio sugerido"])
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        root.addWidget(self.table,1)
+        close=QPushButton("Cerrar")
+        close.clicked.connect(self.accept)
+        root.addWidget(close,alignment=Qt.AlignmentFlag.AlignRight)
+        add.clicked.connect(self.add_item)
+        self.refresh()
+
+    def refresh(self):
+        rows=self.service.supplier_catalog_items(str(self.supplier["id"]))
+        self.table.setRowCount(len(rows))
+        for index,row in enumerate(rows):
+            cost=float(row.get("cost") or 0)
+            markup=float(row.get("markup_value") or 0)
+            price=cost+markup if row.get("markup_type")=="FIXED" else cost*(1+markup/100)
+            values=[row.get("name",""),row.get("sku",""),row.get("barcode",""),row.get("category",""),
+                    f'{float(row.get("stock") or 0):g}',f"$ {cost:,.2f}",f"$ {price:,.2f}"]
+            for column,value in enumerate(values):
+                self.table.setItem(index,column,QTableWidgetItem(str(value)))
+
+    def add_item(self):
+        fields=[
+            ("name","Nombre del artículo","text"),
+            ("barcode","Código de barras","text"),
+            ("sku","SKU / código proveedor","text"),
+            ("category","Categoría","choice:Refacciones|Pantallas|Baterías|Centros de carga|Accesorios|Otros"),
+            ("stock","Existencia disponible del proveedor","number"),
+            ("cost","Costo del proveedor","number"),
+            ("markup_type","Tipo de incremento","choice:PERCENT|FIXED"),
+            ("markup_value","Incremento (%) o MXN","number"),
+        ]
+        dialog=EditDialog("Agregar artículo al catálogo",fields,self.service,parent=self)
+        if dialog.exec()!=QDialog.DialogCode.Accepted:
+            return
+        try:
+            self.service.save_supplier_catalog_item(str(self.supplier["id"]),dialog.data())
+            self.refresh()
+        except (ValueError,RuntimeError,KeyError,TypeError,OSError,sqlite3.Error) as error:
+            QMessageBox.warning(self,"Catálogo de proveedor",str(error))
+
+
 class PurchaseDialog(QDialog):
     def __init__(self, service: DesktopService, parent=None):
         super().__init__(parent); self.service=service; self.lines=[]; self.setWindowTitle("Registrar compra · recepción de inventario"); self.resize(860,560)
@@ -489,6 +549,10 @@ class DesktopMainWindow(QMainWindow):
             for b in (details,evidence,status,pay,part,warranty,printb):bar.addWidget(b)
         elif key=="inventory_items":
             adjust=QPushButton("Ajustar stock");history=QPushButton("Historial");adjust.setEnabled(self.auth.can(self.current_user,"inventory.manage"));bar.addWidget(adjust);bar.addWidget(history)
+        elif key=="suppliers":
+            catalog=QPushButton("Catálogo de productos")
+            catalog.setEnabled(self.auth.can(self.current_user,"purchases.manage"))
+            bar.addWidget(catalog)
         elif key=="purchases":
             pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");return_purchase=QPushButton("Devolver proveedor")
             can_purchase_manage=self.auth.can(self.current_user,"purchases.manage")
@@ -545,6 +609,15 @@ class DesktopMainWindow(QMainWindow):
         def selected():
             row=table.currentRow()
             return table._rows[row] if row>=0 and row<len(getattr(table,"_rows",[])) else None
+        if key=="suppliers":
+            def open_supplier_catalog():
+                supplier=selected()
+                if not supplier:
+                    QMessageBox.information(self,"Catálogo","Selecciona primero un proveedor.")
+                    return
+                dialog=SupplierCatalogDialog(self.service,supplier,self)
+                dialog.exec()
+            catalog.clicked.connect(open_supplier_catalog)
         def create():
             try:
                 if key=="service_orders":
