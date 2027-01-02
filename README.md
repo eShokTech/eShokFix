@@ -73,6 +73,7 @@ La edición Desktop adapta los flujos de eShokFix Mobile a teclado, mouse y vent
 - Punto de venta con carrito de varios productos, precio público y mayoreo.
 - Lectores USB de códigos de barras tipo teclado: enfoca el campo de búsqueda y escanea; no se utiliza cámara para QR.
 - Impresión con el subsistema nativo de Windows y el selector de impresoras instaladas. Desktop no depende de Printer Bridge.
+- En PC se administran las órdenes y se imprime el ticket normal. Los avisos al cliente por WhatsApp y el flujo de entrega/aviso son exclusivos de eShokFix Mobile y no forman parte de Desktop.
 - Inicio de sesión local con contraseña derivada mediante PBKDF2, bloqueo por intentos fallidos y sesión protegida en el almacén seguro de Windows.
 - Datos locales y cola de sincronización preparados para la siguiente etapa de integración bidireccional con Mobile.
 
