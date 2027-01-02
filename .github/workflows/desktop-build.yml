@@ -1,0 +1,32 @@
+name: eShokFix Desktop Windows Build
+
+on:
+  push:
+    branches: ["desktop/**"]
+  workflow_dispatch:
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - name: Install application and packaging dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip install pyinstaller
+      - name: Build Windows portable application
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name eShokFix --paths src --collect-all PySide6 --collect-all shiboken6 --collect-all keyring --collect-all cryptography --hidden-import keyring.backends.Windows --distpath dist --workpath build src/eshokfix_pc/__main__.py
+          Compress-Archive -Path "dist/eShokFix/*" -DestinationPath "dist/eShokFix-Windows.zip" -Force
+      - name: Upload Windows portable build
+        uses: actions/upload-artifact@v4
+        with:
+          name: eShokFix-Windows-portable
+          path: dist/eShokFix-Windows.zip
+          if-no-files-found: error
+          retention-days: 14

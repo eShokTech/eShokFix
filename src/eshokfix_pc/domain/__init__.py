@@ -1,0 +1,1 @@
+"""Shared workshop business rules."""
