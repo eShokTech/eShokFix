@@ -182,3 +182,51 @@ def test_desktop_first_run_admin_login_and_session_restore(tmp_path, monkeypatch
     assert auth.can(restored, "users.manage")
     auth.logout()
     assert auth.restore_session() is None
+
+
+def test_purchase_payment_validates_balance_and_updates_cash_atomically(tmp_path):
+    service = DesktopService(Database(tmp_path / "purchase-payment.sqlite3"))
+    supplier_id = service.save_record("suppliers", {"name": "Proveedor"})
+    item_id = service.save_record("inventory_items", {"name": "Pantalla", "stock": 0, "price": 500})
+    purchase_id = service.create_purchase(
+        supplier_id, item_id, 2, 200, payment_method="PENDIENTE"
+    )
+
+    service.record_purchase_payment(purchase_id, 150, "TRANSFERENCIA", "TR-001")
+    with service.database.connect() as db:
+        purchase = db.execute(
+            "SELECT amount_paid,paid FROM purchases WHERE id=?", (purchase_id,)
+        ).fetchone()
+        payments = db.execute(
+            "SELECT amount,method,reference FROM purchase_payments WHERE purchase_id=?",
+            (purchase_id,),
+        ).fetchall()
+        movements = db.execute(
+            "SELECT movement_type,amount,related_purchase_id FROM cash_movements WHERE related_purchase_id=?",
+            (purchase_id,),
+        ).fetchall()
+        pending_events = db.execute(
+            "SELECT payload FROM sync_outbox WHERE entity='purchase' AND operation='PAYMENT'"
+        ).fetchall()
+
+    assert purchase["amount_paid"] == 150
+    assert purchase["paid"] == 150
+    assert len(payments) == 1
+    assert payments[0]["reference"] == "TR-001"
+    assert movements[0]["movement_type"] == "OUT"
+    assert movements[0]["amount"] == 150
+    assert movements[0]["related_purchase_id"] == purchase_id
+    assert len(pending_events) == 1
+
+    for amount in (0, 251):
+        try:
+            service.record_purchase_payment(purchase_id, amount, "EFECTIVO")
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("invalid purchase payment must be rejected")
+
+    with service.database.connect() as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM purchase_payments WHERE purchase_id=?", (purchase_id,)
+        ).fetchone()[0] == 1
