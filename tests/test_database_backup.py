@@ -58,3 +58,14 @@ def test_restore_rejects_unrelated_sqlite_database(tmp_path):
 
     with pytest.raises(ValueError, match="no corresponde"):
         DatabaseBackup(database).restore_backup(unrelated)
+
+
+
+def test_database_connection_closes_after_context_manager(tmp_path):
+    database = Database(tmp_path / "connection.sqlite3")
+
+    with database.connect() as connection:
+        connection.execute("SELECT 1")
+
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        connection.execute("SELECT 1")
