@@ -485,15 +485,20 @@ class DesktopMainWindow(QMainWindow):
         edit.setEnabled(can_manage and not derived_view);delete.setEnabled(can_manage and not derived_view)
         if key=="service_orders":
             status=QPushButton("Cambiar estado");pay=QPushButton("Registrar pago");part=QPushButton("Agregar refacción");warranty=QPushButton("Crear garantía");printb=QPushButton("Imprimir orden");details=QPushButton("Ver expediente");evidence=QPushButton("Adjuntar evidencia")
-            status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"))
+            status.setEnabled(self.auth.can(self.current_user,"orders.manage"));part.setEnabled(self.auth.can(self.current_user,"orders.manage"));pay.setEnabled(self.auth.can(self.current_user,"orders.pay"));warranty.setEnabled(self.auth.can(self.current_user,"orders.manage"));evidence.setEnabled(self.auth.can(self.current_user,"orders.manage"))
             for b in (details,evidence,status,pay,part,warranty,printb):bar.addWidget(b)
         elif key=="inventory_items":
-            adjust=QPushButton("Ajustar stock");history=QPushButton("Historial");bar.addWidget(adjust);bar.addWidget(history)
+            adjust=QPushButton("Ajustar stock");history=QPushButton("Historial");adjust.setEnabled(self.auth.can(self.current_user,"inventory.manage"));bar.addWidget(adjust);bar.addWidget(history)
         elif key=="purchases":
-            pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");return_purchase=QPushButton("Devolver proveedor");bar.addWidget(pay);bar.addWidget(receive);bar.addWidget(return_purchase)
+            pay=QPushButton("Registrar abono");receive=QPushButton("Recibir mercancía");return_purchase=QPushButton("Devolver proveedor")
+            can_purchase_manage=self.auth.can(self.current_user,"purchases.manage")
+            for action in (pay,receive,return_purchase):action.setEnabled(can_purchase_manage)
+            bar.addWidget(pay);bar.addWidget(receive);bar.addWidget(return_purchase)
         elif key=="sales":
-            printb=QPushButton("Imprimir ticket");return_sale=QPushButton("Devolver producto");bar.addWidget(printb);bar.addWidget(return_sale)
-        elif key=="cash_movements":cut=QPushButton("Cerrar corte");bar.addWidget(cut)
+            printb=QPushButton("Imprimir ticket");return_sale=QPushButton("Devolver producto")
+            return_sale.setEnabled(self.auth.can(self.current_user,"sales.manage"));bar.addWidget(printb);bar.addWidget(return_sale)
+        elif key=="cash_movements":
+            cut=QPushButton("Cerrar corte");cut.setEnabled(self.auth.can(self.current_user,"cash.manage"));bar.addWidget(cut)
         elif key=="settings":
             backup=QPushButton("Crear respaldo");restore=QPushButton("Restaurar respaldo")
             backup.setEnabled(self.auth.can(self.current_user,"settings.manage"))
@@ -672,7 +677,7 @@ class DesktopMainWindow(QMainWindow):
                 r=selected()
                 if not r:return
                 amount,ok=QInputDialog.getDouble(self,"Abono de compra","Importe:",0,0,99999999,2)
-                if not ok:return
+                if not ok or amount<=0:return
                 method,ok=QInputDialog.getItem(self,"Método","Método:",["EFECTIVO","TARJETA","TRANSFERENCIA"],0,False)
                 if ok:
                     with self.database.connect() as db:
