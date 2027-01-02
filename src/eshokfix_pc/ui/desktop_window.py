@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QProgressBar,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -447,6 +448,8 @@ class DesktopMainWindow(QMainWindow):
     def dashboard_page(self):
         w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24);root.addLayout(self.header("Resumen del taller","Indicadores de operación local y actividad reciente"))
         metrics=QHBoxLayout();root.addLayout(metrics)
+        root.addWidget(QLabel("Ventas de los últimos 7 días"))
+        sales_chart=QHBoxLayout();root.addLayout(sales_chart)
         def refresh():
             data=self.service.dashboard()
             while metrics.count():
@@ -454,6 +457,17 @@ class DesktopMainWindow(QMainWindow):
                 if it.widget():it.widget().deleteLater()
             for label,value in [("Órdenes activas",data["orders_active"]),("Listas para entregar",data["orders_ready"]),("Clientes",data["clients"]),("Stock bajo",data["low_stock"]),("Ventas de hoy",f'$ {data["sales_today"]:,.2f}'),("Saldo de caja",f'$ {data["cash_balance"]:,.2f}')]:
                 card=QFrame();card.setObjectName("metric");lay=QVBoxLayout(card);num=QLabel(str(value));num.setStyleSheet("font-size:24px;font-weight:900;color:"+PURPLE);cap=QLabel(label);cap.setStyleSheet("color:#91879B");lay.addWidget(num);lay.addWidget(cap);metrics.addWidget(card)
+            while sales_chart.count():
+                item=sales_chart.takeAt(0)
+                if item.widget():item.widget().deleteLater()
+            with self.database.connect() as db:
+                daily=[dict(row) for row in db.execute("SELECT date(created_at,'localtime') day,COALESCE(SUM(total),0) total FROM sales WHERE date(created_at,'localtime')>=date('now','localtime','-6 days') GROUP BY date(created_at,'localtime') ORDER BY day").fetchall()]
+            peak=max((float(row["total"] or 0) for row in daily),default=0) or 1
+            for row in daily:
+                column=QVBoxLayout();day=QLabel(str(row["day"])[5:]);day.setStyleSheet("color:#91879B;font-size:10px")
+                bar=QProgressBar();bar.setRange(0,100);bar.setValue(round(float(row["total"] or 0)/peak*100));bar.setFormat(f'$ {float(row["total"] or 0):,.0f}');bar.setTextVisible(True);bar.setMinimumWidth(125)
+                column.addWidget(day);column.addWidget(bar);sales_chart.addLayout(column)
+            sales_chart.addStretch(1)
             table.setRowCount(len(data["recent"]))
             for i,row in enumerate(data["recent"]):
                 for j,key in enumerate(["folio","client","failure_description","status","total"]):table.setItem(i,j,QTableWidgetItem(str(row.get(key,""))))
