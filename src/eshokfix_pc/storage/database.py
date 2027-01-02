@@ -149,6 +149,16 @@ CREATE INDEX IF NOT EXISTS idx_cash_created ON cash_movements(created_at);
 """
 
 
+class ClosingConnection(sqlite3.Connection):
+    """Commit or roll back a context-managed connection, then release it."""
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        try:
+            return super().__exit__(exc_type, exc_value, traceback)
+        finally:
+            self.close()
+
+
 class Database:
     def __init__(self, path: Path | None = None) -> None:
         root = Path(user_data_path("eShokFix", "eShokTech"))
@@ -158,7 +168,7 @@ class Database:
         self.initialize()
 
     def connect(self) -> sqlite3.Connection:
-        db = sqlite3.connect(self.path, timeout=15)
+        db = sqlite3.connect(self.path, timeout=15, factory=ClosingConnection)
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
         db.execute("PRAGMA busy_timeout = 15000")
