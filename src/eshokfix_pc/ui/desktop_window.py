@@ -408,7 +408,7 @@ class DesktopMainWindow(QMainWindow):
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
         self.stack=QStackedWidget();self.pages={};self.buttons={}
-        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","cash_cuts":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         for label,key in MODULES:
             b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));b.setEnabled(self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")));sl.addWidget(b);self.buttons[key]=b
         sl.addStretch(1);sl.addWidget(QLabel("eShokTech · Windows"));outer.addWidget(side);outer.addWidget(self.stack,1);self.setCentralWidget(central)
@@ -428,7 +428,7 @@ class DesktopMainWindow(QMainWindow):
         """)
         self.open_page("dashboard")
     def open_page(self,key):
-        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","service_orders":"orders.view","quotations":"quotations.view","cash_cuts":"cash.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         if not self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")):
             QMessageBox.warning(self,"Permisos","Tu usuario no tiene permiso para abrir este módulo.")
             return
