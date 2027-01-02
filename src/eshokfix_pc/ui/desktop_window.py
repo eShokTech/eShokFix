@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import html
 import sqlite3
 import sys
 from pathlib import Path
@@ -55,7 +56,7 @@ MODULES = [
     ("Compras", "purchases"), ("Caja y movimientos", "cash_movements"),
     ("Cotizaciones", "quotations"), ("Cortes de caja", "cash_cuts"),
     ("Garantías", "warranties"), ("Consulta de precios", "price_checker"),
-    ("Búsqueda global", "global_search"), ("Reportes", "reports"),
+    ("Búsqueda global", "global_search"), ("Alertas operativas", "alerts"), ("Reportes", "reports"),
     ("Usuarios y permisos", "users"), ("Configuración", "settings"),
     ("Licencia y sincronización", "sync"),
 ]
@@ -133,6 +134,11 @@ class OrderDialog(QDialog):
         self.technician=QLineEdit(); self.labor=QDoubleSpinBox(); self.labor.setMaximum(99999999); self.labor.setDecimals(2)
         self.discount=QDoubleSpinBox(); self.discount.setMaximum(99999999); self.discount.setDecimals(2)
         self.warranty=QSpinBox(); self.warranty.setRange(0,3650); self.warranty.setValue(30); self.notes=QTextEdit(); self.notes.setFixedHeight(60)
+        try:
+            settings={row["key"]:row["value"] for row in service.list_rows("settings")}
+            self.warranty.setValue(max(0,min(3650,int(settings.get("warranty.default_days") or 30))))
+        except (ValueError,TypeError):
+            pass
         clients=service.list_rows("clients")
         for c in clients:self.client.addItem(f'{c["name"]} · {c.get("phone") or "Sin teléfono"}',c["id"])
         self.client.currentIndexChanged.connect(lambda _i:self._load_devices(service))
@@ -409,7 +415,7 @@ class DesktopMainWindow(QMainWindow):
         side=QFrame();side.setObjectName("sidebar");side.setFixedWidth(250);sl=QVBoxLayout(side);sl.setContentsMargins(18,24,18,20)
         brand=QLabel("eShokFix");brand.setObjectName("brand");sl.addWidget(brand);caption=QLabel("GESTIÓN INTEGRAL");caption.setObjectName("caption");sl.addWidget(caption);sl.addSpacing(18)
         self.stack=QStackedWidget();self.pages={};self.buttons={}
-        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","cash_cuts":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
+        module_permissions={"dashboard":"dashboard.view","global_search":"dashboard.view","alerts":"dashboard.view","price_checker":"inventory.view","service_orders":"orders.view","quotations":"quotations.view","clients":"clients.view","devices":"clients.view","suppliers":"purchases.view","inventory_items":"inventory.view","pos":"sales.view","purchases":"purchases.view","cash_movements":"cash.view","cash_cuts":"cash.view","warranties":"warranties.view","reports":"reports.view","users":"users.manage","settings":"settings.view","sync":"dashboard.view"}
         for label,key in MODULES:
             b=QPushButton(label);b.setObjectName("nav");b.setCursor(Qt.CursorShape.PointingHandCursor);b.clicked.connect(lambda _=False,k=key:self.open_page(k));b.setEnabled(self.auth.can(self.current_user,module_permissions.get(key,"dashboard.view")));sl.addWidget(b);self.buttons[key]=b
         sl.addStretch(1);sl.addWidget(QLabel("eShokTech · Windows"));outer.addWidget(side);outer.addWidget(self.stack,1);self.setCentralWidget(central)
@@ -439,6 +445,7 @@ class DesktopMainWindow(QMainWindow):
             elif key=="reports":page=self.reports_page()
             elif key=="global_search":page=self.global_search_page()
             elif key=="price_checker":page=self.price_checker_page()
+            elif key=="alerts":page=self.alerts_page()
             elif key=="quotations":page=self.quotations_page()
             elif key=="sync":page=self.sync_page()
             elif key=="users":page=self.users_page()
@@ -983,13 +990,35 @@ class DesktopMainWindow(QMainWindow):
             QMessageBox.information(self,"Corte guardado","El corte quedó registrado.")
         except (ValueError, RuntimeError, KeyError, TypeError, OSError, sqlite3.Error) as error:
             QMessageBox.warning(self,"Corte de caja",str(error))
+    def alerts_page(self):
+        w=QWidget();root=QVBoxLayout(w);root.setContentsMargins(28,24,28,24)
+        root.addLayout(self.header("Alertas operativas","Incidencias calculadas en vivo desde inventario, órdenes y compras"))
+        refresh_button=QPushButton("Actualizar");root.addWidget(refresh_button,alignment=Qt.AlignmentFlag.AlignRight)
+        table=QTableWidget(0,4);table.setHorizontalHeaderLabels(["Prioridad","Tipo","Registro","Detalle"])
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch);root.addWidget(table,1)
+        def refresh():
+            alerts=[]
+            with self.database.connect() as db:
+                for row in db.execute("SELECT name,stock,min_stock FROM inventory_items WHERE deleted_at IS NULL AND COALESCE(active,1)=1 AND stock<=min_stock ORDER BY name"):
+                    alerts.append(("ALTA","Stock bajo",row["name"],f'Existencia {row["stock"]:g} · Mínimo {row["min_stock"]:g}'))
+                for row in db.execute("SELECT folio,status,estimated_delivery_at FROM service_orders WHERE deleted_at IS NULL AND status NOT IN ('ENTREGADO','CANCELADO') AND estimated_delivery_at IS NOT NULL AND datetime(estimated_delivery_at)<datetime('now','localtime') ORDER BY estimated_delivery_at"):
+                    alerts.append(("MEDIA","Orden atrasada",row["folio"],f'{row["status"]} · Entrega estimada {row["estimated_delivery_at"]}'))
+                for row in db.execute("SELECT folio,total,amount_paid FROM purchases WHERE COALESCE(amount_paid,0)<total ORDER BY created_at DESC"):
+                    balance=float(row["total"] or 0)-float(row["amount_paid"] or 0)
+                    if balance>0.009:alerts.append(("MEDIA","Saldo de compra",row["folio"],f'Saldo pendiente $ {balance:,.2f}'))
+            table.setRowCount(len(alerts));table._rows=alerts
+            for i,row in enumerate(alerts):
+                for j,value in enumerate(row):table.setItem(i,j,QTableWidgetItem(str(value)))
+        refresh_button.clicked.connect(refresh);refresh();w.refresh=refresh;return w
+
     def print_record(self,row,title):
         if not row:return
         printer=QPrinter(QPrinter.PrinterMode.HighResolution);dialog=QPrintDialog(printer,self)
         if dialog.exec()!=QDialog.DialogCode.Accepted:return
-        doc=QTextDocument();html="<h1>eShokFix</h1><h2>"+title+"</h2><table border='1' cellspacing='0' cellpadding='6'>"
-        for k,v in row.items():html+=f"<tr><th>{k}</th><td>{v}</td></tr>"
-        doc.setHtml(html+"</table>");doc.print(printer)
+        doc=QTextDocument();document_html="<h1>eShokFix</h1><h2>"+html.escape(str(title))+"</h2><table border='1' cellspacing='0' cellpadding='6'>"
+        for key,value in row.items():
+            document_html+=f"<tr><th>{html.escape(str(key))}</th><td>{html.escape(str(value))}</td></tr>"
+        doc.setHtml(document_html+"</table>");doc.print(printer)
 
 
 def main() -> int:
