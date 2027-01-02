@@ -27,8 +27,8 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMainWindow,
     QMessageBox,
-    QPushButton,
     QProgressBar,
+    QPushButton,
     QSpinBox,
     QStackedWidget,
     QTableWidget,
@@ -39,10 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from eshokfix_pc.auth import AuthError, DesktopAuthService
-from eshokfix_pc.enterprise_licensing import (
-    EnterpriseLicenseError,
-    EnterpriseLicenseManager,
-)
+from eshokfix_pc.enterprise_licensing import EnterpriseLicenseManager
 from eshokfix_pc.services.desktop import DesktopService
 from eshokfix_pc.storage.backup import DatabaseBackup
 from eshokfix_pc.storage.database import Database
@@ -369,7 +366,10 @@ class DesktopUserDialog(QDialog):
 class DesktopMainWindow(QMainWindow):
     def __init__(self):
         super().__init__(); self.setWindowTitle("eShokFix | Gestión integral de taller"); self.resize(1540,960); self.setMinimumSize(1180,760)
-        # Licensing is intentionally deferred; local workshop operation is available for live acceptance testing.\n        self.license_manager=EnterpriseLicenseManager()\n        self.database=Database(); self.service=DesktopService(self.database)
+        # Licensing is intentionally deferred; local workshop operation is available for live acceptance testing.
+        self.license_manager = EnterpriseLicenseManager()
+        self.database = Database()
+        self.service = DesktopService(self.database)
         self.auth=DesktopAuthService(self.database)
         if self.auth.needs_initial_setup():
             setup=CredentialsDialog(True,self)
