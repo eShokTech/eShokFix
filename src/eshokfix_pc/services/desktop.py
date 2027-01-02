@@ -527,9 +527,29 @@ class DesktopService:
         return {"quote":dict(quote),"items":[dict(x) for x in items]}
 
     def create_warranty(self, order_id: str, days: int, terms: str) -> str:
-        if days < 0: raise ValueError("La vigencia no puede ser negativa.")
-        start=datetime.now(UTC); end=start+timedelta(days=days); wid=ident()
+        if days < 0:
+            raise ValueError("La vigencia no puede ser negativa.")
+        start = datetime.now(UTC)
+        end = start + timedelta(days=days)
         with self.database.connect() as db:
-            db.execute("INSERT INTO warranties(id,order_id,starts_at,ends_at,days,terms,status) VALUES(?,?,?,?,?,?,?) ON CONFLICT(order_id) DO UPDATE SET starts_at=excluded.starts_at,ends_at=excluded.ends_at,days=excluded.days,terms=excluded.terms,status='VIGENTE'",(wid,order_id,start.isoformat(),end.isoformat(),days,terms,"VIGENTE"))
-            self._queue(db,"warranty",wid,"CREATE",{"order_id":order_id,"starts_at":start.isoformat(),"ends_at":end.isoformat(),"days":days,"terms":terms,"status":"VIGENTE"})
-        return wid
+            existing = db.execute(
+                "SELECT id FROM warranties WHERE order_id=?", (order_id,)
+            ).fetchone()
+            warranty_id = str(existing["id"]) if existing else ident()
+            db.execute(
+                """INSERT INTO warranties(id,order_id,starts_at,ends_at,days,terms,status)
+                   VALUES(?,?,?,?,?,?,?)
+                   ON CONFLICT(order_id) DO UPDATE SET
+                     starts_at=excluded.starts_at,ends_at=excluded.ends_at,
+                     days=excluded.days,terms=excluded.terms,status='VIGENTE'""",
+                (warranty_id, order_id, start.isoformat(), end.isoformat(), days, terms, "VIGENTE"),
+            )
+            self._queue(
+                db,
+                "warranty",
+                warranty_id,
+                "UPDATE" if existing else "CREATE",
+                {"order_id": order_id, "starts_at": start.isoformat(), "ends_at": end.isoformat(),
+                 "days": days, "terms": terms, "status": "VIGENTE"},
+            )
+        return warranty_id
